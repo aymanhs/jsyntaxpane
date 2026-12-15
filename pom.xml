@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>jsyntaxpane</groupId>
+  <groupId>io.github.aymanhs</groupId>
   <artifactId>jsyntaxpane</artifactId>
   <packaging>jar</packaging>
-  <version>1.1.5</version>
+  <version>1.2.0</version>
   <name>jsyntaxpane</name>
   <description>A very simple to use and extend JEditorKit that supports few languages.
 The main goal is to make it easy to have nice looking Java Swing Editors with support for Syntax Highlighting.</description>
@@ -20,7 +20,31 @@ The main goal is to make it easy to have nice looking Java Swing Editors with su
 
   <scm>
     <url>https://github.com/aymanhs/jsyntaxpane</url>
+    <connection>scm:git:https://github.com/aymanhs/jsyntaxpane.git</connection>
+    <developerConnection>scm:git:git@github.com:aymanhs/jsyntaxpane.git</developerConnection>
   </scm>
+
+  <developers>
+    <developer>
+      <id>aymanhs</id>
+      <name>Ayman Al-Sairafi</name>
+      <url>https://github.com/aymanhs</url>
+    </developer>
+  </developers>
+
+  <contributors>
+    <contributor>
+      <name>Jacob Nordfalk</name>
+      <url>https://github.com/nordfalk</url>
+    </contributor>
+    <contributor>
+      <name>Hanns Holger Rutz</name>
+      <url>https://github.com/Sciss</url>
+    </contributor>
+    <contributor>
+      <name>Nick White</name>
+    </contributor>
+  </contributors>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -79,5 +103,79 @@ The main goal is to make it easy to have nice looking Java Swing Editors with su
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!--
+      Release to Maven Central:  mvn -Prelease deploy
+      Needs a GPG key and a Central Portal token (server id "central" in
+      ~/.m2/settings.xml).  Normal builds do not use this profile.
+    -->
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-source-plugin</artifactId>
+            <version>3.3.1</version>
+            <executions>
+              <execution>
+                <id>attach-sources</id>
+                <goals>
+                  <goal>jar-no-fork</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <version>3.12.0</version>
+            <configuration>
+              <doclint>none</doclint>
+              <quiet>true</quiet>
+            </configuration>
+            <executions>
+              <execution>
+                <id>attach-javadocs</id>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.8</version>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+                <configuration>
+                  <gpgArguments>
+                    <arg>--pinentry-mode</arg>
+                    <arg>loopback</arg>
+                  </gpgArguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.12.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 
 </project>

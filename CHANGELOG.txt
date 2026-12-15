@@ -1,3 +1,12 @@
+Version 1.2.0
+    * Dark theme support: DarkStyle.* token palette, selected automatically for dark editor backgrounds
+      (caret, line numbers and marker colors follow the editor; DarkXxx keys override)
+    * Tester: Dark toggle in the toolbar
+    * Builds and runs on Java 21 (compiled for Java 8), Automatic-Module-Name io.github.aymanhs.jsyntaxpane
+    * ScriptAction no longer fails when no JavaScript engine is available (Nashorn was removed in JDK 15)
+    * Fix: edits after clearing the undo history could not be undone
+    * Fix: REGEX2 tokens had no style
+
 Version 1.1.4
     * Fix performance issue when loading/handling large documents
 
