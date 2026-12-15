@@ -1,0 +1,85 @@
+# JSyntaxPane
+
+JSyntaxPane is a small Java Swing library for adding syntax highlighting to
+`JEditorPane`. Its goal is to make it easy for applications to display and
+edit nicely formatted code, without embedding a full-fledged editor.
+
+The original focus was simplicity, a small footprint, and efficiency. Those
+remain the goals for any future work on the project.
+
+## Status
+
+This repository contains the original 0.9.4 code and has not been maintained
+for many years. It is being revisited to see whether there is interest in
+bringing the project back.
+
+The original code now builds and runs on Java 21, but it has not yet been
+fully modernized. Later forks include fixes and improvements that may be useful
+for a revival, but those changes are not yet part of this repository.
+
+## Building and trying the tester
+
+With Maven and JDK 21 installed:
+
+```sh
+mvn package
+java -jar target/jsyntaxpane-0.9.4.jar
+```
+
+The tester requires a graphical desktop. The build runs a basic editor test
+and, when a display is available, a tester window smoke test.
+
+## Using JSyntaxPane
+
+JSyntaxPane provides Swing editor kits for several formats, including Java,
+JavaScript, Python, C, C++, XML, SQL, Ruby, Scala, Bash, and others. The full
+list of content types in this version is in
+[`kitsfortypes.properties`](src/main/resources/META-INF/services/jsyntaxpane.kitsfortypes.properties).
+
+Once the library is on your application's classpath, a basic editor can be
+configured like this:
+
+```java
+import javax.swing.JEditorPane;
+import jsyntaxpane.DefaultSyntaxKit;
+
+DefaultSyntaxKit.initKit();
+JEditorPane editor = new JEditorPane();
+editor.setContentType("text/java");
+editor.setText("public class Hello {}");
+```
+
+Use the editor in a Swing application as you would any other `JEditorPane`.
+The source also includes a `SyntaxTester` demo.
+
+## History and related work
+
+JSyntaxPane started as a hobby project on
+[Google Code](https://code.google.com/archive/p/jsyntaxpane/) and was moved to
+GitHub after Google Code shut down. Other commitments left little time to
+maintain it, but the project has continued in other hands.
+
+Some related work includes:
+
+- [nordfalk/jsyntaxpane](https://github.com/nordfalk/jsyntaxpane), based on
+  the later 0.9.6 branch and incorporating work by Hanns Holger Rutz.
+- [dlavor/jsyntaxpane](https://github.com/dlavor/jsyntaxpane), a later fork
+  with build and Java compatibility updates.
+- [JSyntaxPaneTTx](https://github.com/yoda-vid/jsyntaxpanettx), a fork used by
+  the Text Trix editor.
+- [JPEXS Free Flash Decompiler](https://github.com/jindrapetrik/jpexs-decompiler),
+  which maintains an adapted copy for its application.
+
+## Feedback
+
+If you use JSyntaxPane or would find a maintained version useful, please
+[open an issue](https://github.com/aymanhs/jsyntaxpane/issues) and tell us
+about your application, the features you need, and the Java versions you
+support. Feedback will help determine whether to revive the library and
+bring useful work from the various branches together while keeping it small
+and easy to embed.
+
+## License
+
+JSyntaxPane is licensed under the
+[Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).

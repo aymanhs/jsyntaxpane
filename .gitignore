@@ -1,0 +1,10 @@
+/target/
+*.class
+
+/.idea/
+*.iml
+/.classpath
+/.project
+/.settings/
+/nbproject/private/
+.vscode/settings.json
