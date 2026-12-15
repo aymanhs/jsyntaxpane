@@ -13,6 +13,7 @@
  */
 package jsyntaxpane.components;
 
+import jsyntaxpane.SyntaxStyles;
 import jsyntaxpane.actions.ActionUtils;
 import java.awt.Color;
 import java.beans.PropertyChangeEvent;
@@ -36,6 +37,8 @@ public class PairsMarker implements CaretListener, SyntaxComponent, PropertyChan
     public static final String PROPERTY_COLOR = "PairMarker.Color";
     private JTextComponent pane;
     private Markers.SimpleMarker marker;
+    private Markers.SimpleMarker darkMarker;
+    public static final String PROPERTY_DARK_COLOR = "PairMarker.DarkColor";
     private Status status;
 
     public PairsMarker() {
@@ -68,11 +71,16 @@ public class PairsMarker implements CaretListener, SyntaxComponent, PropertyChan
     public void config(Configuration config) {
         Color markerColor = config.getColor(PROPERTY_COLOR, new Color(0xeeee33));
         this.marker = new Markers.SimpleMarker(markerColor);
+        this.darkMarker = new Markers.SimpleMarker(
+                config.getColor(PROPERTY_DARK_COLOR, new Color(0x6B4A1F)));
     }
 
     @Override
     public void install(JEditorPane editor) {
         pane = editor;
+        if (SyntaxStyles.isDark(editor.getBackground())) {
+            marker = darkMarker;
+        }
         pane.addCaretListener(this);
         status = Status.INSTALLING;
     }

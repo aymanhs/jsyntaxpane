@@ -15,6 +15,7 @@ package jsyntaxpane;
 
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.Container;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -37,11 +38,11 @@ public class SyntaxView extends PlainView {
     public static final String PROPERTY_RIGHT_MARGIN_COLUMN = "RightMarginColumn";
     public static final String PROPERTY_SINGLE_COLOR_SELECT = "SingleColorSelect";
     private static final Logger log = Logger.getLogger(SyntaxView.class.getName());
-    private SyntaxStyle DEFAULT_STYLE = SyntaxStyles.getInstance().getStyle(TokenType.DEFAULT);
     private final boolean singleColorSelect;
     private final int rightMarginColumn;
     private final Color rightMarginColor;
-    private final SyntaxStyles styles;
+    private final SyntaxStyles lightStyles;
+    private final SyntaxStyles darkStyles;
 
     /**
      * Construct a new view using the given configuration and prefix given
@@ -56,13 +57,25 @@ public class SyntaxView extends PlainView {
                 0xFF7777));
         rightMarginColumn = config.getInteger(PROPERTY_RIGHT_MARGIN_COLUMN,
                 0);
-        styles = SyntaxStyles.read(config);
+        lightStyles = SyntaxStyles.read(config, false);
+        darkStyles = SyntaxStyles.read(config, true);
+    }
+
+    /**
+     * The styles to use depend on the editor's current background, so that
+     * switching Look and Feel needs no reinstalling of the kit.
+     */
+    private SyntaxStyles currentStyles() {
+        Container c = getContainer();
+        return (c != null && SyntaxStyles.isDark(c.getBackground())) ? darkStyles : lightStyles;
     }
 
     @Override
     protected int drawUnselectedText(Graphics graphics, int x, int y, int p0,
             int p1) {
         setRenderingHits((Graphics2D) graphics);
+        SyntaxStyles styles = currentStyles();
+        SyntaxStyle DEFAULT_STYLE = styles.getStyle(TokenType.DEFAULT);
         Font saveFont = graphics.getFont();
         Color saveColor = graphics.getColor();
         SyntaxDocument doc = (SyntaxDocument) getDocument();

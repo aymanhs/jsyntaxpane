@@ -13,6 +13,7 @@
  */
 package jsyntaxpane.components;
 
+import jsyntaxpane.SyntaxStyles;
 import jsyntaxpane.actions.ActionUtils;
 import java.beans.PropertyChangeEvent;
 import java.awt.Color;
@@ -41,9 +42,12 @@ public class TokenMarker implements SyntaxComponent, CaretListener, PropertyChan
     public static final String PROPERTY_COLOR = "TokenMarker.Color";
     public static final String PROPERTY_TOKENTYPES = "TokenMarker.TokenTypes";
     private static final Color DEFAULT_COLOR = new Color(0xFFEE66);
+    public static final String PROPERTY_DARK_COLOR = "TokenMarker.DarkColor";
+    private static final Color DEFAULT_DARK_COLOR = new Color(0x5A4D1E);
     private JEditorPane pane;
     private Set<TokenType> tokenTypes = new HashSet<TokenType>();
     private Markers.SimpleMarker marker;
+    private Markers.SimpleMarker darkMarker;
     private Status status;
 
     /**
@@ -102,6 +106,8 @@ public class TokenMarker implements SyntaxComponent, CaretListener, PropertyChan
         Color markerColor = config.getColor(
                 PROPERTY_COLOR, DEFAULT_COLOR);
         this.marker = new Markers.SimpleMarker(markerColor);
+        this.darkMarker = new Markers.SimpleMarker(
+                config.getColor(PROPERTY_DARK_COLOR, DEFAULT_DARK_COLOR));
         String types = config.getString(
                 PROPERTY_TOKENTYPES, DEFAULT_TOKENTYPES);
 
@@ -120,6 +126,9 @@ public class TokenMarker implements SyntaxComponent, CaretListener, PropertyChan
     @Override
     public void install(JEditorPane editor) {
         this.pane = editor;
+        if (SyntaxStyles.isDark(editor.getBackground())) {
+            marker = darkMarker;
+        }
         pane.addCaretListener(this);
         markTokenAt(editor.getCaretPosition());
         status = Status.INSTALLING;

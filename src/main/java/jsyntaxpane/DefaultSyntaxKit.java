@@ -77,6 +77,9 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 
 	public static final String CONFIG_CARETCOLOR = "CaretColor";
 	public static final String CONFIG_SELECTION = "SelectionColor";
+	/** Caret and selection colors used instead of the above on dark editors */
+	public static final String CONFIG_DARK_CARETCOLOR = "DarkCaretColor";
+	public static final String CONFIG_DARK_SELECTION = "DarkSelectionColor";
 	public static final String CONFIG_COMPONENTS = "Components";
 	public static final String CONFIG_MENU = "PopupMenu";
 	public static final String CONFIG_TOOLBAR = "Toolbar";
@@ -339,10 +342,17 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		}
 		editorPane.setFont(font);
 		Configuration conf = getConfig();
-		Color caretColor = conf.getColor(CONFIG_CARETCOLOR, Color.BLACK);
-		editorPane.setCaretColor(caretColor);
-		Color selectionColor = getConfig().getColor(CONFIG_SELECTION, new Color(0x99ccff));
-		editorPane.setSelectionColor(selectionColor);
+		if (SyntaxStyles.isDark(editorPane.getBackground())) {
+			// follow the Look and Feel unless the configuration says otherwise
+			editorPane.setCaretColor(conf.getColor(CONFIG_DARK_CARETCOLOR, editorPane.getForeground()));
+			Color selectionColor = conf.getColor(CONFIG_DARK_SELECTION, null);
+			if (selectionColor != null) {
+				editorPane.setSelectionColor(selectionColor);
+			}
+		} else {
+			editorPane.setCaretColor(conf.getColor(CONFIG_CARETCOLOR, Color.BLACK));
+			editorPane.setSelectionColor(conf.getColor(CONFIG_SELECTION, new Color(0x99ccff)));
+		}
 		addActions(editorPane);
 		addComponents(editorPane);
 		addPopupMenu(editorPane);

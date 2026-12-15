@@ -64,6 +64,33 @@ public class SyntaxTesterTest {
         });
     }
 
+    @Test
+    public void darkToggleRecolorsEditorAndKeepsText() throws Exception {
+        Assume.assumeFalse("A display is required to create the tester", GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            SyntaxTester tester = new SyntaxTester();
+            try {
+                tester.setVisible(true);
+                JEditorPane editor = findComponent(tester, JEditorPane.class);
+                javax.swing.JToggleButton toggle = findComponent(tester, javax.swing.JToggleButton.class);
+                assertNotNull("toolbar has a dark toggle", toggle);
+                editor.setText("public class Example {}");
+
+                toggle.doClick();
+                assertTrue(SyntaxStyles.isDark(editor.getBackground()));
+                assertEquals(editor.getForeground(), editor.getCaretColor());
+                assertEquals("public class Example {}", editor.getText());
+                assertEquals(TokenType.KEYWORD, ((SyntaxDocument) editor.getDocument()).getTokenAt(1).type);
+
+                toggle.doClick();
+                assertFalse(SyntaxStyles.isDark(editor.getBackground()));
+                assertEquals("public class Example {}", editor.getText());
+            } finally {
+                tester.dispose();
+            }
+        });
+    }
+
     private static <T extends Component> T findComponent(Container parent, Class<T> type) {
         for (Component component : parent.getComponents()) {
             if (type.isInstance(component)) {

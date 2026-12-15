@@ -32,7 +32,15 @@ public class SyntaxTester extends javax.swing.JFrame {
 		// this is a test for adding regex lexer.  It wont work unless the
 		// JavaRegex.properties is found in the classpath
 		// DefaultSyntaxKit.registerContentType("text/aa_regex", "jsyntaxpane.JavaRegexKit");
-		initComponents();		
+		initComponents();
+		darkToggle = new javax.swing.JToggleButton("Dark");
+		darkToggle.setFocusable(false);
+		darkToggle.setToolTipText("Toggle a dark editor background");
+		darkToggle.addActionListener(new java.awt.event.ActionListener() {
+			public void actionPerformed(java.awt.event.ActionEvent evt) {
+				setDarkMode(darkToggle.isSelected());
+			}
+		});
 		jCmbLangs.setModel(new DefaultComboBoxModel(DefaultSyntaxKit.getContentTypes()));
 		// jEdtTest.setContentType(jCmbLangs.getItemAt(0).toString());
 		jCmbLangs.setSelectedItem("text/java");
@@ -184,6 +192,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 				defaultSyntaxKit.addToolBarActions(jEdtTest, jToolBar1);
 			}
 			jToolBar1.add(jButtonLoadFile);
+			jToolBar1.add(darkToggle);
 			jToolBar1.validate();
 			try {
 				// setText should not be called (read the JavaDocs).  Better use the read
@@ -215,6 +224,32 @@ public class SyntaxTester extends javax.swing.JFrame {
   }//GEN-LAST:event_jButtonLoadFileActionPerformed
 
  	 /** Loads a file and shows in the editor */
+	/**
+	 * Switches the editor between its Look and Feel colors and a dark
+	 * background.  The kit is then reinstalled so that components that pick
+	 * their colors on install (line numbers, markers, caret) follow.
+	 */
+	void setDarkMode(boolean dark) {
+		String text = jEdtTest.getText();
+		if (dark) {
+			jEdtTest.setBackground(new java.awt.Color(0x1e1e1e));
+			jEdtTest.setForeground(new java.awt.Color(0xd4d4d4));
+		} else {
+			jEdtTest.setBackground(javax.swing.UIManager.getColor("EditorPane.background"));
+			jEdtTest.setForeground(javax.swing.UIManager.getColor("EditorPane.foreground"));
+		}
+		EditorKit kit = jEdtTest.getEditorKit();
+		jEdtTest.setEditorKit(kit);
+		try {
+			Document doc = kit.createDefaultDocument();
+			doc.insertString(0, text, null);
+			jEdtTest.setDocument(doc);
+		} catch (Exception ex) {
+			ex.printStackTrace();
+		}
+		jEdtTest.requestFocusInWindow();
+	}
+
 	private void loadFile(String filename) throws IOException {
 		// This will load a file:
 		// jEdtTest.read(new FileInputStream(filename), null);
@@ -253,6 +288,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 	}
 
   // Variables declaration - do not modify//GEN-BEGIN:variables
+  private javax.swing.JToggleButton darkToggle;
   private javax.swing.JButton jButtonLoadFile;
   private javax.swing.JComboBox jCmbLangs;
   private javax.swing.JEditorPane jEdtTest;

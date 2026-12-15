@@ -33,6 +33,7 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.Element;
 import javax.swing.text.JTextComponent;
 import jsyntaxpane.SyntaxDocument;
+import jsyntaxpane.SyntaxStyles;
 import jsyntaxpane.SyntaxView;
 import jsyntaxpane.actions.ActionUtils;
 import jsyntaxpane.actions.gui.GotoLineDialog;
@@ -79,6 +80,10 @@ public class LineNumbersRuler extends JPanel
 	private String numbersFormat = "%3d";
 
 	private Color currentLineColor;
+	private Configuration config;
+	public static final String PROPERTY_DARK_FOREGROUND = "LineNumbers.DarkForeground";
+	public static final String PROPERTY_DARK_BACKGROUND = "LineNumbers.DarkBackground";
+	public static final String PROPERTY_DARK_CURRENT_BACK = "LineNumbers.DarkCurrentBack";
 
 	/**
 	 * Returns the JScrollPane that contains this EditorPane, or null if no
@@ -97,6 +102,7 @@ public class LineNumbersRuler extends JPanel
 
 	@Override
 	public void config(Configuration config) {
+		this.config = config;
 		int right = config.getInteger(PROPERTY_RIGHT_MARGIN, DEFAULT_R_MARGIN);
 		int left  = config.getInteger(PROPERTY_LEFT_MARGIN , DEFAULT_L_MARGIN);
 		Color foreground = config.getColor(PROPERTY_FOREGROUND, Color.BLACK);
@@ -112,6 +118,14 @@ public class LineNumbersRuler extends JPanel
 		this.editor = editor;
 
 		setFont(editor.getFont());
+		if (SyntaxStyles.isDark(editor.getBackground())) {
+			// derive the colors from the editor unless configured
+			Color bg = editor.getBackground();
+			Color fg = editor.getForeground();
+			setBackground(config.getColor(PROPERTY_DARK_BACKGROUND, SyntaxStyles.blend(bg, fg, 0.08f)));
+			setForeground(config.getColor(PROPERTY_DARK_FOREGROUND, SyntaxStyles.blend(fg, bg, 0.45f)));
+			currentLineColor = config.getColor(PROPERTY_DARK_CURRENT_BACK, SyntaxStyles.blend(bg, fg, 0.16f));
+		}
 
 		// setMinimumDisplayDigits(3);
         Insets ein = editor.getInsets();

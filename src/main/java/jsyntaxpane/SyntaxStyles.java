@@ -40,6 +40,31 @@ import jsyntaxpane.util.JarServiceProvider;
 public class SyntaxStyles {
 
     public static final Pattern STYLE_PATTERN = Pattern.compile("Style\\.(\\w+)");
+    /** Styles used instead of the normal ones when the editor has a dark background */
+    public static final Pattern DARK_STYLE_PATTERN = Pattern.compile("DarkStyle\\.(\\w+)");
+
+    /**
+     * Returns true if the given background color is dark, meaning light text
+     * should be drawn on it.
+     */
+    public static boolean isDark(Color background) {
+        if (background == null) {
+            return false;
+        }
+        double luma = 0.299 * background.getRed() + 0.587 * background.getGreen()
+                + 0.114 * background.getBlue();
+        return luma < 128;
+    }
+
+    /**
+     * Returns the color that is the fraction t (0..1) of the way from a to b.
+     */
+    public static Color blend(Color a, Color b, float t) {
+        return new Color(
+                Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
+                Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+                Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+    }
 
     /**
      * You can call the mergeStyles method with a Properties file to customize
@@ -84,19 +109,32 @@ public class SyntaxStyles {
     }
 
     public static SyntaxStyles read(Configuration config) {
-        SyntaxStyles ss = createInstance();
-        // Configuration styleConf = config.subConfig(STYLE_PROPERTY_KEY);
+        return read(config, false);
+    }
 
-        for (Configuration.StringKeyMatcher m : config.getKeys(STYLE_PATTERN)) {
-            String type = m.group1;
-            try {
-                ss.put(TokenType.valueOf(type), new SyntaxStyle(m.value));
-            } catch (IllegalArgumentException e) {
-                Logger.getLogger(SyntaxStyles.class.getName()).warning(
-                        String.format("Invalid Token Type [%s] for Style of ", type));
-            }
+    /**
+     * Reads the styles from the configuration.  If dark is true, then the
+     * DarkStyle.TYPE entries are applied on top of the Style.TYPE ones, so
+     * that token types without a dark style keep their normal style.
+     */
+    public static SyntaxStyles read(Configuration config, boolean dark) {
+        SyntaxStyles ss = createInstance();
+        ss.readStyles(config, STYLE_PATTERN);
+        if (dark) {
+            ss.readStyles(config, DARK_STYLE_PATTERN);
         }
         return ss;
+    }
+
+    private void readStyles(Configuration config, Pattern pattern) {
+        for (Configuration.StringKeyMatcher m : config.getKeys(pattern)) {
+            String type = m.group1;
+            try {
+                put(TokenType.valueOf(type), new SyntaxStyle(m.value));
+            } catch (IllegalArgumentException e) {
+                LOG.warning(String.format("Invalid Token Type [%s] for Style of ", type));
+            }
+        }
     }
 
     public void put(TokenType type, SyntaxStyle style) {
@@ -112,6 +150,9 @@ public class SyntaxStyles {
     public SyntaxStyle getStyle(TokenType type) {
         if (styles != null && styles.containsKey(type)) {
             return styles.get(type);
+        } else if (styles != null && styles.containsKey(TokenType.DEFAULT)) {
+            // unstyled types look like default text, also on dark backgrounds
+            return styles.get(TokenType.DEFAULT);
         } else {
             return DEFAULT_STYLE;
         }
