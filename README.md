@@ -9,13 +9,13 @@ remain the goals for any future work on the project.
 
 ## Status
 
-This repository contains the original 0.9.4 code and has not been maintained
-for many years. It is being revisited to see whether there is interest in
-bringing the project back.
+This repository carries the original 0.9.6 line plus the 2015-2017 fixes from
+Jacob Nordfalk's fork (https://github.com/nordfalk/jsyntaxpane, version 1.1.5):
+large-document performance, Sciss's improvements and Java 9 support. It has not
+been actively maintained for many years and is being revived.
 
-The original code now builds and runs on Java 21, but it has not yet been
-fully modernized. Later forks include fixes and improvements that may be useful
-for a revival, but those changes are not yet part of this repository.
+It builds and runs on Java 21 (compiled for Java 8). Remaining modernization
+work is tracked in the issues.
 
 ## Building and trying the tester
 
