@@ -58,6 +58,7 @@ The main goal is to make it easy to have nice looking Java Swing Editors with su
               <classpathPrefix />
             </manifest>
             <manifestEntries>
+              <Automatic-Module-Name>io.github.aymanhs.jsyntaxpane</Automatic-Module-Name>
               <mode>development</mode>
               <url>${project.url}</url>
             </manifestEntries>
