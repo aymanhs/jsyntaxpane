@@ -23,7 +23,7 @@ With Maven and JDK 21 installed:
 
 ```sh
 mvn package
-java -jar target/jsyntaxpane-0.9.4.jar
+java -jar target/jsyntaxpane-1.1.5.jar
 ```
 
 The tester requires a graphical desktop. The build runs a basic editor test
