@@ -1,4 +1,5 @@
-Unreleased
+Version 1.3.0
+    * Add large-document and lexer benchmarks with test-only prototypes
     * Add optional application-controlled gutter markers with edit tracking
     * Give the standalone tester a FlatLaf appearance
     * Add gutter bookmark controls to the tester
