@@ -17,12 +17,11 @@ public class SyntaxTesterTest {
 
     @Test
     public void highlightsAndEditsJava() throws Exception {
+        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
             JEditorPane editor = new JEditorPane();
-            if (!GraphicsEnvironment.isHeadless()) {
-                new JScrollPane(editor);
-            }
+            new JScrollPane(editor);
             editor.setContentType("text/java");
             editor.setText("public class Example {}");
 

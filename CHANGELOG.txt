@@ -1,3 +1,6 @@
+Unreleased
+    * Fix token lookup at token starts and whitespace boundaries
+
 Version 1.2.0
     * Dark theme support: DarkStyle.* token palette, selected automatically for dark editor backgrounds
       (caret, line numbers and marker colors follow the editor; DarkXxx keys override)

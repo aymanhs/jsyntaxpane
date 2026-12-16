@@ -46,7 +46,7 @@ public class ComboCompletionAction extends DefaultSyntaxAction {
         if (sdoc == null) {
             return;
         }
-        Token token = sdoc.getTokenAt(dot);
+        Token token = ActionUtils.getTokenAtCaret(sdoc, dot);
         String abbrev = "";
         if (token != null) {
             abbrev = token.getString(sdoc);

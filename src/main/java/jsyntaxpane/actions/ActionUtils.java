@@ -158,6 +158,21 @@ public class ActionUtils {
 	}
 
 	/**
+	 * Finds the token at the caret, or immediately before it when there is
+	 * no token at the caret. Caret positions may also be at the document end.
+	 */
+	public static Token getTokenAtCaret(SyntaxDocument doc, int pos) {
+		if (pos < 0 || pos > doc.getLength()) {
+			return null;
+		}
+		Token token = doc.getTokenAt(pos);
+		if (token == null && pos > 0) {
+			token = doc.getTokenAt(pos - 1);
+		}
+		return token;
+	}
+
+	/**
 	 * Returns the the Token at pos as a String
 	 */
 	public static String getTokenStringAt(

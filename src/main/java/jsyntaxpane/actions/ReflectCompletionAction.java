@@ -37,7 +37,7 @@ public class ReflectCompletionAction extends DefaultSyntaxAction {
     @Override
     public void actionPerformed(JTextComponent target, SyntaxDocument sDoc,
             int dot, ActionEvent e) {
-        Token t = sDoc.getTokenAt(dot);
+        Token t = ActionUtils.getTokenAtCaret(sDoc, dot);
         if(t != null) {
             target.select(t.start, t.end());
         }

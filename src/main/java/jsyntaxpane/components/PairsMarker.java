@@ -49,7 +49,7 @@ public class PairsMarker implements CaretListener, SyntaxComponent, PropertyChan
         removeMarkers();
         int pos = e.getDot();
         SyntaxDocument doc = ActionUtils.getSyntaxDocument(pane);
-        Token token = doc.getTokenAt(pos);
+        Token token = ActionUtils.getTokenAtCaret(doc, pos);
         if (token != null && token.pairValue != 0) {
             Markers.markToken(pane, token, marker);
             Token other = doc.getPairFor(token);

@@ -30,7 +30,7 @@ public class JumpToPairAction extends DefaultSyntaxAction {
     @Override
     public void actionPerformed(JTextComponent target, SyntaxDocument sdoc,
             int dot, ActionEvent e) {
-        Token current = sdoc.getTokenAt(dot);
+        Token current = ActionUtils.getTokenAtCaret(sdoc, dot);
         if (current == null) {
             return;
         }

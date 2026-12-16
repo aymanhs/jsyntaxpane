@@ -64,7 +64,7 @@ public class TokenMarker implements SyntaxComponent, CaretListener, PropertyChan
     public void markTokenAt(int pos) {
         SyntaxDocument doc = ActionUtils.getSyntaxDocument(pane);
         if (doc != null) {
-            Token token = doc.getTokenAt(pos);
+            Token token = ActionUtils.getTokenAtCaret(doc, pos);
             removeMarkers();
             if (token != null && tokenTypes.contains(token.type)) {
                 addMarkers(token);

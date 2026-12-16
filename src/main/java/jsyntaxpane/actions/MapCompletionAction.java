@@ -35,9 +35,9 @@ public class MapCompletionAction extends DefaultSyntaxAction {
     @Override
     public void actionPerformed(JTextComponent target, SyntaxDocument sDoc,
             int dot, ActionEvent e) {
-        Token token = sDoc.getTokenAt(dot);
+        Token token = ActionUtils.getTokenAtCaret(sDoc, dot);
         if (token != null) {
-            String abbriv = ActionUtils.getTokenStringAt(sDoc, dot);
+            String abbriv = token.getString(sDoc);
             if (completions.containsKey(abbriv)) {
                 String completed = completions.get(abbriv);
                 if (completed.indexOf('|') >= 0) {

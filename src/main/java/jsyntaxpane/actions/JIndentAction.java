@@ -47,7 +47,7 @@ public class JIndentAction extends DefaultSyntaxAction {
 		String line = ActionUtils.getLine(target);
 		String lineToPos = line.substring(0, pos - start);
 		String prefix = ActionUtils.getIndent(line);
-		Token t = sDoc.getTokenAt(pos);
+		Token t = ActionUtils.getTokenAtCaret(sDoc, pos);
 		if (TokenType.isComment(t)) {
 			String trimmed = line.trim();
 			if (trimmed.startsWith("/*") && trimmed.endsWith("*/")) {

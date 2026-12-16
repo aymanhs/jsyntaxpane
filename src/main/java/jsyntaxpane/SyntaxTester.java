@@ -159,7 +159,7 @@ public class SyntaxTester extends javax.swing.JFrame {
     private void jEdtTestCaretUpdate(javax.swing.event.CaretEvent evt) {//GEN-FIRST:event_jEdtTestCaretUpdate
 		SyntaxDocument sDoc = ActionUtils.getSyntaxDocument(jEdtTest);
 		if (sDoc != null) {
-			Token t = sDoc.getTokenAt(evt.getDot());
+			Token t = ActionUtils.getTokenAtCaret(sDoc, evt.getDot());
 			if (t != null) {
 				CharSequence tData = t.getText(sDoc);
 				if (t.length > 40) {

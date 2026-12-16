@@ -11,8 +11,9 @@ remain the goals for any future work on the project.
 
 This repository carries the original 0.9.6 line plus the 2015-2017 fixes from
 Jacob Nordfalk's fork (https://github.com/nordfalk/jsyntaxpane, version 1.1.5):
-large-document performance, Sciss's improvements and Java 9 support. It has not
-been actively maintained for many years and is being revived.
+Sciss's improvements and Java 9 support. Large-document support is still under
+consideration. The project has not been actively maintained for many years and
+is being revived.
 
 It builds and runs on Java 21 (compiled for Java 8). Remaining modernization
 work is tracked in the issues.
@@ -26,8 +27,10 @@ mvn package
 java -jar target/jsyntaxpane-1.2.0.jar
 ```
 
-The tester requires a graphical desktop. The build runs a basic editor test
-and, when a display is available, a tester window smoke test.
+The tester requires a graphical desktop. Run `mvn test` for the regression
+tests covering tokenization, editing, search, undo/redo, and rendering. Tests
+that initialize an editor kit or require a display are skipped in headless
+environments.
 
 ## Using JSyntaxPane
 

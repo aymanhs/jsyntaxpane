@@ -221,29 +221,28 @@ public class SyntaxDocument extends PlainDocument {
 	}
 
 	/**
-	 * Finds the token at a given position.  May return null if no token is
-	 * found (whitespace skipped) or if the position is out of range:
+	 * Finds the token containing a character offset. The token's start is
+	 * inclusive and its end is exclusive. Returns null for un-tokenized text
+	 * or an offset outside the document.
 	 */
 	public Token getTokenAt(int pos) {
-		if (tokens == null || tokens.isEmpty() || pos > getLength()) {
+		if (tokens == null || pos < 0 || pos >= getLength()) {
 			return null;
 		}
-		Token tok = null;
-		Token tKey = new Token(TokenType.DEFAULT, pos, 1);
-		@SuppressWarnings("unchecked")
-		int ndx = Collections.binarySearch((List) tokens, tKey);
-		if (ndx < 0) {
-			// so, start from one before the token where we should be...
-			// -1 to get the location, and another -1 to go back..
-			ndx = (-ndx - 1 - 1 < 0) ? 0 : (-ndx - 1 - 1);
-			Token t = tokens.get(ndx);
-			if ((t.start <= pos) && (pos <= t.end())) {
-				tok = t;
+		int low = 0;
+		int high = tokens.size() - 1;
+		while (low <= high) {
+			int mid = low + (high - low) / 2;
+			Token token = tokens.get(mid);
+			if (pos < token.start) {
+				high = mid - 1;
+			} else if (pos >= token.end()) {
+				low = mid + 1;
+			} else {
+				return token;
 			}
-		} else {
-			tok = tokens.get(ndx);
 		}
-		return tok;
+		return null;
 	}
 
 	public Token getWordAt(int offs, Pattern p) {

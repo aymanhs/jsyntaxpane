@@ -1,0 +1,196 @@
+package jsyntaxpane;
+
+import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
+import jsyntaxpane.actions.ActionUtils;
+import jsyntaxpane.actions.JumpToPairAction;
+import jsyntaxpane.actions.MapCompletionAction;
+import jsyntaxpane.actions.XmlTagCompleteAction;
+import jsyntaxpane.lexers.JavaLexer;
+import jsyntaxpane.lexers.PythonLexer;
+import jsyntaxpane.lexers.SqlLexer;
+import jsyntaxpane.lexers.XmlLexer;
+import org.junit.Test;
+
+import static org.junit.Assert.*;
+
+public class SyntaxDocumentTest {
+
+    @Test
+    public void tokenLookupUsesCharacterOffsets() throws Exception {
+        SyntaxDocument empty = document(new JavaLexer(), "");
+        assertNull(empty.getTokenAt(0));
+        SyntaxDocument doc = document(new JavaLexer(), " public class Example{} ");
+        assertNull(doc.getTokenAt(-1));
+        assertNull(doc.getTokenAt(0));
+        assertEquals(new Token(TokenType.KEYWORD, 1, 6), doc.getTokenAt(1));
+        assertNull(doc.getTokenAt(13));
+        assertEquals(new Token(TokenType.IDENTIFIER, 14, 7), doc.getTokenAt(14));
+        assertEquals(new Token(TokenType.IDENTIFIER, 14, 7), doc.getTokenAt(20));
+        assertEquals(TokenType.OPERATOR, doc.getTokenAt(21).type);
+        assertEquals(TokenType.OPERATOR, doc.getTokenAt(22).type);
+        assertNull(doc.getTokenAt(23));
+        assertNull(doc.getTokenAt(doc.getLength()));
+        assertNull(doc.getTokenAt(doc.getLength() + 1));
+        assertEquals(TokenType.OPERATOR, ActionUtils.getTokenAtCaret(doc, 23).type);
+        assertNull(ActionUtils.getTokenAtCaret(doc, 24));
+        assertNull(ActionUtils.getTokenAtCaret(doc, -1));
+    }
+
+    @Test
+    public void tokenLookupTracksIncompleteAndEditedCode() throws Exception {
+        SyntaxDocument doc = document(new JavaLexer(), "class Nam");
+        assertEquals(new Token(TokenType.IDENTIFIER, 6, 3), doc.getTokenAt(6));
+        doc.insertString(doc.getLength(), "e", null);
+        assertEquals(new Token(TokenType.IDENTIFIER, 6, 4), doc.getTokenAt(6));
+        assertNull(doc.getTokenAt(doc.getLength()));
+        doc.remove(6, 4);
+        assertNull(doc.getTokenAt(6));
+
+        SyntaxDocument string = document(new JavaLexer(), "String s = \"unfinished");
+        string.getTokenAt(11);
+        string.insertString(string.getLength(), "\"", null);
+        assertEquals(new Token(TokenType.STRING, 11, 12), string.getTokenAt(11));
+    }
+
+    @Test
+    public void caretActionsStillWorkAtTokenEnds() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JTextArea editor = new JTextArea();
+            SyntaxDocument java = new SyntaxDocument(new JavaLexer());
+            editor.setDocument(java);
+            editor.setText("re");
+            editor.setCaretPosition(2);
+            MapCompletionAction completion = new MapCompletionAction();
+            completion.setCompletionsFile("jsyntaxpane/syntaxkits/javasyntaxkit/abbreviations");
+            completion.actionPerformed(editor, java, 2, null);
+            assertEquals("return", editor.getText());
+
+            editor.setText("( ) ");
+            editor.setCaretPosition(3);
+            new JumpToPairAction().actionPerformed(editor, java, 3, null);
+            assertEquals(0, editor.getCaretPosition());
+
+            SyntaxDocument xml = new SyntaxDocument(new XmlLexer());
+            editor.setDocument(xml);
+            editor.setText("<tag");
+            editor.setCaretPosition(4);
+            new XmlTagCompleteAction().actionPerformed(editor, xml, 4, null);
+            assertEquals("<tag></tag>", editor.getText());
+        });
+    }
+
+    @Test
+    public void highlightsRepresentativeLanguages() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                SyntaxDocument java = document(new JavaLexer(),
+                        "public class Example { String name = \"hello\"; /* note */ }");
+                assertToken(java, "public", TokenType.KEYWORD);
+                assertToken(java, "Example", TokenType.IDENTIFIER);
+                assertToken(java, "String", TokenType.TYPE);
+                assertToken(java, "\"hello\"", TokenType.STRING);
+                assertToken(java, "/* note */", TokenType.COMMENT);
+
+                SyntaxDocument python = document(new PythonLexer(),
+                        "def greet():\n    return \"hello\" # note");
+                assertToken(python, "def", TokenType.KEYWORD);
+                assertToken(python, "\"hello\"", TokenType.STRING);
+                assertToken(python, "# note", TokenType.COMMENT);
+
+                SyntaxDocument sql = document(new SqlLexer(),
+                        "SELECT name FROM users WHERE id = 42");
+                assertToken(sql, "SELECT", TokenType.KEYWORD);
+                assertToken(sql, "FROM", TokenType.KEYWORD);
+                assertToken(sql, "42", TokenType.NUMBER);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    @Test
+    public void editsUndoAndRedoUpdateTextAndTokens() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                SyntaxDocument doc = document(new JavaLexer(), "int value = 42;");
+                doc.clearUndos();
+
+                doc.insertString(0, "// ", null);
+                assertToken(doc, "// int value = 42;", TokenType.COMMENT);
+                assertTrue(doc.canUndo());
+
+                doc.doUndo();
+                assertEquals("int value = 42;", text(doc));
+                assertToken(doc, "int", TokenType.KEYWORD);
+                assertTrue(doc.canRedo());
+
+                doc.doRedo();
+                assertEquals("// int value = 42;", text(doc));
+                assertToken(doc, "// int value = 42;", TokenType.COMMENT);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    @Test
+    public void matchesNestedBracketsAndHandlesUnmatchedBrackets() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                SyntaxDocument doc = document(new JavaLexer(), "call(one(two), three)");
+                Token outer = doc.getTokenAt(4);
+                Token inner = doc.getTokenAt(8);
+                assertEquals(20, doc.getPairFor(outer).start);
+                assertEquals(12, doc.getPairFor(inner).start);
+                assertEquals(4, doc.getPairFor(doc.getTokenAt(20)).start);
+
+                doc.remove(20, 1);
+                assertNull(doc.getPairFor(doc.getTokenAt(4)));
+                assertEquals(12, doc.getPairFor(doc.getTokenAt(8)).start);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    @Test
+    public void preservesTokenOffsetsAfterUnicodeAndTabEdits() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                SyntaxDocument doc = document(new JavaLexer(), "String \u540d = \"caf\u00e9\";\nint count = 2;");
+                assertToken(doc, "\u540d", TokenType.IDENTIFIER);
+                assertToken(doc, "\"caf\u00e9\"", TokenType.STRING);
+                assertToken(doc, "count", TokenType.IDENTIFIER);
+
+                doc.insertString(0, "\t", null);
+                assertToken(doc, "\u540d", TokenType.IDENTIFIER);
+                assertToken(doc, "count", TokenType.IDENTIFIER);
+                doc.remove(0, 1);
+                assertToken(doc, "count", TokenType.IDENTIFIER);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    private static SyntaxDocument document(Lexer lexer, String text) throws Exception {
+        SyntaxDocument doc = new SyntaxDocument(lexer);
+        doc.insertString(0, text, null);
+        return doc;
+    }
+
+    private static String text(SyntaxDocument doc) throws Exception {
+        return doc.getText(0, doc.getLength());
+    }
+
+    private static void assertToken(SyntaxDocument doc, String value, TokenType type) throws Exception {
+        int offset = text(doc).indexOf(value);
+        assertTrue("Missing text: " + value, offset >= 0);
+        Token token = doc.getTokenAt(offset + value.length() / 2);
+        assertNotNull("Missing token: " + value, token);
+        assertEquals(value, type, token.type);
+        assertEquals(value, offset, token.start);
+        assertEquals(value, value.length(), token.length);
+    }
+}

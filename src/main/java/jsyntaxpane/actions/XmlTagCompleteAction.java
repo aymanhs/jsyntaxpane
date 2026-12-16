@@ -32,7 +32,7 @@ public class XmlTagCompleteAction extends DefaultSyntaxAction {
     @Override
     public void actionPerformed(JTextComponent target, SyntaxDocument sDoc,
             int dot, ActionEvent e) {
-        Token tok = sDoc.getTokenAt(dot);
+        Token tok = ActionUtils.getTokenAtCaret(sDoc, dot);
         while (tok != null && tok.type != TokenType.TYPE) {
             tok = sDoc.getPrevToken(tok);
         }
