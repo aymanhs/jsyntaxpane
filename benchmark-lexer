@@ -1,0 +1,4 @@
+#!/bin/sh
+set -e
+cd "$(dirname "$0")"
+exec ./test -Dtest=LexerBenchmark -DargLine=-Xmx384m "$@"

@@ -1,0 +1,308 @@
+package jsyntaxpane;
+
+import java.awt.Font;
+import java.awt.GraphicsEnvironment;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import javax.swing.JEditorPane;
+import javax.swing.JFrame;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
+import javax.swing.text.Document;
+import javax.swing.text.Element;
+import javax.swing.text.DefaultEditorKit;
+import javax.swing.text.PlainView;
+import javax.swing.text.Segment;
+import javax.swing.text.View;
+import javax.swing.text.ViewFactory;
+import jsyntaxpane.components.TokenMarker;
+import jsyntaxpane.lexers.JavaLexer;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Opt-in interactive benchmark; not part of the ordinary test suite.
+ */
+public class LargeDocumentBenchmark {
+    private static final int[] SIZES = {1000, 10000, 30000, 50000, 100000};
+    private static final int LOAD_SAMPLES = 3;
+    private static final int EDIT_SAMPLES = 7;
+
+    @Test
+    public void measureLargeDocuments() throws Exception {
+        assertFalse("The benchmark requires a graphical display", GraphicsEnvironment.isHeadless());
+        System.out.printf(Locale.ROOT, "%nJava %s; max heap %d MiB; Swing look and feel: %s%n",
+                System.getProperty("java.version"), Runtime.getRuntime().maxMemory() / (1024 * 1024),
+                javax.swing.UIManager.getLookAndFeel().getName());
+        System.out.println("Times are milliseconds: median/max of EDT round trips.");
+        System.out.println("Load and edit include immediate visible repaint.");
+        System.out.println("Generated Java-like lines; loading excludes disk I/O. Edits insert one character.");
+        System.out.println("Lex-only scans the document and creates tokens without updating the editor or repainting.");
+        System.out.println("no-token-mark and both prototypes disable occurrence highlighting.");
+        System.out.println("The prototypes initially scan 100 lines and cover the viewport plus one screen.");
+        System.out.println("incremental-poc checks the entire text for unsupported constructs on each edit.");
+        System.out.println("Warm-up: 1,000 lines; 3 loads and 7 edits at each position per measurement.");
+        System.out.printf("%-14s %7s %10s %9s %15s %15s %15s %15s %15s%n",
+                "mode", "lines", "chars", "tokens", "load", "edit-start", "edit-middle", "edit-end", "lex-only");
+
+        run("plain", 1000, false);
+        run("java", 1000, false);
+        run("no-token-mark", 1000, false);
+        run("viewport-poc", 1000, false);
+        run("incremental-poc", 1000, false);
+        for (int lines : SIZES) {
+            run("plain", lines, true);
+            run("java", lines, true);
+            if (lines == 10000 || lines == 50000 || lines == 100000) {
+                run("no-token-mark", lines, true);
+                run("viewport-poc", lines, true);
+                run("incremental-poc", lines, true);
+            }
+        }
+    }
+
+    private static void run(String mode, int lines, boolean report) throws Exception {
+        String text = sampleText(lines);
+        JFrame[] frame = new JFrame[1];
+        JEditorPane[] editor = new JEditorPane[1];
+        JScrollPane[] scroll = new JScrollPane[1];
+        ViewportLexerPrototype prototype = mode.equals("viewport-poc") ? new ViewportLexerPrototype() : null;
+        IncrementalLexerPrototype incremental = mode.equals("incremental-poc") ? new IncrementalLexerPrototype() : null;
+        if (prototype != null) {
+            prototype.setLimit(firstLinesEnd(text, 100));
+        }
+        if (incremental != null) {
+            incremental.setLimit(firstLinesEnd(text, 100));
+        }
+        try {
+            onEdt(() -> {
+                DefaultSyntaxKit.initKit();
+                editor[0] = new JEditorPane();
+                scroll[0] = new JScrollPane(editor[0]);
+                if (!mode.equals("plain")) {
+                    editor[0].setContentType("text/java");
+                    if (mode.equals("no-token-mark") || prototype != null || incremental != null) {
+                        DefaultSyntaxKit kit = (DefaultSyntaxKit) editor[0].getEditorKit();
+                        assertFalse("TokenMarker should be installed", kit.toggleComponent(editor[0], TokenMarker.class.getName()));
+                    }
+                } else {
+                    editor[0].setEditorKit(new PlainKit());
+                }
+                editor[0].setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+                frame[0] = new JFrame("JSyntaxPane benchmark");
+                frame[0].add(scroll[0]);
+                frame[0].setSize(800, 600);
+                frame[0].setVisible(true);
+            });
+            double[] loads = new double[LOAD_SAMPLES];
+            for (int i = 0; i < loads.length; i++) {
+                loads[i] = measure(() -> {
+                    Document document = prototype != null ? new SyntaxDocument(prototype)
+                            : incremental != null ? incremental.createDocument()
+                            : editor[0].getEditorKit().createDefaultDocument();
+                    document.insertString(0, text, null);
+                    editor[0].setDocument(document);
+                    frame[0].validate();
+                    paintVisible(scroll[0]);
+                });
+            }
+            int[] tokenCount = new int[1];
+            onEdt(() -> {
+                Document document = editor[0].getDocument();
+                assertEquals(lines, document.getDefaultRootElement().getElementCount());
+                assertEquals(!mode.equals("plain"), document instanceof SyntaxDocument);
+                if (prototype != null || incremental != null) {
+                    Segment segment = new Segment();
+                    document.getText(0, document.getLength(), segment);
+                    List<Token> full = new ArrayList<Token>(document.getLength() / 10);
+                    new JavaLexer().parse(segment, 0, full);
+                    tokenCount[0] = full.size();
+                    List<Token> partial = ((SyntaxDocument) document).tokens;
+                    for (int i = 0; i < partial.size(); i++) {
+                        assertEquals(full.get(i), partial.get(i));
+                        assertEquals(full.get(i).pairValue, partial.get(i).pairValue);
+                    }
+                } else {
+                    tokenCount[0] = document instanceof SyntaxDocument
+                            ? ((SyntaxDocument) document).tokens.size() : -1;
+                }
+            });
+            double[][] edits = new double[3][EDIT_SAMPLES];
+            double[] viewportPreparation = new double[3];
+            int[] lineIndexes = {0, lines / 2, lines - 1};
+            for (int position = 0; position < lineIndexes.length; position++) {
+                int line = lineIndexes[position];
+                onEdt(() -> {
+                    Element element = editor[0].getDocument().getDefaultRootElement().getElement(line);
+                    editor[0].setCaretPosition(element.getStartOffset());
+                    editor[0].scrollRectToVisible(editor[0].modelToView(element.getStartOffset()));
+                });
+                if (prototype != null || incremental != null) {
+                    viewportPreparation[position] = measure(() -> {
+                        SyntaxDocument document = (SyntaxDocument) editor[0].getDocument();
+                        int target = viewportLimit(editor[0]);
+                        if (prototype != null) prototype.cover(document, target);
+                        else incremental.cover(document, target);
+                    });
+                    onEdt(() -> {
+                        SyntaxDocument document = (SyntaxDocument) editor[0].getDocument();
+                        int start = document.getDefaultRootElement().getElement(line).getStartOffset();
+                        Token token = document.getTokenAt(start + 4);
+                        assertNotNull("The sampled line must be tokenized", token);
+                        assertEquals(TokenType.KEYWORD, token.type);
+                    });
+                }
+                for (int sample = 0; sample < EDIT_SAMPLES; sample++) {
+                    int[] offset = new int[1];
+                    onEdt(() -> {
+                        Element element = editor[0].getDocument().getDefaultRootElement().getElement(line);
+                        offset[0] = element.getStartOffset();
+                        editor[0].setCaretPosition(offset[0]);
+                        editor[0].scrollRectToVisible(editor[0].modelToView(offset[0]));
+                    });
+                    edits[position][sample] = measure(() -> {
+                        editor[0].replaceSelection("x");
+                        paintVisible(scroll[0]);
+                    });
+                    onEdt(() -> editor[0].getDocument().remove(offset[0], 1));
+                }
+                if (incremental != null) {
+                    onEdt(() -> {
+                        SyntaxDocument document = (SyntaxDocument) editor[0].getDocument();
+                        int start = document.getDefaultRootElement().getElement(line).getStartOffset();
+                        document.insertString(start, "x", null);
+                        if (line > 1) assertTrue("The prototype must use an incremental restart",
+                                incremental.lastRestart() > 0);
+                        assertPrefixMatchesFullScan(document);
+                        Token token = document.getTokenAt(start + 5);
+                        assertNotNull("The edited line must remain tokenized", token);
+                        assertEquals(TokenType.KEYWORD, token.type);
+                        document.remove(start, 1);
+                        assertPrefixMatchesFullScan(document);
+                    });
+                }
+            }
+            double[] lexing = new double[EDIT_SAMPLES];
+            if (!mode.equals("plain")) {
+                JavaLexer fullLexer = new JavaLexer();
+                for (int sample = 0; sample < lexing.length; sample++) {
+                    lexing[sample] = measure(() -> {
+                        SyntaxDocument document = (SyntaxDocument) editor[0].getDocument();
+                        Segment segment = new Segment();
+                        document.getText(0, document.getLength(), segment);
+                        List<Token> tokens = new ArrayList<Token>(document.getLength() / 10);
+                        fullLexer.parse(segment, 0, tokens);
+                        assertEquals(tokenCount[0], tokens.size());
+                    });
+                }
+            }
+            if (report) {
+                System.out.printf(Locale.ROOT, "%-14s %7d %10d %9s %15s %15s %15s %15s %15s%n",
+                        mode, lines, text.length(), tokenCount[0] < 0 ? "-" : Integer.toString(tokenCount[0]),
+                        summary(loads), summary(edits[0]), summary(edits[1]), summary(edits[2]),
+                        !mode.equals("plain") ? summary(lexing) : "-");
+                if (prototype != null || incremental != null) {
+                    System.out.printf(Locale.ROOT, "  viewport preparation start/middle/end: %.1f/%.1f/%.1f ms%n",
+                            viewportPreparation[0], viewportPreparation[1], viewportPreparation[2]);
+                }
+            }
+        } finally {
+            if (frame[0] != null) {
+                onEdt(() -> frame[0].dispose());
+            }
+        }
+    }
+
+    private static void assertPrefixMatchesFullScan(SyntaxDocument document) throws Exception {
+        Segment text = new Segment();
+        document.getText(0, document.getLength(), text);
+        List<Token> full = new ArrayList<Token>(document.getLength() / 10);
+        new JavaLexer().parse(text, 0, full);
+        assertTrue("The prototype returned more tokens than a full scan", document.tokens.size() <= full.size());
+        for (int i = 0; i < document.tokens.size(); i++) {
+            assertEquals(full.get(i), document.tokens.get(i));
+            assertEquals(full.get(i).pairValue, document.tokens.get(i).pairValue);
+        }
+    }
+
+    private static String sampleText(int lines) {
+        StringBuilder text = new StringBuilder(lines * 42);
+        for (int i = 0; i < lines; i++) {
+            if (i > 0) text.append('\n');
+            text.append("    int value").append(i).append(" = count + 123; // sample");
+        }
+        return text.toString();
+    }
+
+    private static int firstLinesEnd(String text, int lines) {
+        int offset = 0;
+        for (int i = 0; i < lines; i++) {
+            int newline = text.indexOf('\n', offset);
+            if (newline < 0) return text.length();
+            offset = newline + 1;
+        }
+        return offset;
+    }
+
+    private static int viewportLimit(JEditorPane editor) {
+        Rectangle visible = editor.getVisibleRect();
+        assertTrue("The prototype requires a visible viewport", visible.width > 0 && visible.height > 0);
+        int bottom = editor.viewToModel(new Point(visible.x, visible.y + Math.max(0, visible.height - 1)));
+        assertTrue("The visible viewport must map to the document", bottom >= 0);
+        Element root = editor.getDocument().getDefaultRootElement();
+        int line = root.getElementIndex(Math.max(bottom, editor.getCaretPosition()));
+        int lineHeight = editor.getFontMetrics(editor.getFont()).getHeight();
+        int bufferLines = (visible.height + lineHeight - 1) / lineHeight;
+        Element end = root.getElement(Math.min(root.getElementCount() - 1, line + bufferLines));
+        return Math.min(editor.getDocument().getLength(), end.getEndOffset());
+    }
+
+    private static String summary(double[] samples) {
+        double[] sorted = samples.clone();
+        Arrays.sort(sorted);
+        int middle = sorted.length / 2;
+        double median = sorted.length % 2 == 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
+        return String.format(Locale.ROOT, "%.1f/%.1f", median, sorted[sorted.length - 1]);
+    }
+
+    private static double measure(CheckedRunnable action) throws Exception {
+        onEdt(() -> { });
+        long start = System.nanoTime();
+        onEdt(action);
+        return (System.nanoTime() - start) / 1_000_000.0;
+    }
+
+    private static void paintVisible(JScrollPane scroll) {
+        if (!scroll.isShowing() || scroll.getVisibleRect().isEmpty()) {
+            throw new IllegalStateException("The benchmark window must remain visible");
+        }
+        scroll.paintImmediately(scroll.getVisibleRect());
+    }
+
+    private static void onEdt(CheckedRunnable action) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                action.run();
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        });
+    }
+
+    private interface CheckedRunnable {
+        void run() throws Exception;
+    }
+
+    private static final class PlainKit extends DefaultEditorKit implements ViewFactory {
+        @Override public ViewFactory getViewFactory() { return this; }
+        @Override public View create(Element element) { return new PlainView(element); }
+    }
+}

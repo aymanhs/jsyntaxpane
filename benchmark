@@ -1,0 +1,4 @@
+#!/bin/sh
+set -e
+cd "$(dirname "$0")"
+exec ./test -Dtest=LargeDocumentBenchmark -DargLine=-Xmx384m "$@"

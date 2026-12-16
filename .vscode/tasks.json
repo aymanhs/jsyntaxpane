@@ -20,6 +20,18 @@
                 "isDefault": true
             },
             "problemMatcher": []
+        },
+        {
+            "label": "Benchmark large documents",
+            "type": "process",
+            "command": "${workspaceFolder}/benchmark",
+            "problemMatcher": []
+        },
+        {
+            "label": "Benchmark JFlex",
+            "type": "process",
+            "command": "${workspaceFolder}/benchmark-lexer",
+            "problemMatcher": []
         }
     ]
 }
