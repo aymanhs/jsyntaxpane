@@ -360,10 +360,12 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 
 	@Override
 	public void deinstall(JEditorPane editorPane) {
-		for (SyntaxComponent c : editorComponents.get(editorPane)) {
-			c.deinstall(editorPane);
+		List<SyntaxComponent> components = editorComponents.remove(editorPane);
+		if (components != null) {
+			for (SyntaxComponent c : components) {
+				c.deinstall(editorPane);
+			}
 		}
-		editorComponents.clear();
 		editorPane.getInputMap().clear();
         ActionMap m = editorPane.getActionMap();
         for (Object key : editorPane.getActionMap().keys()) {

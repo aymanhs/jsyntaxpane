@@ -52,6 +52,9 @@ public class Markers {
      */
     public static void removeMarkers(JTextComponent component, SimpleMarker marker) {
         Highlighter hilite = component.getHighlighter();
+        if (hilite == null) {
+            return;
+        }
         Highlighter.Highlight[] hilites = hilite.getHighlights();
 
         for (int i = 0; i < hilites.length; i++) {
@@ -84,6 +87,9 @@ public class Markers {
     public static void markText(JTextComponent pane, int start, int end, SimpleMarker marker) {
         try {
             Highlighter hiliter = pane.getHighlighter();
+            if (hiliter == null) {
+                return;
+            }
             int selStart = pane.getSelectionStart();
             int selEnd = pane.getSelectionEnd();
             // if there is no selection or selection does not overlap

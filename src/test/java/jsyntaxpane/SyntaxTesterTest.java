@@ -7,6 +7,7 @@ import javax.swing.JComboBox;
 import javax.swing.JEditorPane;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
+import jsyntaxpane.syntaxkits.JavaSyntaxKit;
 import jsyntaxpane.syntaxkits.SqlSyntaxKit;
 import org.junit.Assume;
 import org.junit.Test;
@@ -14,6 +15,30 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class SyntaxTesterTest {
+
+    @Test
+    public void changingOneEditorDoesNotBreakAnotherUsingTheSameKit() throws Exception {
+        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            JavaSyntaxKit kit = new JavaSyntaxKit();
+            JEditorPane first = new JEditorPane();
+            JEditorPane second = new JEditorPane();
+            new JScrollPane(first);
+            new JScrollPane(second);
+            first.setEditorKit(kit);
+            second.setEditorKit(kit);
+            second.setText("public class Second {}");
+
+            first.setContentType("text/plain");
+            assertEquals(TokenType.KEYWORD, ((SyntaxDocument) second.getDocument()).getTokenAt(0).type);
+            assertTrue(kit.isComponentInstalled(second, "jsyntaxpane.components.PairsMarker"));
+            second.setContentType("text/plain");
+            second.setEditorKit(kit);
+            second.setText("class Again {}");
+            assertEquals(TokenType.KEYWORD, ((SyntaxDocument) second.getDocument()).getTokenAt(0).type);
+            second.setContentType("text/plain");
+        });
+    }
 
     @Test
     public void highlightsAndEditsJava() throws Exception {

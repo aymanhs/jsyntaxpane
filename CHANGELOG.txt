@@ -1,4 +1,6 @@
 Unreleased
+    * Fix editor-kit cleanup when multiple editors share a kit
+    * Allow marker operations on editors without a highlighter
     * Fix token lookup at token starts and whitespace boundaries
 
 Version 1.2.0
