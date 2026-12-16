@@ -33,6 +33,25 @@ in headless environments.
 To try the tester, run `java -jar target/jsyntaxpane-1.2.0.jar` on a graphical
 desktop.
 
+## Localization
+
+The interface follows the Java default locale at startup. English, German,
+Czech (`cs`), French (`fr`), Spanish (`es`), Portuguese (`pt`, Brazilian
+wording), and Russian (`ru`) resources are included. Missing translations
+fall back to English. Set the locale before initializing the editor kits;
+existing editors and dialogs do not update when the locale changes.
+
+To try a language in the tester, for example:
+
+```sh
+java -Duser.language=fr -jar target/jsyntaxpane-1.2.0.jar
+```
+
+Translations use `src/main/resources/jsyntaxpane/Bundle_<language>.properties`
+for dialogs and `config_<language>.properties` beside the editor kit's
+configuration for menus and tooltips. Bundle files use Unicode escapes for
+compatibility with Java 8; configuration files use UTF-8.
+
 ## Using JSyntaxPane
 
 JSyntaxPane provides Swing editor kits for several formats, including Java,

@@ -1,4 +1,5 @@
 Unreleased
+    * Add Czech, French, Spanish, Portuguese, and Russian interface translations
     * Prevent Quick Find from closing on stale or premature focus events
     * Improve Quick Find with match counts, search option presets, and query selection
     * Share search options between dialogs and support backward search wrapping

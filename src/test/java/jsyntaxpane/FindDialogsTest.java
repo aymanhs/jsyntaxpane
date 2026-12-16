@@ -8,6 +8,7 @@ import java.awt.event.WindowEvent;
 import java.awt.event.WindowFocusListener;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JButton;
@@ -29,6 +30,41 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class FindDialogsTest {
+
+    @Test
+    public void quickFindUsesStartupLocale() throws Exception {
+        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            Locale original = Locale.getDefault();
+            JFrame frame = new JFrame();
+            try {
+                JTextArea editor = editor("one");
+                frame.add(new JScrollPane(editor));
+                frame.setSize(900, 250);
+                frame.setVisible(true);
+                for (String language : new String[]{"cs", "fr", "es", "pt", "ru"}) {
+                    Locale.setDefault(new Locale(language));
+                    ResourceBundle bundle = ResourceBundle.getBundle("jsyntaxpane.Bundle");
+                    QuickFindDialog dialog = new QuickFindDialog(editor, DocumentSearchData.getFromEditor(editor));
+                    try {
+                        dialog.showFor(editor);
+                        assertLabel(dialog, bundle.getString("QuickFindDialog.jLabel1.text"));
+                        checkbox(dialog, bundle.getString("QuickFindDialog.jChkIgnoreCase.text"));
+                        assertTrue(components(dialog, JTextField.class).get(0).isShowing());
+                        for (JCheckBox option : components(dialog, JCheckBox.class)) {
+                            assertTrue(language + ": " + option.getText(),
+                                    option.getWidth() >= option.getPreferredSize().width);
+                        }
+                    } finally {
+                        dialog.dispose();
+                    }
+                }
+            } finally {
+                frame.dispose();
+                Locale.setDefault(original);
+            }
+        });
+    }
 
     @Test
     public void quickFindPresetsCountsAndWrapsMatches() throws Exception {

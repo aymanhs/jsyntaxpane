@@ -1,0 +1,92 @@
+package jsyntaxpane;
+
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.text.MessageFormat;
+import java.util.Locale;
+import java.util.Properties;
+import java.util.ResourceBundle;
+import jsyntaxpane.util.JarServiceProvider;
+import org.junit.Test;
+
+import static org.junit.Assert.*;
+
+public class LocalizationTest {
+    private static final String[] LANGUAGES = {"cs", "fr", "es", "pt", "ru"};
+    private static final String[] FIND = {"Hledat", "Rechercher", "Buscar", "Buscar", "Найти"};
+    private static final String[] SURROUND = {"Obklopit", "Entourer avec", "Rodear con", "Envolver com", "Обернуть"};
+    private static final String[] LINE_TITLE = {"Přejít na řádek", "Aller à la ligne",
+        "Ir a la línea", "Ir para a linha", "Перейти к строке"};
+    private static final String[] IGNORE_CASE = {"Ignorovat velikost písmen", "Ignorer la casse",
+        "Ignorar mayúsculas", "Ignorar maiúsculas", "Без учёта регистра"};
+    private static final String DEFAULT_CONFIG = "jsyntaxpane/defaultsyntaxkit/config";
+    private static final String JAVA_CONFIG = "jsyntaxpane/syntaxkits/javasyntaxkit/config";
+
+    @Test
+    public void translationsCoverBundleAndPreserveFormatArguments() throws Exception {
+        Properties base = readBundle("Bundle.properties");
+        for (int i = 0; i < LANGUAGES.length; i++) {
+            String language = LANGUAGES[i];
+            Properties translation = readBundle("Bundle_" + language + ".properties");
+            assertEquals(language, base.stringPropertyNames(), translation.stringPropertyNames());
+            assertEquals(language, LINE_TITLE[i], translation.getProperty("GotoLineDialog.title"));
+            assertEquals(language, IGNORE_CASE[i], translation.getProperty("QuickFindDialog.jChkIgnoreCase.text"));
+
+            Locale locale = new Locale(language);
+            ResourceBundle bundle = ResourceBundle.getBundle("jsyntaxpane.Bundle", locale,
+                    ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
+            assertEquals(locale, bundle.getLocale());
+            assertEquals(language, LINE_TITLE[i], bundle.getString("GotoLineDialog.title"));
+            assertEquals(translation.getProperty("DocumentSearchData.Find"),
+                    bundle.getString("DocumentSearchData.Find"));
+            String message = new MessageFormat(bundle.getString("DocumentSearchData.SearchStringNotFound"), locale)
+                    .format(new Object[]{"example"});
+            assertTrue(language, message.contains("example"));
+            assertEquals("2/5", new MessageFormat(bundle.getString("QuickFindDialog.MatchCount"), locale)
+                    .format(new Object[]{2, 5}));
+        }
+        ResourceBundle fallback = ResourceBundle.getBundle("jsyntaxpane.Bundle", new Locale("zz"),
+                ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
+        assertEquals(base.getProperty("DocumentSearchData.Find"), fallback.getString("DocumentSearchData.Find"));
+    }
+
+    @Test
+    public void localizedConfigurationsOverrideLabelsAndRetainDefaults() throws Exception {
+        Properties defaultKeys = readConfig("defaultsyntaxkit/config_de.properties");
+        Properties javaKeys = readConfig("syntaxkits/javasyntaxkit/config_de.properties");
+        Properties english = JarServiceProvider.readProperties(DEFAULT_CONFIG, Locale.ENGLISH);
+        for (int i = 0; i < LANGUAGES.length; i++) {
+            String language = LANGUAGES[i];
+            assertEquals(language, defaultKeys.stringPropertyNames(),
+                    readConfig("defaultsyntaxkit/config_" + language + ".properties").stringPropertyNames());
+            assertEquals(language, javaKeys.stringPropertyNames(),
+                    readConfig("syntaxkits/javasyntaxkit/config_" + language + ".properties").stringPropertyNames());
+
+            Locale locale = new Locale(language, "ZZ");
+            Properties config = JarServiceProvider.readProperties(DEFAULT_CONFIG, locale);
+            assertEquals(FIND[i], config.getProperty("Action.find.MenuText"));
+            assertEquals(english.getProperty("Action.find"), config.getProperty("Action.find"));
+            assertEquals(SURROUND[i],
+                    JarServiceProvider.readProperties(JAVA_CONFIG, locale).getProperty("SURROUND_WITH"));
+        }
+    }
+
+    private Properties readBundle(String name) throws Exception {
+        try (InputStream input = getClass().getResourceAsStream("/jsyntaxpane/" + name)) {
+            assertNotNull(name, input);
+            Properties properties = new Properties();
+            properties.load(input);
+            return properties;
+        }
+    }
+
+    private Properties readConfig(String name) throws Exception {
+        try (InputStream input = getClass().getResourceAsStream("/META-INF/services/jsyntaxpane/" + name)) {
+            assertNotNull(name, input);
+            Properties properties = new Properties();
+            properties.load(new InputStreamReader(input, StandardCharsets.UTF_8));
+            return properties;
+        }
+    }
+}
