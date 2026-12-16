@@ -15,7 +15,7 @@ Sciss's improvements and Java 9 support. Large-document support is still under
 consideration. The project has not been actively maintained for many years and
 is being revived.
 
-It builds and runs on Java 21 (compiled for Java 8). Remaining modernization
+This development version requires Java 21 or later. Remaining modernization
 work is tracked in the issues.
 
 ## Building and trying the tester
@@ -24,7 +24,7 @@ With Maven and JDK 21 installed, choose **Tasks: Run Task** in VS Code and
 select **Test** or **Build JAR**. The build also runs the tests.
 
 From a terminal, run `./test` or `./build` instead. The JAR is written to
-`target/jsyntaxpane-1.4.0-SNAPSHOT.jar` (the version follows the project version).
+`target/jsyntaxpane-2.0.0-SNAPSHOT.jar` (the version follows the project version).
 
 The regression tests cover tokenization, editing, search, undo/redo, and
 rendering. Tests that initialize an editor kit or require a display are skipped
@@ -73,7 +73,10 @@ scan; it does not measure finding safe restart points, maintaining a token cache
 or updating the editor. Like the GUI benchmark, it uses synthetic text and a
 384 MiB heap.
 
-To try the tester, run `java -jar target/jsyntaxpane-1.4.0-SNAPSHOT.jar` on a graphical
+The initial Java 21 measurements are saved in
+[`benchmarks/jdk21-baseline.txt`](benchmarks/jdk21-baseline.txt).
+
+To try the tester, run `java -jar target/jsyntaxpane-2.0.0-SNAPSHOT.jar` on a graphical
 desktop. Keep `target/lib/` beside the JAR: it contains FlatLaf, used only by
 the tester. Applications embedding JSyntaxPane keep their own look and feel.
 
@@ -95,13 +98,13 @@ existing editors and dialogs do not update when the locale changes.
 To try a language in the tester, for example:
 
 ```sh
-java -Duser.language=fr -jar target/jsyntaxpane-1.4.0-SNAPSHOT.jar
+java -Duser.language=fr -jar target/jsyntaxpane-2.0.0-SNAPSHOT.jar
 ```
 
 Translations use `src/main/resources/jsyntaxpane/Bundle_<language>.properties`
 for dialogs and `config_<language>.properties` beside the editor kit's
-configuration for menus and tooltips. Bundle files use Unicode escapes for
-compatibility with Java 8; configuration files use UTF-8.
+configuration for menus and tooltips. Bundle files use Unicode escapes;
+configuration files use UTF-8.
 
 ## Using JSyntaxPane
 
