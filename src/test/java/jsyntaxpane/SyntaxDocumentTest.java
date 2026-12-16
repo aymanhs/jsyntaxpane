@@ -110,6 +110,46 @@ public class SyntaxDocumentTest {
     }
 
     @Test
+    public void highlightsModernJavaAndMultilineTextBlocks() throws Exception {
+        String text = "sealed interface Shape permits Circle {}\n"
+                + "record Circle(int radius) implements Shape {}\n"
+                + "var result = switch (value) { default -> 1; };\n"
+                + "String block = \"\"\"\npublic class Fake { // text\n"
+                + "\\\"\"\" still text\n\"\"\";\nclass Real {}";
+        SyntaxDocument doc = document(new JavaLexer(), text);
+        assertToken(doc, "sealed", TokenType.KEYWORD);
+        assertToken(doc, "permits", TokenType.KEYWORD);
+        assertToken(doc, "record", TokenType.KEYWORD);
+        assertToken(doc, "var", TokenType.KEYWORD);
+        assertToken(doc, "->", TokenType.OPERATOR);
+        int start = text.indexOf("\"\"\"");
+        int end = text.lastIndexOf("\"\"\"") + 3;
+        Token block = doc.getTokenAt(text.indexOf("public"));
+        assertEquals(new Token(TokenType.STRING, start, end - start), block);
+        assertEquals(TokenType.STRING, doc.getTokenAt(text.indexOf("still text")).type);
+        assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("class Real")).type);
+
+        doc.remove(end - 3, 3);
+        assertEquals(TokenType.STRING, doc.getTokenAt(text.indexOf("public")).type);
+        assertEquals(TokenType.STRING, doc.getTokenAt(doc.getLength() - 1).type);
+        doc.insertString(end - 3, "\"\"\"", null);
+        assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("class Real")).type);
+
+        SyntaxDocument identifiers = document(new JavaLexer(), "to.with(record, var, module);");
+        assertToken(identifiers, "to", TokenType.IDENTIFIER);
+        assertToken(identifiers, "with", TokenType.IDENTIFIER);
+        assertToken(identifiers, "record", TokenType.IDENTIFIER);
+        assertToken(identifiers, "var", TokenType.IDENTIFIER);
+        assertToken(identifiers, "module", TokenType.IDENTIFIER);
+
+        SyntaxDocument numbers = document(new JavaLexer(),
+                "0b1010_0101 1_000L 0xCA_FE 0x1.fp3 1_2.3_4e1_0");
+        for (String number : new String[]{"0b1010_0101", "1_000L", "0xCA_FE", "0x1.fp3", "1_2.3_4e1_0"}) {
+            assertToken(numbers, number, TokenType.NUMBER);
+        }
+    }
+
+    @Test
     public void editsUndoAndRedoUpdateTextAndTokens() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             try {

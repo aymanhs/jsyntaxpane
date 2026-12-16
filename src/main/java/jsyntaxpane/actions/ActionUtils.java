@@ -355,12 +355,42 @@ public class ActionUtils {
 	}
 
 	/**
-	 * Return the TabStop property for the given text component, or 0 if not
-	 * used
+	 * Return the document's tab width.
+	 * @throws IllegalArgumentException if the width is outside 1 through 16
 	 */
 	public static int getTabSize(JTextComponent text) {
 		Integer tabs = (Integer) text.getDocument().getProperty(PlainDocument.tabSizeAttribute);
-		return (null == tabs) ? 0 : tabs.intValue();
+		int size = (tabs == null) ? 0 : tabs.intValue();
+		if (size < 1 || size > SPACES.length()) {
+			throw new IllegalArgumentException("Tab width must be between 1 and 16: " + size);
+		}
+		return size;
+	}
+
+	static void transformSelectedLines(JTextComponent target, java.util.function.UnaryOperator<String> transform) {
+		Document document = target.getDocument();
+		int selectionStart = target.getSelectionStart();
+		int selectionEnd = target.getSelectionEnd();
+		javax.swing.text.Element root = document.getDefaultRootElement();
+		int start = root.getElement(root.getElementIndex(selectionStart)).getStartOffset();
+		int lastOffset = selectionStart == selectionEnd ? selectionEnd : selectionEnd - 1;
+		int end = Math.min(document.getLength(), root.getElement(root.getElementIndex(lastOffset)).getEndOffset());
+		try {
+			String text = document.getText(start, end - start);
+			if (text.isEmpty()) return;
+			String[] lines = text.split("\n", -1);
+			StringBuilder result = new StringBuilder(text.length());
+			int lineCount = text.endsWith("\n") ? lines.length - 1 : lines.length;
+			for (int i = 0; i < lineCount; i++) {
+				result.append(transform.apply(lines[i]));
+				if (i < lineCount - 1 || text.endsWith("\n")) result.append('\n');
+			}
+			target.select(start, end);
+			target.replaceSelection(result.toString());
+			target.select(start, start + result.length());
+		} catch (BadLocationException ex) {
+			throw new IllegalStateException("Cannot access selected lines", ex);
+		}
 	}
 
 	/**
@@ -547,10 +577,11 @@ public class ActionUtils {
 	 * Return one indentation level using the document's tabs/spaces preference.
 	 */
 	public static String getTab(JTextComponent target) {
+		int size = getTabSize(target);
 		if (usesTabs(target)) {
 			return "\t";
 		}
-		return SPACES.substring(0, getTabSize(target));
+		return SPACES.substring(0, size);
 	}
 
 	/**

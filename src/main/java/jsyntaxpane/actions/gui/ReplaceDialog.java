@@ -273,15 +273,14 @@ public class ReplaceDialog extends javax.swing.JDialog
 			if (!updateFinder()) return;
 			String replacement = (String) jCmbReplace.getSelectedItem();
             if (replacement == null) replacement = "";
-			if(!jChkRegex.isSelected()) {
-				replacement = Matcher.quoteReplacement(replacement);
-			}
 			ActionUtils.insertIntoCombo(jCmbReplace, replacement);
 			jTglHighlight.setSelected(false);
-			dsd.doReplaceAll(textComponent, replacement);
+			dsd.doReplaceAll(textComponent, jChkRegex.isSelected() ? replacement : Matcher.quoteReplacement(replacement));
 			textComponent.requestFocusInWindow();
 		} catch (PatternSyntaxException ex) {
 			showRegexpError(ex);
+		} catch (IllegalArgumentException | IndexOutOfBoundsException ex) {
+			showReplacementError(ex);
 		}
 }//GEN-LAST:event_jBtnReplaceAllActionPerformed
 
@@ -302,8 +301,16 @@ public class ReplaceDialog extends javax.swing.JDialog
 		jTglHighlight.setSelected(false);
 		String replacement = jCmbReplace.getSelectedItem() == null ?
 			"" : jCmbReplace.getSelectedItem().toString();
-		dsd.doReplace(textComponent, replacement);
+		try {
+			dsd.doReplace(textComponent, replacement);
+		} catch (IllegalArgumentException | IndexOutOfBoundsException ex) {
+			showReplacementError(ex);
+		}
 	}//GEN-LAST:event_jBtnReplaceActionPerformed
+
+	private void showReplacementError(RuntimeException ex) {
+		JOptionPane.showMessageDialog(this, ex.getMessage(), getTitle(), JOptionPane.ERROR_MESSAGE);
+	}
   // Variables declaration - do not modify//GEN-BEGIN:variables
   private javax.swing.JButton jBtnNext;
   private javax.swing.JButton jBtnPrev;

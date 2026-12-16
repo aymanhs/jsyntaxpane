@@ -120,13 +120,12 @@ public class JarServiceProvider {
 		if (!serviceFile.endsWith(".properties")) {
 			serviceFile += ".properties";
 		}
-		InputStream is = findResource(serviceFile);
-		if (is != null) {
-			try {
+		try (InputStream is = findResource(serviceFile)) {
+			if (is != null) {
 				props.load(new InputStreamReader(is, "UTF-8"));
-			} catch (IOException ex) {
-				Logger.getLogger(JarServiceProvider.class.getName()).log(Level.SEVERE, null, ex);
 			}
+		} catch (IOException ex) {
+			Logger.getLogger(JarServiceProvider.class.getName()).log(Level.SEVERE, null, ex);
 		}
 		return props;
 	}

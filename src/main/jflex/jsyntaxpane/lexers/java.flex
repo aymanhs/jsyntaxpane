@@ -65,35 +65,48 @@ EndOfLineComment = "//" {InputCharacter}* {LineTerminator}?
 Identifier = [:jletter:][:jletterdigit:]*
 
 /* integer literals */
-DecIntegerLiteral = 0 | [1-9][0-9]*
+Digits = [0-9] ([0-9_]* [0-9])?
+HexDigits = [0-9a-fA-F] ([0-9a-fA-F_]* [0-9a-fA-F])?
+BinaryDigits = [01] ([01_]* [01])?
+DecIntegerLiteral = 0 | [1-9] ([0-9_]* [0-9])?
 DecLongLiteral    = {DecIntegerLiteral} [lL]
 
-HexIntegerLiteral = 0 [xX] 0* {HexDigit} {1,8}
-HexLongLiteral    = 0 [xX] 0* {HexDigit} {1,16} [lL]
-HexDigit          = [0-9a-fA-F]
+HexIntegerLiteral = 0 [xX] {HexDigits}
+HexLongLiteral    = {HexIntegerLiteral} [lL]
+BinaryIntegerLiteral = 0 [bB] {BinaryDigits} [lL]?
 
-OctIntegerLiteral = 0+ [1-3]? {OctDigit} {1,15}
-OctLongLiteral    = 0+ 1? {OctDigit} {1,21} [lL]
+OctIntegerLiteral = 0 [0-7_]* {OctDigit}
+OctLongLiteral    = {OctIntegerLiteral} [lL]
 OctDigit          = [0-7]
     
 /* floating point literals */        
 FloatLiteral  = ({FLit1}|{FLit2}|{FLit3}) {Exponent}? [fF]
 DoubleLiteral = ({FLit1}|{FLit2}|{FLit3}) {Exponent}?
 
-FLit1    = [0-9]+ \. [0-9]* 
-FLit2    = \. [0-9]+ 
-FLit3    = [0-9]+ 
-Exponent = [eE] [+-]? [0-9]+
+FLit1    = {Digits} \. {Digits}?
+FLit2    = \. {Digits}
+FLit3    = {Digits}
+Exponent = [eE] [+-]? {Digits}
+HexFloatLiteral = 0 [xX] ({HexDigits} (\. {HexDigits}?)? | \. {HexDigits}) [pP] [+-]? {Digits} [fFdD]?
 
 /* string and character literals */
 StringCharacter = [^\r\n\"\\]
 SingleCharacter = [^\r\n\'\\]
 
-%state STRING, CHARLITERAL, JDOC, JDOC_TAG
+%state STRING, TEXT_BLOCK, CHARLITERAL, JDOC, JDOC_TAG
 
 %%
 
 <YYINITIAL> {
+
+  /* Restricted words are highlighted in their declaration contexts. */
+  "record" / {WhiteSpace}+ {Identifier}                    { return token(TokenType.KEYWORD); }
+  "sealed" / {WhiteSpace}+ ("class"|"interface")          { return token(TokenType.KEYWORD); }
+  "non-sealed" / {WhiteSpace}+ ("class"|"interface")      { return token(TokenType.KEYWORD); }
+  "permits" / {WhiteSpace}+ {Identifier}                   { return token(TokenType.KEYWORD); }
+  "var" / {WhiteSpace}+ {Identifier}                       { return token(TokenType.KEYWORD); }
+  "module" / {WhiteSpace}+ {Identifier}                    { return token(TokenType.KEYWORD); }
+  "open" / {WhiteSpace}+ "module"                          { return token(TokenType.KEYWORD); }
 
   /* keywords */
   "abstract"                     |
@@ -145,6 +158,7 @@ SingleCharacter = [^\r\n\'\\]
   "try"                          |
   "volatile"                     |
   "strictfp"                     |
+  "_"                            |
   
   "true"                         |
   "false"                        |
@@ -250,9 +264,17 @@ SingleCharacter = [^\r\n\'\\]
   "%="                           | 
   "<<="                          | 
   ">>="                          | 
-  ">>>="                         { return token(TokenType.OPERATOR); } 
+  ">>>="                         |
+  "->"                           |
+  "::"                           |
+  "..."                          { return token(TokenType.OPERATOR); }
   
   /* string literal */
+  "\"\"\"" [ \t\f]* {LineTerminator} {
+                                    yybegin(TEXT_BLOCK);
+                                    tokenStart = yychar;
+                                    tokenLength = yylength();
+                                 }
   \"                             {  
                                     yybegin(STRING); 
                                     tokenStart = yychar; 
@@ -273,13 +295,15 @@ SingleCharacter = [^\r\n\'\\]
   
   {HexIntegerLiteral}            |
   {HexLongLiteral}               |
+  {BinaryIntegerLiteral}         |
  
   {OctIntegerLiteral}            |
   {OctLongLiteral}               |
   
   {FloatLiteral}                 |
   {DoubleLiteral}                |
-  {DoubleLiteral}[dD]            { return token(TokenType.NUMBER); }
+  {DoubleLiteral}[dD]            |
+  {HexFloatLiteral}              { return token(TokenType.NUMBER); }
   
   // JavaDoc comments need a state so that we can highlight the @ controls
   "/**"                          {  
@@ -298,6 +322,20 @@ SingleCharacter = [^\r\n\'\\]
   {Identifier}                   { return token(TokenType.IDENTIFIER); }
 }
 
+<TEXT_BLOCK> {
+  "\"\"\""                       {
+                                     yybegin(YYINITIAL);
+                                     return token(TokenType.STRING, tokenStart, tokenLength + yylength());
+                                 }
+  \\(.|\r|\n)                    { tokenLength += yylength(); }
+  [^\\\"]+                       { tokenLength += yylength(); }
+  \"                             { tokenLength += yylength(); }
+  \\                             { tokenLength += yylength(); }
+  <<EOF>>                        {
+                                     yybegin(YYINITIAL);
+                                     return token(TokenType.STRING, tokenStart, tokenLength);
+                                 }
+}
 
 <STRING> {
   \"                             { 

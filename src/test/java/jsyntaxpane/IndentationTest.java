@@ -64,6 +64,64 @@ public class IndentationTest {
     }
 
     @Test
+    public void blockIndentPreservesBlankLinesAndFinalNewline() throws Exception {
+        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            JEditorPane editor = editor("text/java");
+            SyntaxDocument document = (SyntaxDocument) editor.getDocument();
+            String[] samples = {"a", "a\n", "a\n\n", "\n\n", "a\n\nb", "a\n\nb\n\n"};
+            for (String sample : samples) {
+                editor.setText(sample);
+                editor.selectAll();
+                new IndentAction().actionPerformed(editor, document, editor.getCaretPosition(), null);
+                new UnindentAction().actionPerformed(editor, document, editor.getCaretPosition(), null);
+                assertEquals(sample.replace("\n", "\\n"), sample, editor.getText());
+            }
+            editor.setText("unchanged");
+            editor.setCaretPosition(0);
+            new UnindentAction().actionPerformed(editor, document, 0, null);
+            assertEquals("unchanged", editor.getText());
+        });
+    }
+
+    @Test
+    public void rejectsUnsupportedTabWidthsBeforeEditing() throws Exception {
+        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            JEditorPane editor = editor("text/java");
+            SyntaxDocument document = (SyntaxDocument) editor.getDocument();
+            for (int width : new int[]{0, 17, 20}) {
+                document.putProperty(PlainDocument.tabSizeAttribute, width);
+                for (boolean useTabs : new boolean[]{false, true}) {
+                    document.putProperty(SyntaxDocument.USE_TABS_PROPERTY, useTabs);
+                    editor.setText("abc");
+                    editor.setCaretPosition(0);
+                    try {
+                        new IndentAction().actionPerformed(editor, document, 0, null);
+                        fail("Expected invalid tab width to be rejected: " + width);
+                    } catch (IllegalArgumentException ex) {
+                        assertTrue(ex.getMessage().contains("between 1 and 16"));
+                    }
+                    editor.selectAll();
+                    try {
+                        new UnindentAction().actionPerformed(editor, document, editor.getCaretPosition(), null);
+                        fail("Expected invalid tab width to be rejected: " + width);
+                    } catch (IllegalArgumentException ex) {
+                        assertTrue(ex.getMessage().contains("between 1 and 16"));
+                    }
+                    assertEquals("abc", editor.getText());
+                }
+            }
+            document.putProperty(PlainDocument.tabSizeAttribute, 16);
+            document.putProperty(SyntaxDocument.USE_TABS_PROPERTY, Boolean.FALSE);
+            editor.setText("x");
+            editor.setCaretPosition(0);
+            new IndentAction().actionPerformed(editor, document, 0, null);
+            assertEquals("                x", editor.getText());
+        });
+    }
+
+    @Test
     public void javaAndPythonAutoIndentPreserveExistingTabs() throws Exception {
         Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {

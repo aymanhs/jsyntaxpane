@@ -32,20 +32,14 @@ public class UnindentAction extends DefaultSyntaxAction {
     public void actionPerformed(JTextComponent target, SyntaxDocument sDoc,
             int dot, ActionEvent e) {
         String indent = ActionUtils.SPACES.substring(0, ActionUtils.getTabSize(target));
-        String[] lines = ActionUtils.getSelectedLines(target);
-        int start = target.getSelectionStart();
-        StringBuilder sb = new StringBuilder();
-        for (String line : lines) {
+        ActionUtils.transformSelectedLines(target, line -> {
             if (line.startsWith(indent)) {
-                sb.append(line.substring(indent.length()));
+                return line.substring(indent.length());
             } else if (line.startsWith("\t")) {
-                sb.append(line.substring(1));
+                return line.substring(1);
             } else {
-                sb.append(line);
+                return line;
             }
-            sb.append('\n');
-        }
-        target.replaceSelection(sb.toString());
-        target.select(start, start + sb.length());
+        });
     }
 }

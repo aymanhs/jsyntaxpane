@@ -168,7 +168,21 @@ public class DocumentSearchData {
 	 */
 	public void doReplace(JTextComponent target, String replacement) {
 		if (target.getSelectedText() != null) {
-			target.replaceSelection(replacement == null ? "" : replacement);
+			String text = replacement == null ? "" : replacement;
+			if (isRegex() && getPattern() != null) {
+				SyntaxDocument document = ActionUtils.getSyntaxDocument(target);
+				if (document == null) return;
+				Matcher matcher = document.getMatcher(getPattern());
+				int start = target.getSelectionStart();
+				if (matcher == null || !matcher.find(start) || matcher.start() != start
+						|| matcher.end() != target.getSelectionEnd()) {
+					throw new IllegalArgumentException("Selection does not match the search pattern");
+				}
+				StringBuffer result = new StringBuffer();
+				matcher.appendReplacement(result, text);
+				text = result.substring(start);
+			}
+			target.replaceSelection(text);
 			doFindNext(target,true);
 		}
 	}

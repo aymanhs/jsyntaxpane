@@ -128,6 +128,41 @@ public class DocumentSearchDataTest {
         });
     }
 
+    @Test
+    public void replaceSingleExpandsGroupsWithWholeDocumentContext() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JTextArea editor = editor("cat-12 cat-45");
+            DocumentSearchData search = DocumentSearchData.getFromEditor(editor);
+            search.setPattern("(?<=cat-)(?<number>\\d+)", true, false);
+            editor.select(4, 6);
+            search.doReplace(editor, "[$1-${number}]");
+            assertEquals("cat-[12-12] cat-45", editor.getText());
+            assertEquals("45", editor.getSelectedText());
+
+            editor.select(0, 3);
+            try {
+                search.doReplace(editor, "$1");
+                fail("A selection that is not the match must not be replaced");
+            } catch (IllegalArgumentException expected) {
+                assertEquals("cat-[12-12] cat-45", editor.getText());
+            }
+
+            search.setPattern("(cat)", true, false);
+            editor.select(0, 3);
+            try {
+                search.doReplace(editor, "$2");
+                fail("An invalid group must be reported without changing text");
+            } catch (IndexOutOfBoundsException expected) {
+                assertEquals("cat-[12-12] cat-45", editor.getText());
+            }
+
+            search.setPattern("cat", false, false);
+            editor.select(0, 3);
+            search.doReplace(editor, "$1");
+            assertTrue(editor.getText().startsWith("$1-"));
+        });
+    }
+
     private static JTextArea editor(String text) {
         JTextArea editor = new JTextArea();
         editor.setDocument(new SyntaxDocument(new JavaLexer()));

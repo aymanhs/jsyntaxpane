@@ -2,11 +2,18 @@ package jsyntaxpane;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.ResourceBundle;
+import java.util.concurrent.atomic.AtomicBoolean;
 import jsyntaxpane.util.JarServiceProvider;
 import org.junit.Test;
 
@@ -69,6 +76,39 @@ public class LocalizationTest {
             assertEquals(english.getProperty("Action.find"), config.getProperty("Action.find"));
             assertEquals(SURROUND[i],
                     JarServiceProvider.readProperties(JAVA_CONFIG, locale).getProperty("SURROUND_WITH"));
+        }
+    }
+
+    @Test
+    public void configurationResourcesAreClosedAfterReading() throws Exception {
+        AtomicBoolean closed = new AtomicBoolean();
+        URL resource = new URL(null, "test:config", new URLStreamHandler() {
+            @Override
+            protected URLConnection openConnection(URL url) {
+                return new URLConnection(url) {
+                    @Override public void connect() { }
+                    @Override public InputStream getInputStream() {
+                        return new ByteArrayInputStream("key=value\n".getBytes(StandardCharsets.UTF_8)) {
+                            @Override public void close() throws IOException {
+                                closed.set(true);
+                                super.close();
+                            }
+                        };
+                    }
+                };
+            }
+        });
+        URL classes = JarServiceProvider.class.getProtectionDomain().getCodeSource().getLocation();
+        try (URLClassLoader loader = new URLClassLoader(new URL[]{classes}, null) {
+            @Override public URL getResource(String name) {
+                return name.equals("test/config.properties") ? resource : super.getResource(name);
+            }
+        }) {
+            Class<?> provider = loader.loadClass(JarServiceProvider.class.getName());
+            Properties result = (Properties) provider.getMethod("readProperties", String.class)
+                    .invoke(null, "test/config");
+            assertEquals("value", result.getProperty("key"));
+            assertTrue("Configuration stream must be closed", closed.get());
         }
     }
 

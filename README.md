@@ -109,6 +109,8 @@ JSyntaxPane provides Swing editor kits for several formats, including Java,
 JavaScript, Python, C, C++, XML, SQL, Ruby, Scala, Bash, and others. The full
 list of content types in this version is in
 [`kitsfortypes.properties`](src/main/resources/META-INF/services/jsyntaxpane.kitsfortypes.properties).
+Java highlighting recognizes text blocks, modern numeric literals, and some
+contextual keywords; it is not a full Java parser.
 
 Once the library is on your application's classpath, a basic editor can be
 configured like this:
@@ -166,7 +168,8 @@ editor.getDocument().putProperty(SyntaxDocument.USE_TABS_PROPERTY, Boolean.TRUE)
 ```
 
 Import `jsyntaxpane.SyntaxDocument`. The existing
-`PlainDocument.tabSizeAttribute` still controls tab width (four by default).
+`PlainDocument.tabSizeAttribute` still controls tab width (four by default;
+supported values are 1 through 16).
 The preference applies to Tab, block indentation, and automatic indentation;
 it belongs to the document, so set it again if the document is replaced. The
 tester also has a **Use tabs** toggle.

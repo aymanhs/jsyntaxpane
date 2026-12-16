@@ -82,16 +82,8 @@ public class IndentAction extends DefaultSyntaxAction {
 				}
 			}
 		} else {
-			String[] lines = ActionUtils.getSelectedLines(target);
-			int start = target.getSelectionStart();
-			StringBuilder sb = new StringBuilder();
-			for (String line : lines) {
-				sb.append(ActionUtils.getTab(target));
-				sb.append(line);
-				sb.append('\n');
-			}
-			target.replaceSelection(sb.toString());
-			target.select(start, start + sb.length());
+			String indent = ActionUtils.getTab(target);
+			ActionUtils.transformSelectedLines(target, line -> indent + line);
 		}
 	}
 	private Pattern wordsPattern = Pattern.compile("\\w+");

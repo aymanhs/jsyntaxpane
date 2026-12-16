@@ -1,4 +1,8 @@
 Unreleased (1.4.0-SNAPSHOT)
+    * Preserve blank lines and final newlines when indenting or unindenting
+    * Validate indentation tab widths and fix single regex replacement groups
+    * Close configuration resources after loading
+    * Highlight Java text blocks, modern numeric literals, and newer contextual keywords
     * Allow applications to choose tabs or spaces for indentation
     * Add a tabs/spaces toggle to the tester
 
