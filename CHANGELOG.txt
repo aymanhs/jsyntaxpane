@@ -1,4 +1,8 @@
 Unreleased
+    * Prevent Quick Find from closing on stale or premature focus events
+    * Improve Quick Find with match counts, search option presets, and query selection
+    * Share search options between dialogs and support backward search wrapping
+    * Fix regular-expression search boundaries and replacement in empty documents
     * Fix editor-kit cleanup when multiple editors share a kit
     * Allow marker operations on editors without a highlighter
     * Fix token lookup at token starts and whitespace boundaries

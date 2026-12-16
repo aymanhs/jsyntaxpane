@@ -7,4 +7,5 @@
 /.project
 /.settings/
 nbproject/private/
-.vscode/
+/.vscode/*
+!/.vscode/tasks.json

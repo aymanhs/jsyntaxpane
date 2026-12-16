@@ -20,17 +20,18 @@ work is tracked in the issues.
 
 ## Building and trying the tester
 
-With Maven and JDK 21 installed:
+With Maven and JDK 21 installed, choose **Tasks: Run Task** in VS Code and
+select **Test** or **Build JAR**. The build also runs the tests.
 
-```sh
-mvn package
-java -jar target/jsyntaxpane-1.2.0.jar
-```
+From a terminal, run `./test` or `./build` instead. The JAR is written to
+`target/jsyntaxpane-1.2.0.jar` (the version follows the project version).
 
-The tester requires a graphical desktop. Run `mvn test` for the regression
-tests covering tokenization, editing, search, undo/redo, and rendering. Tests
-that initialize an editor kit or require a display are skipped in headless
-environments.
+The regression tests cover tokenization, editing, search, undo/redo, and
+rendering. Tests that initialize an editor kit or require a display are skipped
+in headless environments.
+
+To try the tester, run `java -jar target/jsyntaxpane-1.2.0.jar` on a graphical
+desktop.
 
 ## Using JSyntaxPane
 
@@ -54,6 +55,11 @@ editor.setText("public class Hello {}");
 
 Use the editor in a Swing application as you would any other `JEditorPane`.
 The source also includes a `SyntaxTester` demo.
+
+Quick Find displays the current and total match counts. Find and Replace shares
+the case, regular-expression, and wrap settings with Quick Find. Applications
+can also open Quick Find with preset options using
+`DocumentSearchData.showQuickFindDialog(editor, ignoreCase, regularExpression)`.
 
 ## History and related work
 

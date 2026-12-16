@@ -43,6 +43,8 @@ public class DocumentSearchData {
 
 	private static final String PROPERTY_KEY = "SearchData";
 	private Pattern pattern = null;
+	private boolean regex;
+	private boolean ignoreCase;
 	private boolean wrap = true;
 	private ReplaceDialog replaceDlg;
 	private QuickFindDialog quickFindDlg;
@@ -66,6 +68,10 @@ public class DocumentSearchData {
 	 */
 	public void setPattern(Pattern pattern) {
 		this.pattern = pattern;
+		if (pattern != null) {
+			regex = (pattern.flags() & Pattern.LITERAL) == 0;
+			ignoreCase = (pattern.flags() & Pattern.CASE_INSENSITIVE) != 0;
+		}
 	}
 
 	/**
@@ -77,13 +83,23 @@ public class DocumentSearchData {
 	 */
 	public void setPattern(String pat, boolean regex, boolean ignoreCase)
 		throws PatternSyntaxException {
+		Pattern compiled = null;
 		if (pat != null && pat.length() > 0) {
 			int flag = (regex) ? 0 : Pattern.LITERAL;
 			flag |= (ignoreCase) ? Pattern.CASE_INSENSITIVE : 0;
-			setPattern(Pattern.compile(pat, flag));
-		} else {
-			setPattern(null);
+			compiled = Pattern.compile(pat, flag);
 		}
+		this.pattern = compiled;
+		this.regex = regex;
+		this.ignoreCase = ignoreCase;
+	}
+
+	public boolean isRegex() {
+		return regex;
+	}
+
+	public boolean isIgnoreCase() {
+		return ignoreCase;
 	}
 
 	public boolean isWrap() {
@@ -134,6 +150,9 @@ public class DocumentSearchData {
 			return;
 		}
 		Matcher matcher = sDoc.getMatcher(getPattern());
+		if (matcher == null) {
+			matcher = getPattern().matcher("");
+		}
 		String newText = matcher.replaceAll(replacement);
 		try {
 			sDoc.replace(0, sDoc.getLength(), newText, null);
@@ -172,23 +191,27 @@ public class DocumentSearchData {
 		if (matcher == null) {
 			return false;
 		}
-		// we have no way of jumping to last match, so we need to
-		// go throw all matches, and stop when we reach current pos
 		int start = -1;
 		int end = -1;
+		int lastStart = -1;
+		int lastEnd = -1;
 		while (matcher.find()) {
-			if (matcher.end() >= dot) {
-				break;
+			lastStart = matcher.start();
+			lastEnd = matcher.end();
+			if (matcher.end() < dot || (matcher.end() == dot && matcher.start() < dot)) {
+				start = matcher.start();
+				end = matcher.end();
 			}
-			start = matcher.start();
-			end = matcher.end();
 		}
-		if (end > 0) {
+		if (start < 0 && isWrap()) {
+			start = lastStart;
+			end = lastEnd;
+		}
+		if (start >= 0) {
 			target.select(start, end);
 			return true;
-		} else {
-			return false;
 		}
+		return false;
 	}
 
 	/**
@@ -215,14 +238,9 @@ public class DocumentSearchData {
                     // the same text again
                     start++;
             }
-            if (start >= sDoc.getLength()) {
-                    start = sDoc.getLength();
-            }
-            Matcher matcher = sDoc.getMatcher(getPattern(), start);
-            if (matcher != null && matcher.find()) {
-                    // since we used an offset in the matcher, the matcher location
-                    // MUST be offset by that location
-                    target.select(matcher.start() + start, matcher.end() + start);
+            Matcher matcher = sDoc.getMatcher(getPattern());
+            if (matcher != null && start <= sDoc.getLength() && matcher.find(start)) {
+                    target.select(matcher.start(), matcher.end());
                     return true;
             } else {
                     if (isWrap()) {
@@ -267,5 +285,15 @@ public class DocumentSearchData {
 			quickFindDlg = new QuickFindDialog(target, this);
 		}
 		quickFindDlg.showFor(target);
+	}
+
+	/**
+	 * Opens Quick Find with the specified search options.
+	 */
+	public void showQuickFindDialog(JTextComponent target, boolean ignoreCase, boolean regularExpression) {
+		if (quickFindDlg == null) {
+			quickFindDlg = new QuickFindDialog(target, this);
+		}
+		quickFindDlg.showFor(target, ignoreCase, regularExpression);
 	}
 }

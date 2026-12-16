@@ -57,12 +57,63 @@ public class DocumentSearchDataTest {
             JTextArea editor = editor("one two one end");
             DocumentSearchData search = DocumentSearchData.getFromEditor(editor);
             search.setPattern("one", false, false);
+            search.setWrap(false);
             editor.setCaretPosition(editor.getDocument().getLength());
             assertTrue(search.doFindPrev(editor));
             assertEquals(8, editor.getSelectionStart());
             assertTrue(search.doFindPrev(editor));
             assertEquals(0, editor.getSelectionStart());
             assertFalse(search.doFindPrev(editor));
+        });
+    }
+
+    @Test
+    public void findsPreviousMatchEndingAtCaretAndWrapsWhenEnabled() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JTextArea editor = editor("one one");
+            DocumentSearchData search = DocumentSearchData.getFromEditor(editor);
+            search.setPattern("one", false, false);
+            search.setWrap(false);
+            editor.setCaretPosition(3);
+            assertTrue(search.doFindPrev(editor));
+            assertEquals(0, editor.getSelectionStart());
+            assertFalse(search.doFindPrev(editor));
+
+            search.setWrap(true);
+            assertTrue(search.doFindPrev(editor));
+            assertEquals(4, editor.getSelectionStart());
+            assertTrue(search.doFindPrev(editor));
+            assertEquals(0, editor.getSelectionStart());
+        });
+    }
+
+    @Test
+    public void regexSearchUsesWholeDocumentAndStopsAtEndWithoutWrap() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JTextArea editor = editor("one two");
+            DocumentSearchData search = DocumentSearchData.getFromEditor(editor);
+            search.setWrap(false);
+            search.setPattern("^", true, false);
+            editor.setCaretPosition(2);
+            assertFalse(search.doFindNext(editor));
+
+            search.setPattern("$", true, false);
+            editor.setCaretPosition(0);
+            assertTrue(search.doFindNext(editor));
+            assertEquals(editor.getDocument().getLength(), editor.getCaretPosition());
+            assertFalse(search.doFindNext(editor));
+            assertFalse(search.doFindPrev(editor));
+        });
+    }
+
+    @Test
+    public void replaceAllOnEmptyDocumentDoesNotFail() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JTextArea editor = editor("");
+            DocumentSearchData search = DocumentSearchData.getFromEditor(editor);
+            search.setPattern("x", false, false);
+            search.doReplaceAll(editor, "y");
+            assertEquals("", editor.getText());
         });
     }
 

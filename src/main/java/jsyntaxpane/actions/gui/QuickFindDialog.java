@@ -14,7 +14,6 @@
 package jsyntaxpane.actions.gui;
 
 import java.awt.Color;
-import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -22,7 +21,12 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.beans.PropertyChangeListener;
 import java.lang.ref.WeakReference;
+import java.text.MessageFormat;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -31,8 +35,11 @@ import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.BadLocationException;
+import javax.swing.text.Document;
 import javax.swing.text.JTextComponent;
 
+import jsyntaxpane.SyntaxDocument;
+import jsyntaxpane.actions.ActionUtils;
 import jsyntaxpane.actions.DocumentSearchData;
 import jsyntaxpane.components.Markers;
 import jsyntaxpane.components.Markers.SimpleMarker;
@@ -45,10 +52,36 @@ import jsyntaxpane.util.SwingUtils;
 public class QuickFindDialog extends javax.swing.JDialog
 	implements DocumentListener, ActionListener, EscapeListener {
 
+	private static final Logger LOG = Logger.getLogger(QuickFindDialog.class.getName());
 	private final SimpleMarker marker = new SimpleMarker(Color.PINK);
 	private WeakReference<JTextComponent> target;
 	private final WeakReference<DocumentSearchData> dsd;
 	private int oldCaretPosition;
+	private boolean initializing;
+	private boolean active;
+	private boolean gainedFocus;
+	private long opening;
+	private boolean validQuery = true;
+	private boolean countUpdateScheduled;
+	private Document observedDocument;
+	private final javax.swing.event.CaretListener caretListener = e -> scheduleMatchCount();
+	private final PropertyChangeListener documentChangeListener = e -> closeFind();
+	private final DocumentListener targetDocumentListener = new DocumentListener() {
+		@Override
+		public void insertUpdate(DocumentEvent e) {
+			scheduleMatchCount();
+		}
+
+		@Override
+		public void removeUpdate(DocumentEvent e) {
+			scheduleMatchCount();
+		}
+
+		@Override
+		public void changedUpdate(DocumentEvent e) {
+			scheduleMatchCount();
+		}
+	};
 	/**
 	 * This will be set to true if ESC key is used to quit the form.
 	 * In that case, the caret will be restored to its old pos, otherwise
@@ -67,46 +100,110 @@ public class QuickFindDialog extends javax.swing.JDialog
 		initComponents();
 		SwingUtils.addEscapeListener(this);
 		dsd = new WeakReference<DocumentSearchData>(data);
+		jTxtFind.getDocument().addDocumentListener(this);
+		addWindowFocusListener(new WindowAdapter() {
+			@Override
+			public void windowGainedFocus(WindowEvent e) {
+				if (active) {
+					gainedFocus = true;
+					jTxtFind.requestFocusInWindow();
+				}
+			}
+
+			@Override
+			public void windowLostFocus(WindowEvent e) {
+				if (active && gainedFocus) {
+					long currentOpening = opening;
+					SwingUtilities.invokeLater(() -> {
+						if (active && opening == currentOpening && !isFocused()) {
+							closeFind();
+						}
+					});
+				}
+			}
+		});
 	}
 
 	public void showFor(final JTextComponent target) {
-		oldCaretPosition = target.getCaretPosition();
-		Container view = target.getParent();
-		Dimension wd = getSize();
-		wd.width = target.getVisibleRect().width;
-		Point loc = new Point(0, view.getHeight());
-		setSize(wd);
-		setLocationRelativeTo(view);
-		SwingUtilities.convertPointToScreen(loc, view);
-		setLocation(loc);
-		jTxtFind.setFont(target.getFont());
-		jTxtFind.getDocument().addDocumentListener(this);
-		WindowAdapter closeListener = new WindowAdapter() {
+		DocumentSearchData data = dsd.get();
+		showFor(target, data.isIgnoreCase(), data.isRegex());
+	}
 
-			@Override
-			public void windowDeactivated(WindowEvent e) {
-				target.getDocument().removeDocumentListener(QuickFindDialog.this);
-				Markers.removeMarkers(target, marker);
-				if (escaped) {
-					Rectangle aRect;
-					try {
-						aRect = target.modelToView(oldCaretPosition);
-						target.setCaretPosition(oldCaretPosition);
-						target.scrollRectToVisible(aRect);
-					} catch (BadLocationException ex) {
-					}
-				}
-				dispose();
-			}
-		};
-		addWindowListener(closeListener);
-		this.target = new WeakReference<JTextComponent>(target);
-		Pattern p = dsd.get().getPattern();
-		if (p != null) {
-			jTxtFind.setText(p.pattern());
+	public void showFor(final JTextComponent target, boolean ignoreCase, boolean regularExpression) {
+		if (active) {
+			closeFind();
 		}
-		jChkWrap.setSelected(dsd.get().isWrap());
+		opening++;
+		gainedFocus = false;
+		oldCaretPosition = target.getCaretPosition();
+		this.target = new WeakReference<JTextComponent>(target);
+		escaped = false;
+		initializing = true;
+		DocumentSearchData data = dsd.get();
+		Pattern p = data.getPattern();
+		jChkIgnoreCase.setSelected(ignoreCase);
+		jChkRegExp.setSelected(regularExpression);
+		jChkWrap.setSelected(data.isWrap());
+		jTxtFind.setFont(target.getFont());
+		jTxtFind.setText(p == null ? "" : p.pattern());
+		initializing = false;
+		updateFind();
+
+		Rectangle visible = target.getVisibleRect();
+		Dimension size = getPreferredSize();
+		size.width = Math.max(size.width, visible.width);
+		setSize(size);
+		Point location = new Point(visible.x, visible.y + visible.height - size.height);
+		SwingUtilities.convertPointToScreen(location, target);
+		setLocation(location);
+		active = true;
+		observedDocument = target.getDocument();
+		observedDocument.addDocumentListener(targetDocumentListener);
+		target.addCaretListener(caretListener);
+		target.addPropertyChangeListener("document", documentChangeListener);
 		setVisible(true);
+		jTxtFind.requestFocusInWindow();
+		jTxtFind.selectAll();
+	}
+
+	private void closeFind() {
+		if (!active) {
+			return;
+		}
+		active = false;
+		JTextComponent t = target.get();
+		if (observedDocument != null) {
+			observedDocument.removeDocumentListener(targetDocumentListener);
+			observedDocument = null;
+		}
+		if (t != null) {
+			t.removeCaretListener(caretListener);
+			t.removePropertyChangeListener("document", documentChangeListener);
+			Markers.removeMarkers(t, marker);
+			if (escaped) {
+				int caret = Math.min(oldCaretPosition, t.getDocument().getLength());
+				try {
+					Rectangle rect = t.modelToView(caret);
+					t.setCaretPosition(caret);
+					if (rect != null) {
+						t.scrollRectToVisible(rect);
+					}
+				} catch (BadLocationException ex) {
+					LOG.log(Level.WARNING, "Unable to restore the search caret", ex);
+				}
+			}
+		}
+		setVisible(false);
+		dispose();
+	}
+
+	@Override
+	public void dispose() {
+		if (active) {
+			closeFind();
+		} else {
+			super.dispose();
+		}
 	}
 
 	/**
@@ -126,6 +223,7 @@ public class QuickFindDialog extends javax.swing.JDialog
     jSeparator3 = new javax.swing.JToolBar.Separator();
     jBtnPrev = new javax.swing.JButton();
     jBtnNext = new javax.swing.JButton();
+    jLblMatches = new javax.swing.JLabel();
     jChkIgnoreCase = new javax.swing.JCheckBox();
     jChkRegExp = new javax.swing.JCheckBox();
     jChkWrap = new javax.swing.JCheckBox();
@@ -151,7 +249,7 @@ public class QuickFindDialog extends javax.swing.JDialog
 
     jTxtFind.setColumns(30);
     jTxtFind.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
-    jTxtFind.setMaximumSize(new java.awt.Dimension(200, 24));
+    jTxtFind.setMaximumSize(new java.awt.Dimension(300, 24));
     jTxtFind.setMinimumSize(new java.awt.Dimension(60, 24));
     jToolBar1.add(jTxtFind);
     jToolBar1.add(jSeparator3);
@@ -178,6 +276,9 @@ public class QuickFindDialog extends javax.swing.JDialog
       }
     });
     jToolBar1.add(jBtnNext);
+
+    jLblMatches.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 5, 0, 5));
+    jToolBar1.add(jLblMatches);
 
     jChkIgnoreCase.setMnemonic('C');
     jChkIgnoreCase.setText(bundle.getString("QuickFindDialog.jChkIgnoreCase.text")); // NOI18N
@@ -226,6 +327,7 @@ public class QuickFindDialog extends javax.swing.JDialog
 		} else {
 			jLblStatus.setText(java.util.ResourceBundle.getBundle("jsyntaxpane/Bundle").getString("QuickFindDialog.NotFound"));
 		}
+		updateMatchCount();
 }//GEN-LAST:event_jBtnNextActionPerformed
 
 	private void jBtnPrevActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jBtnPrevActionPerformed
@@ -234,6 +336,7 @@ public class QuickFindDialog extends javax.swing.JDialog
 		} else {
 			jLblStatus.setText(java.util.ResourceBundle.getBundle("jsyntaxpane/Bundle").getString("QuickFindDialog.NotFound"));
 		}
+		updateMatchCount();
 }//GEN-LAST:event_jBtnPrevActionPerformed
 
   // Variables declaration - do not modify//GEN-BEGIN:variables
@@ -243,6 +346,7 @@ public class QuickFindDialog extends javax.swing.JDialog
   private javax.swing.JCheckBox jChkRegExp;
   private javax.swing.JCheckBox jChkWrap;
   private javax.swing.JLabel jLabel1;
+  private javax.swing.JLabel jLblMatches;
   private javax.swing.JLabel jLblStatus;
   private javax.swing.JToolBar.Separator jSeparator1;
   private javax.swing.JToolBar.Separator jSeparator2;
@@ -268,35 +372,76 @@ public class QuickFindDialog extends javax.swing.JDialog
 	}
 
 	private void updateFind() {
+		if (initializing) {
+			return;
+		}
 		JTextComponent t = target.get();
 		DocumentSearchData d = dsd.get();
 		String toFind = jTxtFind.getText();
-		if (toFind == null || toFind.isEmpty()) {
-			jLblStatus.setText(null);
-			return;
-		}
 		try {
 			d.setWrap(jChkWrap.isSelected());
 			d.setPattern(toFind,
 				jChkRegExp.isSelected(),
 				jChkIgnoreCase.isSelected());
-			// The dsd doFindNext will always find from current pos,
-			// so we need to relocate to our saved pos before we call doFindNext
+			validQuery = true;
+			boolean hasPattern = d.getPattern() != null;
+			jBtnNext.setEnabled(hasPattern);
+			jBtnPrev.setEnabled(hasPattern);
 			jLblStatus.setText(null);
-			t.setCaretPosition(oldCaretPosition);
-			if (!d.doFindNext(t)) {
-				jLblStatus.setText(java.util.ResourceBundle.getBundle("jsyntaxpane/Bundle").getString("QuickFindDialog.NotFound"));
-			} else {
-				jLblStatus.setText(null);
+			if (hasPattern) {
+				t.setCaretPosition(Math.min(oldCaretPosition, t.getDocument().getLength()));
 			}
+			if (hasPattern && !d.doFindNext(t, true)) {
+				jLblStatus.setText(java.util.ResourceBundle.getBundle("jsyntaxpane/Bundle").getString("QuickFindDialog.NotFound"));
+			}
+			updateMatchCount();
 		} catch (PatternSyntaxException e) {
+			validQuery = false;
 			jLblStatus.setText(e.getDescription());
+			jLblMatches.setText("");
+			jBtnNext.setEnabled(false);
+			jBtnPrev.setEnabled(false);
+		}
+	}
+
+	private void updateMatchCount() {
+		if (!validQuery) {
+			return;
+		}
+		JTextComponent t = target.get();
+		DocumentSearchData d = dsd.get();
+		SyntaxDocument doc = ActionUtils.getSyntaxDocument(t);
+		Matcher matcher = doc == null || d.getPattern() == null ? null : doc.getMatcher(d.getPattern());
+		int total = 0;
+		int current = 0;
+		while (matcher != null && matcher.find()) {
+			total++;
+			if (matcher.start() == t.getSelectionStart() && matcher.end() == t.getSelectionEnd()) {
+				current = total;
+			}
+		}
+		jLblMatches.setText(MessageFormat.format(
+			java.util.ResourceBundle.getBundle("jsyntaxpane/Bundle").getString("QuickFindDialog.MatchCount"),
+			current, total));
+	}
+
+	private void scheduleMatchCount() {
+		if (active && !countUpdateScheduled) {
+			countUpdateScheduled = true;
+			SwingUtilities.invokeLater(() -> {
+				countUpdateScheduled = false;
+				if (active) {
+					updateMatchCount();
+				}
+			});
 		}
 	}
 
 	@Override
 	public void actionPerformed(ActionEvent e) {
-		if (e.getSource() instanceof JCheckBox) {
+		if (e.getSource() == jChkWrap) {
+			dsd.get().setWrap(jChkWrap.isSelected());
+		} else if (e.getSource() instanceof JCheckBox) {
 			updateFind();
 		}
 	}
@@ -304,6 +449,6 @@ public class QuickFindDialog extends javax.swing.JDialog
 	@Override
 	public void escapePressed() {
 		escaped = true;
-		setVisible(false);
+		closeFind();
 	}
 }
