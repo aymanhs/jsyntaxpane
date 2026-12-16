@@ -13,6 +13,7 @@
  */
 package jsyntaxpane.actions.gui;
 
+import java.awt.Window;
 import java.lang.ref.WeakReference;
 
 import javax.swing.JOptionPane;
@@ -40,7 +41,6 @@ public class GotoLineDialog
 		super(SwingUtilities.getWindowAncestor(text), ModalityType.APPLICATION_MODAL);
         initComponents();
         this.text = new WeakReference<JTextComponent>(text);
-        setLocationRelativeTo(text.getRootPane());
         getRootPane().setDefaultButton(jBtnOk);
         text.getDocument().putProperty(PROPERTY_KEY, this);
         SwingUtils.addEscapeListener(this);
@@ -137,12 +137,15 @@ public class GotoLineDialog
      * @param text
      */
     public static void showForEditor(JTextComponent text) {
-        GotoLineDialog dlg = null;
-        if (text.getDocument().getProperty(PROPERTY_KEY) == null) {
+        Window owner = SwingUtilities.getWindowAncestor(text);
+        GotoLineDialog dlg = (GotoLineDialog) text.getDocument().getProperty(PROPERTY_KEY);
+        if (dlg == null || dlg.text.get() != text || dlg.getOwner() != owner) {
+            if (dlg != null) {
+                dlg.dispose();
+            }
             dlg = new GotoLineDialog(text);
-        } else {
-            dlg = (GotoLineDialog) text.getDocument().getProperty(PROPERTY_KEY);
         }
+        dlg.setLocationRelativeTo(owner);
         dlg.jCmbLineNumbers.requestFocusInWindow();
         dlg.setVisible(true);
         

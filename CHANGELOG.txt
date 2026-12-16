@@ -1,4 +1,8 @@
 Unreleased
+    * Add optional application-controlled gutter markers with edit tracking
+    * Give the standalone tester a FlatLaf appearance
+    * Add gutter bookmark controls to the tester
+    * Keep Go to Line centered on the current editor window
     * Add Czech, French, Spanish, Portuguese, and Russian interface translations
     * Prevent Quick Find from closing on stale or premature focus events
     * Improve Quick Find with match counts, search option presets, and query selection

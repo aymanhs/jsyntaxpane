@@ -31,7 +31,15 @@ rendering. Tests that initialize an editor kit or require a display are skipped
 in headless environments.
 
 To try the tester, run `java -jar target/jsyntaxpane-1.2.0.jar` on a graphical
-desktop.
+desktop. Keep `target/lib/` beside the JAR: it contains FlatLaf, used only by
+the tester. Applications embedding JSyntaxPane keep their own look and feel.
+
+In the tester, the marker lane is the narrow strip to the left of the line
+numbers. Left-click there to toggle a blue circle, or right-click to toggle an
+orange square. Clicking the other style replaces the marker. Clicking a line
+number still opens Go to Line. Use the bookmark toolbar buttons to move to the
+previous or next marker (wrapping at either end), or clear all markers. Markers
+survive language and dark-mode changes, but loading another file clears them.
 
 ## Localization
 
@@ -74,6 +82,31 @@ editor.setText("public class Hello {}");
 
 Use the editor in a Swing application as you would any other `JEditorPane`.
 The source also includes a `SyntaxTester` demo.
+
+### Gutter markers
+
+Put the editor in a `JScrollPane` before installing its syntax kit. An
+application can then opt in to a marker lane beside the line numbers:
+
+```java
+GutterMarkers markers = GutterMarkers.get(editor);
+markers.setMarker(1, new GutterMarkers.Marker(GutterMarkers.Shape.CIRCLE, Color.RED));
+markers.addClickListener((line, event) -> {
+    // Handle a click on the marker lane.
+});
+```
+
+Import `jsyntaxpane.components.GutterMarkers` and `java.awt.Color`. Lines are
+one-based; `SQUARE` is also available. The app can replace or remove a marker
+with `setMarker`, `removeMarker`, or `clear`, inspect `getMarkers`, and listen
+for changes with `addChangeListener`. Clicks on line numbers still open Go to
+Line.
+
+Markers follow edits. Deleting a marked line removes its marker; merging two
+marked lines keeps the first marker. Replacing the document clears markers.
+Removing a marker is not undone when a text edit is undone. If an app adjusts
+markers in response to a document event, use `SwingUtilities.invokeLater` so
+automatic tracking finishes first.
 
 Quick Find displays the current and total match counts. Find and Replace shares
 the case, regular-expression, and wrap settings with Quick Find. Applications

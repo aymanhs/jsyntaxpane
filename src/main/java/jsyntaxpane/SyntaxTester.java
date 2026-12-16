@@ -14,18 +14,40 @@
 package jsyntaxpane;
 
 import java.awt.event.ItemEvent;
+import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Map;
+import java.util.ResourceBundle;
+import com.formdev.flatlaf.FlatLightLaf;
 import javax.swing.DefaultComboBoxModel;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
 import javax.swing.JFileChooser;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JToolBar;
+import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
 import javax.swing.text.EditorKit;
 import jsyntaxpane.actions.ActionUtils;
 import jsyntaxpane.actions.CaretMonitor;
+import jsyntaxpane.components.GutterMarkers;
+import jsyntaxpane.components.GutterMarkers.Marker;
+import jsyntaxpane.components.GutterMarkers.Shape;
 
 public class SyntaxTester extends javax.swing.JFrame {
+
+	private static final Marker BOOKMARK = new Marker(Shape.CIRCLE, new java.awt.Color(0x2674c4));
+	private static final Marker OTHER_MARKER = new Marker(Shape.SQUARE, new java.awt.Color(0xd57012));
+	private GutterMarkers bookmarks;
+	private JLabel bookmarkLabel;
+	private JButton previousBookmark;
+	private JButton nextBookmark;
+	private JButton clearBookmarks;
 
 	/** Creates new form Tester */
 	public SyntaxTester() {
@@ -41,6 +63,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 				setDarkMode(darkToggle.isSelected());
 			}
 		});
+		initBookmarks();
 		jCmbLangs.setModel(new DefaultComboBoxModel(DefaultSyntaxKit.getContentTypes()));
 		// jEdtTest.setContentType(jCmbLangs.getItemAt(0).toString());
 		jCmbLangs.setSelectedItem("text/java");
@@ -50,6 +73,98 @@ public class SyntaxTester extends javax.swing.JFrame {
 			loadFile("./target/generated-sources/jflex/jsyntaxpane/lexers/ClojureLexer.java");
 		} catch (IOException ex) {
 			// This happens when not building from source - ignore
+		}
+		pack();
+	}
+
+	private void initBookmarks() {
+		ResourceBundle bundle = ResourceBundle.getBundle("jsyntaxpane/Bundle");
+		bookmarkLabel = new JLabel(bundle.getString("SyntaxTester.Bookmarks"));
+		bookmarkLabel.setToolTipText(bundle.getString("SyntaxTester.BookmarksHelp"));
+		previousBookmark = new JButton(new ImageIcon(getClass().getResource("/jsyntaxpane/images/small-icons/go-up.png")));
+		previousBookmark.setName("previousBookmark");
+		previousBookmark.setToolTipText(bundle.getString("SyntaxTester.BookmarksPrevious"));
+		previousBookmark.setFocusable(false);
+		previousBookmark.addActionListener(e -> navigateBookmark(false));
+		nextBookmark = new JButton(new ImageIcon(getClass().getResource("/jsyntaxpane/images/small-icons/go-down.png")));
+		nextBookmark.setName("nextBookmark");
+		nextBookmark.setToolTipText(bundle.getString("SyntaxTester.BookmarksNext"));
+		nextBookmark.setFocusable(false);
+		nextBookmark.addActionListener(e -> navigateBookmark(true));
+		clearBookmarks = new JButton(bundle.getString("SyntaxTester.BookmarksClear"));
+		clearBookmarks.setName("clearBookmarks");
+		clearBookmarks.setFocusable(false);
+		clearBookmarks.addActionListener(e -> bookmarks.clear());
+		bookmarks = GutterMarkers.get(jEdtTest);
+		bookmarks.addClickListener((line, event) -> {
+			Marker marker;
+			if (event.getButton() == MouseEvent.BUTTON1) {
+				marker = BOOKMARK;
+			} else if (event.getButton() == MouseEvent.BUTTON3) {
+				marker = OTHER_MARKER;
+			} else {
+				return;
+			}
+			Marker current = bookmarks.getMarkers().get(line);
+			if (current != null && current.getShape() == marker.getShape()) {
+				bookmarks.removeMarker(line);
+			} else {
+				bookmarks.setMarker(line, marker);
+			}
+		});
+		bookmarks.addChangeListener(e -> updateBookmarkButtons());
+		updateBookmarkButtons();
+		JToolBar bookmarkToolbar = new JToolBar();
+		bookmarkToolbar.setFloatable(false);
+		bookmarkToolbar.add(bookmarkLabel);
+		bookmarkToolbar.add(previousBookmark);
+		bookmarkToolbar.add(nextBookmark);
+		bookmarkToolbar.add(clearBookmarks);
+		JPanel toolbars = new JPanel(new java.awt.BorderLayout());
+		toolbars.add(jToolBar1, java.awt.BorderLayout.NORTH);
+		toolbars.add(bookmarkToolbar, java.awt.BorderLayout.SOUTH);
+		getContentPane().add(toolbars, java.awt.BorderLayout.NORTH);
+	}
+
+	private void updateBookmarkButtons() {
+		boolean hasBookmarks = !bookmarks.getMarkers().isEmpty();
+		previousBookmark.setEnabled(hasBookmarks);
+		nextBookmark.setEnabled(hasBookmarks);
+		clearBookmarks.setEnabled(hasBookmarks);
+	}
+
+	private void navigateBookmark(boolean forward) {
+		Map<Integer, Marker> current = bookmarks.getMarkers();
+		if (current.isEmpty()) {
+			return;
+		}
+		int caretLine = jEdtTest.getDocument().getDefaultRootElement()
+			.getElementIndex(jEdtTest.getCaretPosition()) + 1;
+		int first = -1;
+		int last = -1;
+		int chosen = -1;
+		for (int line : current.keySet()) {
+			if (first < 0) {
+				first = line;
+			}
+			last = line;
+			if (forward && chosen < 0 && line > caretLine) {
+				chosen = line;
+			} else if (!forward && line < caretLine) {
+				chosen = line;
+			}
+		}
+		if (chosen < 0) {
+			chosen = forward ? first : last;
+		}
+		int offset = jEdtTest.getDocument().getDefaultRootElement().getElement(chosen - 1).getStartOffset();
+		jEdtTest.setCaretPosition(offset);
+		jEdtTest.requestFocusInWindow();
+	}
+
+	private void restoreBookmarks(Map<Integer, Marker> saved) {
+		for (Map.Entry<Integer, Marker> entry : saved.entrySet()) {
+			bookmarks.setMarker(entry.getKey(), entry.getValue());
 		}
 	}
 
@@ -181,6 +296,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 			// save the state of the current JEditorPane, as it's Document is about
 			// to be replaced.
 			String oldText = jEdtTest.getText();
+			Map<Integer, Marker> savedBookmarks = bookmarks.getMarkers();
 
 			// install a new DefaultSyntaxKit on the JEditorPane for the requested language.
 			jEdtTest.setContentType(lang);
@@ -206,6 +322,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 				Document doc = kit.createDefaultDocument();
 				doc.insertString(0, oldText, null);				
 				jEdtTest.setDocument(doc);
+				restoreBookmarks(savedBookmarks);
 			} catch (Exception ex) {
 				ex.printStackTrace();
 			}
@@ -231,6 +348,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 	 */
 	void setDarkMode(boolean dark) {
 		String text = jEdtTest.getText();
+		Map<Integer, Marker> savedBookmarks = bookmarks.getMarkers();
 		if (dark) {
 			jEdtTest.setBackground(new java.awt.Color(0x1e1e1e));
 			jEdtTest.setForeground(new java.awt.Color(0xd4d4d4));
@@ -244,6 +362,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 			Document doc = kit.createDefaultDocument();
 			doc.insertString(0, text, null);
 			jEdtTest.setDocument(doc);
+			restoreBookmarks(savedBookmarks);
 		} catch (Exception ex) {
 			ex.printStackTrace();
 		}
@@ -277,6 +396,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 			@Override
 			public void run() {
 				try {
+					configureLookAndFeel();
 					DefaultSyntaxKit.initKit();
 					new SyntaxTester().setVisible(true);
 				} catch (Exception e) {
@@ -285,6 +405,10 @@ public class SyntaxTester extends javax.swing.JFrame {
 				}
 			}
 		});
+	}
+
+	static void configureLookAndFeel() throws UnsupportedLookAndFeelException {
+		UIManager.setLookAndFeel(new FlatLightLaf());
 	}
 
   // Variables declaration - do not modify//GEN-BEGIN:variables

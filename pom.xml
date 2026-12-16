@@ -53,6 +53,12 @@ The main goal is to make it easy to have nice looking Java Swing Editors with su
 
   <dependencies>
     <dependency>
+      <groupId>com.formdev</groupId>
+      <artifactId>flatlaf</artifactId>
+      <version>3.8</version>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
       <groupId>junit</groupId>
       <artifactId>junit</artifactId>
       <version>4.13.2</version>
@@ -79,7 +85,7 @@ The main goal is to make it easy to have nice looking Java Swing Editors with su
               <mainClass>jsyntaxpane.SyntaxTester</mainClass>
               <packageName>jsyntaxpane</packageName>
               <addClasspath>true</addClasspath>
-              <classpathPrefix />
+              <classpathPrefix>lib/</classpathPrefix>
             </manifest>
             <manifestEntries>
               <Automatic-Module-Name>io.github.aymanhs.jsyntaxpane</Automatic-Module-Name>
@@ -88,6 +94,23 @@ The main goal is to make it easy to have nice looking Java Swing Editors with su
             </manifestEntries>
           </archive>
         </configuration>
+      </plugin>
+      <plugin>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.8.1</version>
+        <executions>
+          <execution>
+            <id>copy-tester-look-and-feel</id>
+            <phase>package</phase>
+            <goals>
+              <goal>copy-dependencies</goal>
+            </goals>
+            <configuration>
+              <includeArtifactIds>flatlaf</includeArtifactIds>
+              <outputDirectory>${project.build.directory}/lib</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>de.jflex</groupId>

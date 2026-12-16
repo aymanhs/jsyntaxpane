@@ -27,6 +27,7 @@ import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.event.CaretEvent;
 import javax.swing.event.CaretListener;
+import javax.swing.event.ChangeListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.BadLocationException;
@@ -67,6 +68,7 @@ public class LineNumbersRuler extends JPanel
 	public static final int DEFAULT_L_MARGIN = 5;
 	private Status status;
 	private final static int MAX_HEIGHT = Integer.MAX_VALUE - 1000000;
+	private static final int MARKER_LANE_WIDTH = 18;
 	//  Text component this TextTextLineNumber component is in sync with
 	private JEditorPane editor;
 	private int minimumDisplayDigits = 2;
@@ -76,6 +78,8 @@ public class LineNumbersRuler extends JPanel
 	private int lastHeight;
 	private int lastLine;
 	private MouseListener mouseListener = null;
+	private GutterMarkers markers;
+	private final ChangeListener markerListener = e -> repaint();
 	// The formatting to use for displaying numbers.  Use in String.format(numbersFormat, line)
 	private String numbersFormat = "%3d";
 
@@ -116,6 +120,10 @@ public class LineNumbersRuler extends JPanel
 	@Override
 	public void install(final JEditorPane editor) {
 		this.editor = editor;
+		markers = (GutterMarkers) editor.getClientProperty(GutterMarkers.PROPERTY_KEY);
+		if (markers != null) {
+			markers.addChangeListener(markerListener);
+		}
 
 		setFont(editor.getFont());
 		if (SyntaxStyles.isDark(editor.getBackground())) {
@@ -142,7 +150,15 @@ public class LineNumbersRuler extends JPanel
 		mouseListener = new MouseAdapter() {
 			@Override
 			public void mouseClicked(MouseEvent e) {
-				GotoLineDialog.showForEditor(editor);
+				if (markers != null && e.getX() >= 0 && e.getX() < MARKER_LANE_WIDTH) {
+					int y = e.getY() - getInsets().top;
+					int line = y / getFontMetrics(getFont()).getHeight() + 1;
+					if (y >= 0 && line <= ActionUtils.getLineCount(editor)) {
+						markers.clicked(line, e);
+					}
+				} else {
+					GotoLineDialog.showForEditor(editor);
+				}
 			}
 		};
 		addMouseListener(mouseListener);
@@ -153,6 +169,10 @@ public class LineNumbersRuler extends JPanel
 	@Override
 	public void deinstall(JEditorPane editor) {
 		removeMouseListener(mouseListener);
+		if (markers != null) {
+			markers.removeChangeListener(markerListener);
+			markers = null;
+		}
 		status = Status.DEINSTALLING;
 		editor.getDocument().removeDocumentListener(this);
 		editor.removeCaretListener(this);
@@ -199,7 +219,8 @@ public class LineNumbersRuler extends JPanel
 			FontMetrics fontMetrics = getFontMetrics(getFont());
 			int width = fontMetrics.charWidth('0') * digits;
 			Insets insets = getInsets();
-			int preferredWidth = insets.left + insets.right + width;
+			int preferredWidth = insets.left + insets.right + width
+				+ (markers == null ? 0 : MARKER_LANE_WIDTH);
 
 			Dimension d = getPreferredSize();
 			d.setSize(preferredWidth, MAX_HEIGHT);
@@ -232,6 +253,8 @@ public class LineNumbersRuler extends JPanel
         Rectangle clip = g.getClip().getBounds();
 		int topLine    = (int) (clip.getY() / lh);
 		int bottomLine = Math.min(maxLines, (int) (clip.getHeight() + lh - 1) / lh + topLine + 1);
+		java.util.Map<Integer, GutterMarkers.Marker> lineMarkers = markers == null
+			? java.util.Collections.emptyMap() : markers.getMarkers();
 		
 		for (int line = topLine; line < bottomLine; line++) {
 			String lineNumber = String.format(numbersFormat, line + 1);
@@ -241,9 +264,26 @@ public class LineNumbersRuler extends JPanel
 				g.setColor(currentLineColor);
 				g.fillRect(0, y /* - lh + fontMetrics.getDescent() - 1 */, getWidth(), lh);
 				g.setColor(getForeground());
-				g.drawString(lineNumber, insets.left, yt);
+				g.drawString(lineNumber, insets.left + (markers == null ? 0 : MARKER_LANE_WIDTH), yt);
 			} else {
-				g.drawString(lineNumber, insets.left, yt);
+				g.setColor(getForeground());
+				g.drawString(lineNumber, insets.left + (markers == null ? 0 : MARKER_LANE_WIDTH), yt);
+			}
+			GutterMarkers.Marker marker = lineMarkers.get(line + 1);
+			if (marker != null) {
+				int size = Math.max(1, Math.min(10, lh - 4));
+				int x = (MARKER_LANE_WIDTH - size) / 2;
+				int markerY = y + (lh - size) / 2;
+				g.setColor(marker.getColor());
+				if (marker.getShape() == GutterMarkers.Shape.CIRCLE) {
+					g.fillOval(x, markerY, size, size);
+				} else {
+					g.fillRect(x, markerY, size, size);
+				}
+			}
+			if (markers != null) {
+				g.setColor(SyntaxStyles.blend(getBackground(), getForeground(), 0.25f));
+				g.drawLine(MARKER_LANE_WIDTH - 1, clip.y, MARKER_LANE_WIDTH - 1, clip.y + clip.height - 1);
 			}
 		}
 	}
@@ -317,7 +357,18 @@ public class LineNumbersRuler extends JPanel
 	@Override
 	public void propertyChange(PropertyChangeEvent evt) {
         String prop = evt.getPropertyName();
-		if (prop.equals("document")) {
+		if (prop.equals(GutterMarkers.PROPERTY_KEY)) {
+			if (markers != null) {
+				markers.removeChangeListener(markerListener);
+			}
+			markers = (GutterMarkers) evt.getNewValue();
+			if (markers != null) {
+				markers.addChangeListener(markerListener);
+			}
+			setPreferredWidth(true);
+			revalidate();
+			repaint();
+		} else if (prop.equals("document")) {
 			if (evt.getOldValue() instanceof SyntaxDocument) {
 				SyntaxDocument syntaxDocument = (SyntaxDocument) evt.getOldValue();
 				syntaxDocument.removeDocumentListener(this);

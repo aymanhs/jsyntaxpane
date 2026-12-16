@@ -3,10 +3,17 @@ package jsyntaxpane;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.event.MouseEvent;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JEditorPane;
+import javax.swing.LookAndFeel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
+import jsyntaxpane.components.GutterMarkers;
+import jsyntaxpane.components.LineNumbersRuler;
 import jsyntaxpane.syntaxkits.JavaSyntaxKit;
 import jsyntaxpane.syntaxkits.SqlSyntaxKit;
 import org.junit.Assume;
@@ -92,8 +99,12 @@ public class SyntaxTesterTest {
     public void darkToggleRecolorsEditorAndKeepsText() throws Exception {
         Assume.assumeFalse("A display is required to create the tester", GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
-            SyntaxTester tester = new SyntaxTester();
+            LookAndFeel original = UIManager.getLookAndFeel();
+            SyntaxTester tester = null;
             try {
+                SyntaxTester.configureLookAndFeel();
+                assertEquals("FlatLaf Light", UIManager.getLookAndFeel().getName());
+                tester = new SyntaxTester();
                 tester.setVisible(true);
                 JEditorPane editor = findComponent(tester, JEditorPane.class);
                 javax.swing.JToggleButton toggle = findComponent(tester, javax.swing.JToggleButton.class);
@@ -109,10 +120,138 @@ public class SyntaxTesterTest {
                 toggle.doClick();
                 assertFalse(SyntaxStyles.isDark(editor.getBackground()));
                 assertEquals("public class Example {}", editor.getText());
+            } catch (UnsupportedLookAndFeelException ex) {
+                throw new AssertionError(ex);
+            } finally {
+                if (tester != null) tester.dispose();
+                try {
+                    UIManager.setLookAndFeel(original);
+                } catch (UnsupportedLookAndFeelException ex) {
+                    throw new AssertionError(ex);
+                }
+            }
+        });
+    }
+
+    @Test
+    public void testerGutterTogglesStylesAndNavigatesBookmarks() throws Exception {
+        Assume.assumeFalse("A display is required to create the tester", GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            SyntaxTester tester = new SyntaxTester();
+            try {
+                tester.setVisible(true);
+                JEditorPane editor = findComponent(tester, JEditorPane.class);
+                JScrollPane scroll = findComponent(tester, JScrollPane.class);
+                JButton previous = findNamedButton(tester, "previousBookmark");
+                JButton next = findNamedButton(tester, "nextBookmark");
+                JButton clear = findNamedButton(tester, "clearBookmarks");
+                GutterMarkers markers = GutterMarkers.get(editor);
+                assertTrue("Bookmark controls should fit in the tester window",
+                        SwingUtilities.convertRectangle(clear.getParent(), clear.getBounds(), tester.getContentPane())
+                                .getMaxX() <= tester.getContentPane().getWidth());
+                editor.setText("first\nsecond\nthird");
+                assertFalse(previous.isEnabled());
+                assertFalse(next.isEnabled());
+                assertFalse(clear.isEnabled());
+
+                clickMarker(scroll, 1, MouseEvent.BUTTON1);
+                assertEquals(GutterMarkers.Shape.CIRCLE, markers.getMarkers().get(1).getShape());
+                clickMarker(scroll, 1, MouseEvent.BUTTON2);
+                assertEquals(GutterMarkers.Shape.CIRCLE, markers.getMarkers().get(1).getShape());
+                clickMarker(scroll, 1, MouseEvent.BUTTON3);
+                assertEquals(GutterMarkers.Shape.SQUARE, markers.getMarkers().get(1).getShape());
+                clickMarker(scroll, 1, MouseEvent.BUTTON3);
+                assertTrue(markers.getMarkers().isEmpty());
+
+                clickMarker(scroll, 1, MouseEvent.BUTTON1);
+                clickMarker(scroll, 3, MouseEvent.BUTTON3);
+                assertNotEquals(markers.getMarkers().get(1).getColor(), markers.getMarkers().get(3).getColor());
+                assertTrue(previous.isEnabled());
+                assertTrue(next.isEnabled());
+                assertTrue(clear.isEnabled());
+                editor.setCaretPosition(0);
+                next.doClick();
+                assertEquals(3, caretLine(editor));
+                next.doClick();
+                assertEquals(1, caretLine(editor));
+                previous.doClick();
+                assertEquals(3, caretLine(editor));
+                previous.doClick();
+                assertEquals(1, caretLine(editor));
+                editor.setCaretPosition(editor.getDocument().getDefaultRootElement().getElement(1).getStartOffset());
+                previous.doClick();
+                assertEquals(1, caretLine(editor));
+                clear.doClick();
+                assertTrue(markers.getMarkers().isEmpty());
+                assertFalse(previous.isEnabled());
+                assertFalse(next.isEnabled());
+                assertFalse(clear.isEnabled());
             } finally {
                 tester.dispose();
             }
         });
+    }
+
+    @Test
+    public void testerPreservesBookmarksAcrossLanguageAndThemeChanges() throws Exception {
+        Assume.assumeFalse("A display is required to create the tester", GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            SyntaxTester tester = new SyntaxTester();
+            try {
+                tester.setVisible(true);
+                JEditorPane editor = findComponent(tester, JEditorPane.class);
+                JScrollPane scroll = findComponent(tester, JScrollPane.class);
+                JComboBox<?> languages = findComponent(tester, JComboBox.class);
+                javax.swing.JToggleButton dark = findComponent(tester, javax.swing.JToggleButton.class);
+                editor.setText("first\nsecond\nthird");
+                GutterMarkers markers = GutterMarkers.get(editor);
+                clickMarker(scroll, 2, MouseEvent.BUTTON1);
+                clickMarker(scroll, 3, MouseEvent.BUTTON3);
+
+                languages.setSelectedItem("text/sql");
+                assertEquals(GutterMarkers.Shape.CIRCLE, markers.getMarkers().get(2).getShape());
+                assertEquals(GutterMarkers.Shape.SQUARE, markers.getMarkers().get(3).getShape());
+                dark.doClick();
+                assertEquals(GutterMarkers.Shape.CIRCLE, markers.getMarkers().get(2).getShape());
+                assertEquals(GutterMarkers.Shape.SQUARE, markers.getMarkers().get(3).getShape());
+                clickMarker(scroll, 2, MouseEvent.BUTTON1);
+                assertFalse(markers.getMarkers().containsKey(2));
+                assertTrue(findNamedButton(tester, "clearBookmarks").isEnabled());
+                editor.setDocument(editor.getEditorKit().createDefaultDocument());
+                assertTrue(markers.getMarkers().isEmpty());
+                assertFalse(findNamedButton(tester, "clearBookmarks").isEnabled());
+            } finally {
+                tester.dispose();
+            }
+        });
+    }
+
+    private static void clickMarker(JScrollPane scroll, int line, int button) {
+        LineNumbersRuler ruler = (LineNumbersRuler) scroll.getRowHeader().getView();
+        int height = ruler.getFontMetrics(ruler.getFont()).getHeight();
+        ruler.dispatchEvent(new MouseEvent(ruler, MouseEvent.MOUSE_CLICKED, 1, 0,
+                5, ruler.getInsets().top + (line - 1) * height + height / 2, 1, false, button));
+    }
+
+    private static int caretLine(JEditorPane editor) {
+        return editor.getDocument().getDefaultRootElement().getElementIndex(editor.getCaretPosition()) + 1;
+    }
+
+    private static JButton findNamedButton(Container parent, String name) {
+        for (Component component : parent.getComponents()) {
+            if (component instanceof JButton && name.equals(component.getName())) {
+                return (JButton) component;
+            }
+            if (component instanceof Container) {
+                JButton found = findNamedButton((Container) component, name);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private static <T extends Component> T findComponent(Container parent, Class<T> type) {
