@@ -42,6 +42,8 @@ import javax.swing.text.Segment;
 public class SyntaxDocument extends PlainDocument {
     public static final String CAN_UNDO = "can-undo";
     public static final String CAN_REDO = "can-redo";
+    /** Document property: set to Boolean.TRUE to indent with tab characters. */
+    public static final String USE_TABS_PROPERTY = "jsyntaxpane.useTabs";
 
 	Lexer lexer;
 	List<Token> tokens;

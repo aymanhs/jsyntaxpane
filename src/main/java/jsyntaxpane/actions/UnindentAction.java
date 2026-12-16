@@ -31,7 +31,7 @@ public class UnindentAction extends DefaultSyntaxAction {
     @Override
     public void actionPerformed(JTextComponent target, SyntaxDocument sDoc,
             int dot, ActionEvent e) {
-        String indent = ActionUtils.getTab(target);
+        String indent = ActionUtils.SPACES.substring(0, ActionUtils.getTabSize(target));
         String[] lines = ActionUtils.getSelectedLines(target);
         int start = target.getSelectionStart();
         StringBuilder sb = new StringBuilder();

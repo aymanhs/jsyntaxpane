@@ -48,6 +48,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 	private JButton previousBookmark;
 	private JButton nextBookmark;
 	private JButton clearBookmarks;
+	private javax.swing.JToggleButton useTabsToggle;
 
 	/** Creates new form Tester */
 	public SyntaxTester() {
@@ -63,6 +64,13 @@ public class SyntaxTester extends javax.swing.JFrame {
 				setDarkMode(darkToggle.isSelected());
 			}
 		});
+		useTabsToggle = new javax.swing.JToggleButton(
+			ResourceBundle.getBundle("jsyntaxpane/Bundle").getString("SyntaxTester.UseTabs"));
+		useTabsToggle.setName("useTabs");
+		useTabsToggle.setFocusable(false);
+		useTabsToggle.addActionListener(e -> applyIndentPreference(jEdtTest.getDocument()));
+		jEdtTest.addPropertyChangeListener("document", e -> applyIndentPreference((Document) e.getNewValue()));
+		applyIndentPreference(jEdtTest.getDocument());
 		initBookmarks();
 		jCmbLangs.setModel(new DefaultComboBoxModel(DefaultSyntaxKit.getContentTypes()));
 		// jEdtTest.setContentType(jCmbLangs.getItemAt(0).toString());
@@ -75,6 +83,10 @@ public class SyntaxTester extends javax.swing.JFrame {
 			// This happens when not building from source - ignore
 		}
 		pack();
+	}
+
+	private void applyIndentPreference(Document document) {
+		document.putProperty(SyntaxDocument.USE_TABS_PROPERTY, useTabsToggle.isSelected());
 	}
 
 	private void initBookmarks() {
@@ -309,6 +321,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 			}
 			jToolBar1.add(jButtonLoadFile);
 			jToolBar1.add(darkToggle);
+			jToolBar1.add(useTabsToggle);
 			jToolBar1.validate();
 			try {
 				// setText should not be called (read the JavaDocs).  Better use the read

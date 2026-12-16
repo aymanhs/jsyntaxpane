@@ -96,6 +96,47 @@ public class SyntaxTesterTest {
     }
 
     @Test
+    public void testerKeepsIndentPreferenceWhenDocumentsChange() throws Exception {
+        Assume.assumeFalse("A display is required to create the tester", GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            SyntaxTester tester = new SyntaxTester();
+            try {
+                tester.setVisible(true);
+                JEditorPane editor = findComponent(tester, JEditorPane.class);
+                JComboBox<?> languages = findComponent(tester, JComboBox.class);
+                javax.swing.JToggleButton tabs = findNamedToggle(tester, "useTabs");
+                assertNotNull(tabs);
+                assertTrue("The indentation toggle should be visible", tabs.isShowing());
+                assertTrue("The indentation toggle should fit in the tester window",
+                        SwingUtilities.convertRectangle(tabs.getParent(), tabs.getBounds(), tester.getContentPane())
+                                .getMaxX() <= tester.getContentPane().getWidth());
+                assertFalse(tabs.isSelected());
+                assertEquals(Boolean.FALSE, editor.getDocument().getProperty(SyntaxDocument.USE_TABS_PROPERTY));
+
+                tabs.doClick();
+                assertEquals(Boolean.TRUE, editor.getDocument().getProperty(SyntaxDocument.USE_TABS_PROPERTY));
+                editor.setText("x");
+                editor.setCaretPosition(1);
+                Object binding = editor.getInputMap().get(javax.swing.KeyStroke.getKeyStroke("TAB"));
+                javax.swing.Action action = editor.getActionMap().get(binding);
+                assertNotNull("Tab should have an indentation action", action);
+                action.actionPerformed(new java.awt.event.ActionEvent(editor, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
+                assertEquals("x\t", editor.getText());
+                languages.setSelectedItem("text/sql");
+                assertEquals(Boolean.TRUE, editor.getDocument().getProperty(SyntaxDocument.USE_TABS_PROPERTY));
+                tester.setDarkMode(true);
+                assertEquals(Boolean.TRUE, editor.getDocument().getProperty(SyntaxDocument.USE_TABS_PROPERTY));
+                editor.setDocument(editor.getEditorKit().createDefaultDocument());
+                assertEquals(Boolean.TRUE, editor.getDocument().getProperty(SyntaxDocument.USE_TABS_PROPERTY));
+                tabs.doClick();
+                assertEquals(Boolean.FALSE, editor.getDocument().getProperty(SyntaxDocument.USE_TABS_PROPERTY));
+            } finally {
+                tester.dispose();
+            }
+        });
+    }
+
+    @Test
     public void darkToggleRecolorsEditorAndKeepsText() throws Exception {
         Assume.assumeFalse("A display is required to create the tester", GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
@@ -249,6 +290,19 @@ public class SyntaxTesterTest {
                 if (found != null) {
                     return found;
                 }
+            }
+        }
+        return null;
+    }
+
+    private static javax.swing.JToggleButton findNamedToggle(Container parent, String name) {
+        for (Component component : parent.getComponents()) {
+            if (component instanceof javax.swing.JToggleButton && name.equals(component.getName())) {
+                return (javax.swing.JToggleButton) component;
+            }
+            if (component instanceof Container) {
+                javax.swing.JToggleButton found = findNamedToggle((Container) component, name);
+                if (found != null) return found;
             }
         }
         return null;

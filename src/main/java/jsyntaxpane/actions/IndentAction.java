@@ -17,6 +17,7 @@ import java.awt.event.ActionEvent;
 import java.util.Map;
 import java.util.regex.Pattern;
 import javax.swing.JEditorPane;
+import javax.swing.text.BadLocationException;
 import javax.swing.text.EditorKit;
 import javax.swing.text.JTextComponent;
 import jsyntaxpane.DefaultSyntaxKit;
@@ -24,9 +25,8 @@ import jsyntaxpane.SyntaxDocument;
 import jsyntaxpane.Token;
 
 /**
- * IndentAction is used to replace Tabs with spaces.  If there is selected
- * text, then the lines spanning the selection will be shifted
- * right by one tab-width space character.
+ * Indents with tabs or spaces according to the document preference. If text is
+ * selected, the lines spanning the selection are indented by one level.
  *
  * Since this is also used as an abbreviation completion action,
  * Abbreviiations are processed by this event.
@@ -52,10 +52,20 @@ public class IndentAction extends DefaultSyntaxAction {
 			Token abbrToken = sDoc.getWordAt(dot, wordsPattern);
 			Integer tabStop = ActionUtils.getTabSize(target);
 			int lineStart = sDoc.getParagraphElement(dot).getStartOffset();
-			int column = dot - lineStart;
+			int column;
+			try {
+				String beforeCaret = sDoc.getText(lineStart, dot - lineStart);
+				column = 0;
+				for (int i = 0; i < beforeCaret.length(); i++) {
+					column += beforeCaret.charAt(i) == '\t' ? tabStop - (column % tabStop) : 1;
+				}
+			} catch (BadLocationException ex) {
+				throw new IllegalStateException("Cannot determine indentation at the caret", ex);
+			}
 			int needed = tabStop - (column % tabStop);
+			String indent = ActionUtils.usesTabs(target) ? "\t" : ActionUtils.SPACES.substring(0, needed);
 			if (abbrvs == null || abbrToken == null) {
-				target.replaceSelection(ActionUtils.SPACES.substring(0, needed));
+				target.replaceSelection(indent);
 			} else {
 				String abbr = abbrToken.getString(sDoc);
 				if (abbrvs.containsKey(abbr)) {
@@ -68,7 +78,7 @@ public class IndentAction extends DefaultSyntaxAction {
 						ActionUtils.insertSimpleTemplate(target, abbr);
 					}
 				} else {
-					target.replaceSelection(ActionUtils.SPACES.substring(0, needed));
+					target.replaceSelection(indent);
 				}
 			}
 		} else {

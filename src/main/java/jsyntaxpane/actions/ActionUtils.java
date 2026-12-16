@@ -63,7 +63,7 @@ public class ActionUtils {
 
 	/**
 	 * Get the indentation of a line of text.  This is the subString from
-	 * beginning of line to the first non-space char
+	 * beginning of line to the first character other than a space or tab
 	 * @param line the line of text
 	 * @return indentation of line.
 	 */
@@ -72,7 +72,7 @@ public class ActionUtils {
 			return "";
 		}
 		int i = 0;
-		while (i < line.length() && line.charAt(i) == ' ') {
+		while (i < line.length() && (line.charAt(i) == ' ' || line.charAt(i) == '\t')) {
 			i++;
 		}
 		return line.substring(0, i);
@@ -369,8 +369,8 @@ public class ActionUtils {
 	 * be set to its location.
 	 * If there are TWO vertical bars, then the text between them will be selected
 	 * If the toInsert String is multiLine, then indentation of all following lines
-	 * will be the same as the first line.  TAB characters will be replaced by
-	 * the number of spaces in the document's TAB property.
+	 * will be the same as the first line. TAB characters in the template use
+	 * the document's indentation preference.
      *
 	 * @throws javax.swing.text.BadLocationException
 	 */
@@ -380,7 +380,7 @@ public class ActionUtils {
 		String[] lines = toInsert.split("\n");
 		if (lines.length > 1) {
 			// multi line strings will need to be indented
-			String tabToSpaces = getTab(target);
+			String indentation = getTab(target);
 			String currentLine = getLineAt(target, dot);
 			String currentIndent = getIndent(currentLine);
 			StringBuilder sb = new StringBuilder(toInsert.length());
@@ -390,8 +390,7 @@ public class ActionUtils {
 					sb.append(currentIndent);
 				}
 				firstLine = false;
-				// replace tabs with spaces.
-				sb.append(l.replace("\t", tabToSpaces));
+				sb.append(l.replace("\t", indentation));
 				sb.append("\n");
 			}
 			toInsert = sb.toString();
@@ -545,10 +544,20 @@ public class ActionUtils {
 	}
 
 	/**
-	 * Return a string with number of spaces equal to the tab-stop of the TextComponent
+	 * Return one indentation level using the document's tabs/spaces preference.
 	 */
 	public static String getTab(JTextComponent target) {
+		if (usesTabs(target)) {
+			return "\t";
+		}
 		return SPACES.substring(0, getTabSize(target));
+	}
+
+	/**
+	 * Return whether the document requests tabs rather than spaces for indentation.
+	 */
+	public static boolean usesTabs(JTextComponent target) {
+		return Boolean.TRUE.equals(target.getDocument().getProperty(SyntaxDocument.USE_TABS_PROPERTY));
 	}
 
 	/**

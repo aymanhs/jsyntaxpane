@@ -41,14 +41,13 @@ public class PythonIndentAction extends DefaultSyntaxAction {
             String line = ActionUtils.getLine(target);
             String lineToPos = line.substring(0, pos - start);
             String prefix = ActionUtils.getIndent(line);
-            int tabSize = ActionUtils.getTabSize(target);
             if (lineToPos.trim().endsWith(":")) {
-                prefix += ActionUtils.SPACES.substring(0, tabSize);
+                prefix += ActionUtils.getTab(target);
             } else {
                 String noComment = sDoc.getUncommentedText(start, pos); // skip EOL comments
 
                 if (noComment.trim().endsWith(":")) {
-                    prefix += ActionUtils.SPACES.substring(0, tabSize);
+                    prefix += ActionUtils.getTab(target);
                 }
             }
             target.replaceSelection("\n" + prefix);

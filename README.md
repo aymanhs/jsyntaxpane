@@ -24,7 +24,7 @@ With Maven and JDK 21 installed, choose **Tasks: Run Task** in VS Code and
 select **Test** or **Build JAR**. The build also runs the tests.
 
 From a terminal, run `./test` or `./build` instead. The JAR is written to
-`target/jsyntaxpane-1.3.0.jar` (the version follows the project version).
+`target/jsyntaxpane-1.4.0-SNAPSHOT.jar` (the version follows the project version).
 
 The regression tests cover tokenization, editing, search, undo/redo, and
 rendering. Tests that initialize an editor kit or require a display are skipped
@@ -73,7 +73,7 @@ scan; it does not measure finding safe restart points, maintaining a token cache
 or updating the editor. Like the GUI benchmark, it uses synthetic text and a
 384 MiB heap.
 
-To try the tester, run `java -jar target/jsyntaxpane-1.3.0.jar` on a graphical
+To try the tester, run `java -jar target/jsyntaxpane-1.4.0-SNAPSHOT.jar` on a graphical
 desktop. Keep `target/lib/` beside the JAR: it contains FlatLaf, used only by
 the tester. Applications embedding JSyntaxPane keep their own look and feel.
 
@@ -95,7 +95,7 @@ existing editors and dialogs do not update when the locale changes.
 To try a language in the tester, for example:
 
 ```sh
-java -Duser.language=fr -jar target/jsyntaxpane-1.3.0.jar
+java -Duser.language=fr -jar target/jsyntaxpane-1.4.0-SNAPSHOT.jar
 ```
 
 Translations use `src/main/resources/jsyntaxpane/Bundle_<language>.properties`
@@ -155,6 +155,21 @@ Quick Find displays the current and total match counts. Find and Replace shares
 the case, regular-expression, and wrap settings with Quick Find. Applications
 can also open Quick Find with preset options using
 `DocumentSearchData.showQuickFindDialog(editor, ignoreCase, regularExpression)`.
+
+### Indentation
+
+Indentation uses spaces by default. To use tab characters instead, set the
+preference on the document:
+
+```java
+editor.getDocument().putProperty(SyntaxDocument.USE_TABS_PROPERTY, Boolean.TRUE);
+```
+
+Import `jsyntaxpane.SyntaxDocument`. The existing
+`PlainDocument.tabSizeAttribute` still controls tab width (four by default).
+The preference applies to Tab, block indentation, and automatic indentation;
+it belongs to the document, so set it again if the document is replaced. The
+tester also has a **Use tabs** toggle.
 
 ## History and related work
 

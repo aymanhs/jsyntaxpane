@@ -1,0 +1,103 @@
+package jsyntaxpane;
+
+import java.awt.GraphicsEnvironment;
+import java.awt.event.ActionEvent;
+import javax.swing.JEditorPane;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
+import javax.swing.text.PlainDocument;
+import jsyntaxpane.actions.IndentAction;
+import jsyntaxpane.actions.JIndentAction;
+import jsyntaxpane.actions.JUnindentAction;
+import jsyntaxpane.actions.PythonIndentAction;
+import jsyntaxpane.actions.UnindentAction;
+import org.junit.Assume;
+import org.junit.Test;
+
+import static org.junit.Assert.*;
+
+public class IndentationTest {
+    @Test
+    public void tabKeyUsesDocumentPreferenceAndExistingSpaceDefault() throws Exception {
+        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            JEditorPane editor = editor("text/java");
+            SyntaxDocument document = (SyntaxDocument) editor.getDocument();
+            document.putProperty(PlainDocument.tabSizeAttribute, 4);
+            editor.setText("ab");
+            editor.setCaretPosition(2);
+            new IndentAction().actionPerformed(editor, document, 2, null);
+            assertEquals("ab  ", editor.getText());
+
+            document.putProperty(SyntaxDocument.USE_TABS_PROPERTY, Boolean.TRUE);
+            editor.setText("ab");
+            editor.setCaretPosition(2);
+            new IndentAction().actionPerformed(editor, document, 2, null);
+            assertEquals("ab\t", editor.getText());
+
+            document.putProperty(SyntaxDocument.USE_TABS_PROPERTY, Boolean.FALSE);
+            editor.setText("\tx");
+            editor.setCaretPosition(2);
+            new IndentAction().actionPerformed(editor, document, 2, null);
+            assertEquals("\tx   ", editor.getText());
+        });
+    }
+
+    @Test
+    public void blockIndentAndUnindentHandleTabsAndSpaces() throws Exception {
+        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            JEditorPane editor = editor("text/java");
+            SyntaxDocument document = (SyntaxDocument) editor.getDocument();
+            document.putProperty(PlainDocument.tabSizeAttribute, 2);
+            document.putProperty(SyntaxDocument.USE_TABS_PROPERTY, Boolean.TRUE);
+            editor.setText("first\nsecond\n");
+            editor.selectAll();
+            new IndentAction().actionPerformed(editor, document, editor.getCaretPosition(), null);
+            assertEquals("\tfirst\n\tsecond\n", editor.getText());
+
+            editor.setText("\tfirst\n  second\n");
+            editor.selectAll();
+            new UnindentAction().actionPerformed(editor, document, editor.getCaretPosition(), null);
+            assertEquals("first\nsecond\n", editor.getText());
+        });
+    }
+
+    @Test
+    public void javaAndPythonAutoIndentPreserveExistingTabs() throws Exception {
+        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            JEditorPane java = editor("text/java");
+            SyntaxDocument javaDocument = (SyntaxDocument) java.getDocument();
+            javaDocument.putProperty(SyntaxDocument.USE_TABS_PROPERTY, Boolean.TRUE);
+            java.setText("\tif (true) {");
+            java.setCaretPosition(java.getDocument().getLength());
+            new JIndentAction().actionPerformed(java, javaDocument, java.getCaretPosition(), null);
+            assertEquals("\tif (true) {\n\t\t", java.getText());
+            new JUnindentAction().actionPerformed(java, javaDocument, java.getCaretPosition(), null);
+            assertEquals("\tif (true) {\n\t}", java.getText());
+
+            JEditorPane python = editor("text/python");
+            SyntaxDocument pythonDocument = (SyntaxDocument) python.getDocument();
+            pythonDocument.putProperty(SyntaxDocument.USE_TABS_PROPERTY, Boolean.TRUE);
+            python.setText("\tif ready:");
+            python.setCaretPosition(python.getDocument().getLength());
+            new PythonIndentAction().actionPerformed(new ActionEvent(python, ActionEvent.ACTION_PERFORMED, ""));
+            assertEquals("\tif ready:\n\t\t", python.getText());
+
+            pythonDocument.putProperty(SyntaxDocument.USE_TABS_PROPERTY, Boolean.FALSE);
+            python.setText("\tif ready:");
+            python.setCaretPosition(python.getDocument().getLength());
+            new PythonIndentAction().actionPerformed(new ActionEvent(python, ActionEvent.ACTION_PERFORMED, ""));
+            assertEquals("\tif ready:\n\t    ", python.getText());
+        });
+    }
+
+    private static JEditorPane editor(String contentType) {
+        DefaultSyntaxKit.initKit();
+        JEditorPane editor = new JEditorPane();
+        new JScrollPane(editor);
+        editor.setContentType(contentType);
+        return editor;
+    }
+}
