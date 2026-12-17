@@ -219,13 +219,17 @@ public class SyntaxView extends PlainView {
     private static RenderingHints sysHints;
 
     static {
-        sysHints = null;
+        // Baseline: Graphics2D text is NOT anti-aliased unless asked, and the desktop hints
+        // below are missing on some platforms (WSLg, remote desktops), which gave pixelated text.
+        sysHints = new RenderingHints(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         try {
             Toolkit toolkit = Toolkit.getDefaultToolkit();
             @SuppressWarnings("unchecked")
             Map<RenderingHints.Key,?> map = (Map<RenderingHints.Key,?>)
                     toolkit.getDesktopProperty("awt.font.desktophints");
-            sysHints = new RenderingHints(map);
+            if (map != null) {
+                sysHints.putAll(map);
+            }
         } catch (Throwable t) {
         }
     }

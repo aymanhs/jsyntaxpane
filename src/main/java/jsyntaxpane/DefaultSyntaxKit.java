@@ -63,6 +63,7 @@ import javax.swing.text.ViewFactory;
 import jsyntaxpane.actions.DefaultSyntaxAction;
 import jsyntaxpane.actions.SyntaxAction;
 import jsyntaxpane.components.SyntaxComponent;
+import jsyntaxpane.components.ZoomSupport;
 import jsyntaxpane.util.Configuration;
 import jsyntaxpane.util.JarServiceProvider;
 import jsyntaxpane.util.ReflectUtils;
@@ -357,12 +358,14 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 			editorPane.setSelectionColor(conf.getColor(CONFIG_SELECTION, new Color(0x99ccff)));
 		}
 		addActions(editorPane);
+		ZoomSupport.install(editorPane, conf);
 		addComponents(editorPane);
 		addPopupMenu(editorPane);
 	}
 
 	@Override
 	public void deinstall(JEditorPane editorPane) {
+		ZoomSupport.deinstall(editorPane);
 		List<SyntaxComponent> components = editorComponents.remove(editorPane);
 		if (components != null) {
 			for (SyntaxComponent c : components) {
@@ -536,12 +539,14 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 			GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
 			String[] fonts = ge.getAvailableFontFamilyNames();
 			Arrays.sort(fonts);
-			if (Arrays.binarySearch(fonts, "Courier New") >= 0) {
-				DEFAULT_FONT = new Font("Courier New", Font.PLAIN, 12);
-			} else if (Arrays.binarySearch(fonts, "Courier") >= 0) {
-				DEFAULT_FONT = new Font("Courier", Font.PLAIN, 12);
-			} else if (Arrays.binarySearch(fonts, "Monospaced") >= 0) {
-				DEFAULT_FONT = new Font("Monospaced", Font.PLAIN, 13);
+			for (String family : new String[] {"Cascadia Mono", "Consolas", "JetBrains Mono", "DejaVu Sans Mono", "Menlo"}) {
+				if (Arrays.binarySearch(fonts, family) >= 0) {
+					DEFAULT_FONT = new Font(family, Font.PLAIN, 13);
+					break;
+				}
+			}
+			if (DEFAULT_FONT == null) {
+				DEFAULT_FONT = new Font(Font.MONOSPACED, Font.PLAIN, 13);
 			}
 		}
 
