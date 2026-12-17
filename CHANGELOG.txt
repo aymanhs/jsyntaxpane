@@ -1,5 +1,6 @@
 Unreleased (2.0.0-SNAPSHOT)
     * Require Java 21 or later
+    * Add Go, Markdown and YAML syntax highlighting
     * Convert Token to a record; use accessors instead of public fields
     * Close script and regex lexer resources after loading
     * Preserve blank lines and final newlines when indenting or unindenting
