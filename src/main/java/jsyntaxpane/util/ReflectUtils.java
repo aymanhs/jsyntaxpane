@@ -281,20 +281,20 @@ public class ReflectUtils {
         return result;
     }
 
-    private static synchronized Method findMethod(Object obj,
+    private static Method findMethod(Object obj,
             String property, Object value) {
         Method m = null;
         Class<?> theClass = obj.getClass();
         String setter = String.format("set%C%s",
                 property.charAt(0), property.substring(1));
-        Class paramType = value.getClass();
+        Class<?> paramType = value.getClass();
         while (paramType != null) {
             try {
                 m = theClass.getMethod(setter, paramType);
                 return m;
             } catch (NoSuchMethodException ex) {
                 // try on the interfaces of this class
-                for (Class iface : paramType.getInterfaces()) {
+                for (Class<?> iface : paramType.getInterfaces()) {
                     try {
                         m = theClass.getMethod(setter, iface);
                         return m;

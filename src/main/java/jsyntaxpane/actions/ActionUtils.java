@@ -48,16 +48,13 @@ public class ActionUtils {
 	private ActionUtils() {
 	}
 
-	private static ActionUtils instance = null;
+	private static final ActionUtils INSTANCE = new ActionUtils();
 
 	/**
-	 * Get the Singleton instance.  Will be created lazily.
+	 * Get the Singleton instance.
 	 */
-	public static synchronized ActionUtils getInstance() {
-		if(instance == null) {
-			instance = new ActionUtils();
-		}
-		return instance;
+	public static ActionUtils getInstance() {
+		return INSTANCE;
 	}
 
 	/**

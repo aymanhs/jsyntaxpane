@@ -38,13 +38,10 @@ public final class GutterMarkers {
     public enum Shape { CIRCLE, SQUARE }
 
     /** Immutable marker appearance. */
-    public static final class Marker {
-        private final Shape shape;
-        private final Color color;
-
-        public Marker(Shape shape, Color color) {
-            this.shape = Objects.requireNonNull(shape, "shape");
-            this.color = Objects.requireNonNull(color, "color");
+    public record Marker(Shape shape, Color color) {
+        public Marker {
+            Objects.requireNonNull(shape, "shape");
+            Objects.requireNonNull(color, "color");
         }
 
         public Shape getShape() {

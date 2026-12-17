@@ -12,8 +12,8 @@
 
 - [x] `StringBuffer` -> `StringBuilder`, `Vector` -> `ArrayList`, `Enumeration` -> `ClassLoader.resources()`.
 - [x] Pattern matching for `instanceof`; arrow-form `switch` in the two completion dialogs; lambdas for the anonymous `Runnable` / `ActionListener` classes (the `MouseAdapter` stays, it is a class).
-- [ ] Records for small token/config value holders; `var` and text blocks only where they aid readability.
-- [ ] Review the 9 `synchronized` uses (`SyntaxDocument`); consider `ReentrantReadWriteLock`. Benchmark first.
+- [x] Records: `Token` was already one; `GutterMarkers.Marker` converted (getters kept). `Configuration.StringKeyMatcher` left alone (public fields, API break). No natural spots for `var` / text blocks.
+- [x] `synchronized` review: dropped the redundant ones (`getUncommentedText`, `findMethod`), singleton is now eager, and `getUncommentedText` unlocks in `finally`. The rest (`CompoundUndoManager`, `DefaultSyntaxKit` init/config) is correct as is; `ReentrantReadWriteLock` is not warranted since `AbstractDocument` already owns document locking.
 
 ## Tooling
 

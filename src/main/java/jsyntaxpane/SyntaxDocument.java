@@ -537,18 +537,21 @@ public class SyntaxDocument extends PlainDocument {
 	 * @param anEnd end of the text.
 	 * @return String for the line without comments (if exists).
 	 */
-	public synchronized String getUncommentedText(int aStart, int anEnd) {
+	public String getUncommentedText(int aStart, int anEnd) {
 		readLock();
-		StringBuilder result = new StringBuilder();
-		Iterator<Token> iter = getTokens(aStart, anEnd);
-		while (iter.hasNext()) {
-			Token t = iter.next();
-			if (!TokenType.isComment(t)) {
-				result.append(t.getText(this));
+		try {
+			StringBuilder result = new StringBuilder();
+			Iterator<Token> iter = getTokens(aStart, anEnd);
+			while (iter.hasNext()) {
+				Token t = iter.next();
+				if (!TokenType.isComment(t)) {
+					result.append(t.getText(this));
+				}
 			}
+			return result.toString();
+		} finally {
+			readUnlock();
 		}
-		readUnlock();
-		return result.toString();
 	}
 
 	/**
