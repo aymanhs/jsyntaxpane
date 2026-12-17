@@ -769,6 +769,20 @@ public class SyntaxDocument extends PlainDocument {
 	}
 
 	/**
+	 * Runs the edits made by the given action as one undo step.
+	 *
+	 * @param edits the code that modifies this document
+	 */
+	public void runAsSingleUndo(Runnable edits) {
+		undo.beginGroup();
+		try {
+			edits.run();
+		} finally {
+			undo.endGroup();
+		}
+	}
+
+	/**
 	 * Appends the given string to the text of this document.
      *
 	 * @return this document

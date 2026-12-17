@@ -40,6 +40,8 @@ public class CompoundUndoManager extends UndoManager {
 	// This allows us to start combining operations.
 	// it will be reset after the first change.
 	private boolean startCombine = false;
+	// While grouping, every edit goes into one compound edit (see beginGroup).
+	private boolean grouping = false;
 	// This holds the start of the last line edited, if edits are on multiple
 	// lines, then they will not be combined.
 	private int	lastLine = -1;
@@ -56,6 +58,15 @@ public class CompoundUndoManager extends UndoManager {
 	 */
 	@Override
 	public void undoableEditHappened(UndoableEditEvent e) {
+		if (grouping) {
+			if (compoundEdit == null) {
+				compoundEdit = startCompoundEdit(e.getEdit());
+			} else {
+				compoundEdit.addEdit(e.getEdit());
+			}
+			updateDirty();
+			return;
+		}
 		//  Start a new compound edit
 
 		if (compoundEdit == null) {
@@ -189,5 +200,25 @@ public class CompoundUndoManager extends UndoManager {
 	 */
 	public void startCombine() {
 		startCombine = true;
+	}
+
+	/**
+	 * Starts a group: all edits until {@link #endGroup()} are undone and redone
+	 * as one step, and are never combined with earlier or later edits.
+	 */
+	void beginGroup() {
+		if (compoundEdit != null) {
+			compoundEdit.end();
+			compoundEdit = null;
+		}
+		grouping = true;
+	}
+
+	void endGroup() {
+		grouping = false;
+		if (compoundEdit != null) {
+			compoundEdit.end();
+			compoundEdit = null;
+		}
 	}
 }

@@ -62,6 +62,7 @@ import javax.swing.text.ViewFactory;
 
 import jsyntaxpane.actions.DefaultSyntaxAction;
 import jsyntaxpane.actions.SyntaxAction;
+import jsyntaxpane.components.MultiCaretSupport;
 import jsyntaxpane.components.SyntaxComponent;
 import jsyntaxpane.components.ZoomSupport;
 import jsyntaxpane.util.Configuration;
@@ -359,6 +360,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		}
 		addActions(editorPane);
 		ZoomSupport.install(editorPane, conf);
+		MultiCaretSupport.install(editorPane, conf);
 		addComponents(editorPane);
 		addPopupMenu(editorPane);
 	}
@@ -366,6 +368,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	@Override
 	public void deinstall(JEditorPane editorPane) {
 		ZoomSupport.deinstall(editorPane);
+		MultiCaretSupport.deinstall(editorPane);
 		List<SyntaxComponent> components = editorComponents.remove(editorPane);
 		if (components != null) {
 			for (SyntaxComponent c : components) {
