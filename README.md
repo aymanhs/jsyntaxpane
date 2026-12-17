@@ -115,6 +115,11 @@ list of content types in this version is in
 Java highlighting recognizes text blocks, modern numeric literals, and some
 contextual keywords; it is not a full Java parser.
 
+In 2.0, `Token` is a record: replace field access such as `token.start` with
+`token.start()` (and similarly for `type`, `length`, `pairValue`, and `kind`).
+`Token` is final and can no longer be subclassed. Equality and ordering still
+ignore `pairValue`.
+
 Once the library is on your application's classpath, a basic editor can be
 configured like this:
 

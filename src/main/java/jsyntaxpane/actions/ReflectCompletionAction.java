@@ -39,7 +39,7 @@ public class ReflectCompletionAction extends DefaultSyntaxAction {
             int dot, ActionEvent e) {
         Token t = ActionUtils.getTokenAtCaret(sDoc, dot);
         if(t != null) {
-            target.select(t.start, t.end());
+            target.select(t.start(), t.end());
         }
         if (dlg == null) {
             dlg = new ReflectCompletionDialog(target);

@@ -128,7 +128,7 @@ public class LargeDocumentBenchmark {
                     List<Token> partial = ((SyntaxDocument) document).tokens;
                     for (int i = 0; i < partial.size(); i++) {
                         assertEquals(full.get(i), partial.get(i));
-                        assertEquals(full.get(i).pairValue, partial.get(i).pairValue);
+                        assertEquals(full.get(i).pairValue(), partial.get(i).pairValue());
                     }
                 } else {
                     tokenCount[0] = document instanceof SyntaxDocument
@@ -157,7 +157,7 @@ public class LargeDocumentBenchmark {
                         int start = document.getDefaultRootElement().getElement(line).getStartOffset();
                         Token token = document.getTokenAt(start + 4);
                         assertNotNull("The sampled line must be tokenized", token);
-                        assertEquals(TokenType.KEYWORD, token.type);
+                        assertEquals(TokenType.KEYWORD, token.type());
                     });
                 }
                 for (int sample = 0; sample < EDIT_SAMPLES; sample++) {
@@ -184,7 +184,7 @@ public class LargeDocumentBenchmark {
                         assertPrefixMatchesFullScan(document);
                         Token token = document.getTokenAt(start + 5);
                         assertNotNull("The edited line must remain tokenized", token);
-                        assertEquals(TokenType.KEYWORD, token.type);
+                        assertEquals(TokenType.KEYWORD, token.type());
                         document.remove(start, 1);
                         assertPrefixMatchesFullScan(document);
                     });
@@ -229,7 +229,7 @@ public class LargeDocumentBenchmark {
         assertTrue("The prototype returned more tokens than a full scan", document.tokens.size() <= full.size());
         for (int i = 0; i < document.tokens.size(); i++) {
             assertEquals(full.get(i), document.tokens.get(i));
-            assertEquals(full.get(i).pairValue, document.tokens.get(i).pairValue);
+            assertEquals(full.get(i).pairValue(), document.tokens.get(i).pairValue());
         }
     }
 

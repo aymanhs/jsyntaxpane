@@ -104,7 +104,7 @@ public class IncrementalLexerPrototypeTest {
         assertEquals(expectedCount, document.tokens.size());
         for (int i = 0; i < expectedCount; i++) {
             assertEquals(full.get(i), document.tokens.get(i));
-            assertEquals(full.get(i).pairValue, document.tokens.get(i).pairValue);
+            assertEquals(full.get(i).pairValue(), document.tokens.get(i).pairValue());
         }
     }
 }

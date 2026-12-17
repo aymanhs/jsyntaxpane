@@ -29,49 +29,31 @@ import javax.swing.text.Segment;
  * per document can be large, you may end up with twice the memory
  * in a SyntaxDocument with Tokens than a simple PlainDocument.
  *
+ * Equality and ordering use type, start and length, but not pairValue.
+ *
+ * @param type token type
+ * @param start starting offset in the document
+ * @param length token length
+ * @param pairValue positive for an opening token, negative for its matching
+ *                  closing token, or zero when not paired
  * @author Ayman Al-Sairafi
  */
-public class Token implements Serializable, Comparable {
+public record Token(TokenType type, int start, int length, byte pairValue)
+        implements Serializable, Comparable<Token> {
 
-    public final TokenType type;
-    public final int start;
-    public final int length;
     /**
-     * the pair value to use if this token is one of a pair:
-     * This is how it is used:
-     * The opening part will have a positive number X
-     * The closing part will have a negative number X
-     * X should be unique for a pair:
-     *   e.g. for [ pairValue = +1
-     *        for ] pairValue = -1
+     * Returns the legacy document kind, which is always zero.
+     * @return zero
      */
-    public final byte pairValue;
-    /**
-     * The kind of the Document.  This is only needed if proper Parsing
-     * of a document is needed and it makes certain operations faster.
-     * You can use any of the supplied Generic Values, or create your
-     * language specific uses by using USER_FIRST + x;
-     */
-    public final short kind = 0;
+    public short kind() {
+        return 0;
+    }
 
     /**
      * Constructs a new token
      */
     public Token(TokenType type, int start, int length) {
-        this.type = type;
-        this.start = start;
-        this.length = length;
-        this.pairValue = 0;
-    }
-
-    /**
-     * Construct a new part of pair token
-     */
-    public Token(TokenType type, int start, int length, byte pairValue) {
-        this.type = type;
-        this.start = start;
-        this.length = length;
-        this.pairValue = pairValue;
+        this(type, start, length, (byte) 0);
     }
 
     @Override
@@ -101,8 +83,7 @@ public class Token implements Serializable, Comparable {
     }
 
     @Override
-    public int compareTo(Object o) {
-        Token t = (Token) o;
+    public int compareTo(Token t) {
         if (this.start != t.start) {
             return (this.start - t.start);
         } else if (this.length != t.length) {

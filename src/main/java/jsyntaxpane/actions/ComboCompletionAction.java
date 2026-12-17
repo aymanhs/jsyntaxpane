@@ -50,7 +50,7 @@ public class ComboCompletionAction extends DefaultSyntaxAction {
         String abbrev = "";
         if (token != null) {
             abbrev = token.getString(sdoc);
-            target.select(token.start, token.end());
+            target.select(token.start(), token.end());
         }
         if (dlg == null) {
             dlg = new ComboCompletionDialog(target);

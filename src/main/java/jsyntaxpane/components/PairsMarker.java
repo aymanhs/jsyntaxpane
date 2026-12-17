@@ -28,7 +28,7 @@ import jsyntaxpane.util.Configuration;
 
 /**
  * This class highlights any pairs of the given language.  Pairs are defined
- * with the Token.pairValue.
+ * with the Token.pairValue().
  *
  * @author Ayman Al-Sairafi
  */
@@ -50,7 +50,7 @@ public class PairsMarker implements CaretListener, SyntaxComponent, PropertyChan
         int pos = e.getDot();
         SyntaxDocument doc = ActionUtils.getSyntaxDocument(pane);
         Token token = ActionUtils.getTokenAtCaret(doc, pos);
-        if (token != null && token.pairValue != 0) {
+        if (token != null && token.pairValue() != 0) {
             Markers.markToken(pane, token, marker);
             Token other = doc.getPairFor(token);
             if (other != null) {

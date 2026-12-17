@@ -52,11 +52,11 @@ public class CompleteWordAction extends DefaultSyntaxAction {
             return;
         }
         String cw = current.getString(sdoc);
-        target.select(current.start, current.end());
+        target.select(current.start(), current.end());
 
         sdoc.readLock();
         List<String> matches = new ArrayList<String>();
-        Matcher m = sdoc.getMatcher(wordsPattern, 0, current.start);
+        Matcher m = sdoc.getMatcher(wordsPattern, 0, current.start());
         addWords(m, cw, matches);
         m = sdoc.getMatcher(wordsPattern, current.end(), sdoc.getLength() - current.end());
         addWords(m, cw, matches);

@@ -43,7 +43,7 @@ public class JUnindentAction extends DefaultSyntaxAction {
                 sDoc.insertString(pos, "}", null);
                 Token t = sDoc.getPairFor(sDoc.getTokenAt(pos));
                 if (null != t) {
-                    String pairLine = ActionUtils.getLineAt(target, t.start);
+                    String pairLine = ActionUtils.getLineAt(target, t.start());
                     String indent = ActionUtils.getIndent(pairLine);
                     sDoc.replace(start, line.length() + 1, indent + "}", null);
                 }

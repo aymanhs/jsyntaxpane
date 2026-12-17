@@ -97,14 +97,14 @@ public class SyntaxView extends PlainView {
                 // if there is a gap between the next token start and where we
                 // should be starting (spaces not returned in tokens), then draw
                 // it in the default type
-                if (start < t.start) {
-                    doc.getText(start, t.start - start, segment);
+                if (start < t.start()) {
+                    doc.getText(start, t.start() - start, segment);
                     x = DEFAULT_STYLE.drawText(segment, x, y, graphics, this, start);
                 }
                 // t and s are the actual start and length of what we should
                 // put on the screen.  assume these are the whole token....
-                int l = t.length;
-                int s = t.start;
+                int l = t.length();
+                int s = t.start();
                 // ... unless the token starts before p0:
                 if (s < p0) {
                     // token is before what is requested. adgust the length and s

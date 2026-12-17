@@ -76,7 +76,7 @@ public class SimpleRegexLexer implements Lexer {
         }
         int end = -1;
         for (Token t : allMatches) {
-            if (t.start > end) {
+            if (t.start() > end) {
                 tokens.add(t);
                 end = t.end();
             }

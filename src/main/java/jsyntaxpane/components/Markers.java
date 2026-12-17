@@ -78,7 +78,7 @@ public class Markers {
      * Adds highlights for the given Token on the given pane
      */
     public static void markToken(JTextComponent pane, Token token, SimpleMarker marker) {
-        markText(pane, token.start, token.end(), marker);
+        markText(pane, token.start(), token.end(), marker);
     }
 
     /**

@@ -165,7 +165,7 @@ public class SyntaxStyles {
      */
     public int drawText(Segment segment, int x, int y,
             Graphics graphics, TabExpander e, Token token) {
-        SyntaxStyle s = getStyle(token.type);
-        return s.drawText(segment, x, y, graphics, e, token.start);
+        SyntaxStyle s = getStyle(token.type());
+        return s.drawText(segment, x, y, graphics, e, token.start());
     }
 }

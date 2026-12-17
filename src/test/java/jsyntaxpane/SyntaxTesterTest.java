@@ -37,12 +37,12 @@ public class SyntaxTesterTest {
             second.setText("public class Second {}");
 
             first.setContentType("text/plain");
-            assertEquals(TokenType.KEYWORD, ((SyntaxDocument) second.getDocument()).getTokenAt(0).type);
+            assertEquals(TokenType.KEYWORD, ((SyntaxDocument) second.getDocument()).getTokenAt(0).type());
             assertTrue(kit.isComponentInstalled(second, "jsyntaxpane.components.PairsMarker"));
             second.setContentType("text/plain");
             second.setEditorKit(kit);
             second.setText("class Again {}");
-            assertEquals(TokenType.KEYWORD, ((SyntaxDocument) second.getDocument()).getTokenAt(0).type);
+            assertEquals(TokenType.KEYWORD, ((SyntaxDocument) second.getDocument()).getTokenAt(0).type());
             second.setContentType("text/plain");
         });
     }
@@ -58,7 +58,7 @@ public class SyntaxTesterTest {
             editor.setText("public class Example {}");
 
             SyntaxDocument document = (SyntaxDocument) editor.getDocument();
-            assertEquals(TokenType.KEYWORD, document.getTokenAt(1).type);
+            assertEquals(TokenType.KEYWORD, document.getTokenAt(1).type());
 
             document.clearUndos();
             editor.setCaretPosition(editor.getDocument().getLength());
@@ -88,7 +88,7 @@ public class SyntaxTesterTest {
                 assertTrue(editor.getEditorKit() instanceof SqlSyntaxKit);
                 assertEquals("SELECT * FROM example", editor.getText());
                 SyntaxDocument document = (SyntaxDocument) editor.getDocument();
-                assertEquals(TokenType.KEYWORD, document.getTokenAt(1).type);
+                assertEquals(TokenType.KEYWORD, document.getTokenAt(1).type());
             } finally {
                 tester.dispose();
             }
@@ -156,7 +156,7 @@ public class SyntaxTesterTest {
                 assertTrue(SyntaxStyles.isDark(editor.getBackground()));
                 assertEquals(editor.getForeground(), editor.getCaretColor());
                 assertEquals("public class Example {}", editor.getText());
-                assertEquals(TokenType.KEYWORD, ((SyntaxDocument) editor.getDocument()).getTokenAt(1).type);
+                assertEquals(TokenType.KEYWORD, ((SyntaxDocument) editor.getDocument()).getTokenAt(1).type());
 
                 toggle.doClick();
                 assertFalse(SyntaxStyles.isDark(editor.getBackground()));

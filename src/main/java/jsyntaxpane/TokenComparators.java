@@ -29,12 +29,12 @@ public class TokenComparators {
 
 		@Override
 		public int compare(Token t1, Token t2) {
-			if (t1.start != t2.start) {
-				return (t1.start - t2.start);
-			} else if (t1.length != t2.length) {
-				return (t2.length - t1.length);
+			if (t1.start() != t2.start()) {
+				return (t1.start() - t2.start());
+			} else if (t1.length() != t2.length()) {
+				return (t2.length() - t1.length());
 			} else {
-				return t1.type.compareTo(t2.type);
+				return t1.type().compareTo(t2.type());
 			}
 		}
 	}
@@ -43,12 +43,12 @@ public class TokenComparators {
 
 		@Override
 		public int compare(Token t1, Token t2) {
-			if (t1.start != t2.start) {
-				return (t1.start - t2.start);
-			} else if (t1.length != t2.length) {
-				return (t1.length - t2.length);
+			if (t1.start() != t2.start()) {
+				return (t1.start() - t2.start());
+			} else if (t1.length() != t2.length()) {
+				return (t1.length() - t2.length());
 			} else {
-				return t1.type.compareTo(t2.type);
+				return t1.type().compareTo(t2.type());
 			}
 		}
 	}

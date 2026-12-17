@@ -57,7 +57,7 @@ final class IncrementalLexerPrototype implements Lexer {
         try {
             lexer.yyreset(new CharArrayReader(segment.array, segment.offset + restart, segment.count - restart));
             for (Token token = lexer.yylex(); token != null; token = lexer.yylex()) {
-                Token shifted = new Token(token.type, token.start + restart, token.length, token.pairValue);
+                Token shifted = new Token(token.type(), token.start() + restart, token.length(), token.pairValue());
                 tokens.add(shifted);
                 if (shifted.end() >= limit) {
                     covered = Math.min(limit, segment.count);

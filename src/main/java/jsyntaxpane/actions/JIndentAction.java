@@ -55,7 +55,7 @@ public class JIndentAction extends DefaultSyntaxAction {
 			} else if (trimmed.endsWith("*/")) {
 				try {
 					// the prefix should be the line where the comment started
-					String commentStartLine = sDoc.getLineAt(t.start);
+					String commentStartLine = sDoc.getLineAt(t.start());
 					prefix = ActionUtils.getIndent(commentStartLine);
 				} catch (BadLocationException ex) {
 					Logger.getLogger(JIndentAction.class.getName()).log(Level.SEVERE, null, ex);

@@ -115,7 +115,7 @@ public class SyntaxDocument extends PlainDocument {
 	 */
 	public void replaceToken(Token token, String replacement) {
 		try {
-			replace(token.start, token.length, replacement, null);
+			replace(token.start(), token.length(), replacement, null);
 		} catch (BadLocationException ex) {
 			log.log(Level.WARNING, "unable to replace token: " + token, ex);
 		}
@@ -161,7 +161,7 @@ public class SyntaxDocument extends PlainDocument {
 				return false;
 			}
 			Token t = tokens.get(ndx);
-            return t.start < end;
+            return t.start() < end;
         }
 
 		@Override
@@ -236,7 +236,7 @@ public class SyntaxDocument extends PlainDocument {
 		while (low <= high) {
 			int mid = low + (high - low) / 2;
 			Token token = tokens.get(mid);
-			if (pos < token.start) {
+			if (pos < token.start()) {
 				high = mid - 1;
 			} else if (pos >= token.end()) {
 				low = mid + 1;
@@ -303,8 +303,8 @@ public class SyntaxDocument extends PlainDocument {
 
 	/**
 	 * This is used to return the other part of a paired token in the document.
-	 * A paired part has token.pairValue <> 0, and the paired token will
-	 * have the negative of t.pairValue.
+	 * A paired part has token.pairValue() <> 0, and the paired token will
+	 * have the negative of t.pairValue().
 	 * This method properly handles nestings of same pairValues, but overlaps
 	 * are not checked.
 	 * if the document does not contain a paired token, then null is returned.
@@ -312,25 +312,25 @@ public class SyntaxDocument extends PlainDocument {
 	 * @return the other pair's token, or null if nothing is found.
 	 */
 	public Token getPairFor(Token t) {
-		if (t == null || t.pairValue == 0) {
+		if (t == null || t.pairValue() == 0) {
 			return null;
 		}
 		Token p = null;
 		int ndx = tokens.indexOf(t);
 		// w will be similar to a stack. The openners weght is added to it
 		// and the closers are subtracted from it (closers are already negative)
-		int w = t.pairValue;
-		int direction = (t.pairValue > 0) ? 1 : -1;
+		int w = t.pairValue();
+		int direction = (t.pairValue() > 0) ? 1 : -1;
 		boolean done = false;
-		int v = Math.abs(t.pairValue);
+		int v = Math.abs(t.pairValue());
 		while (!done) {
 			ndx += direction;
 			if (ndx < 0 || ndx >= tokens.size()) {
 				break;
 			}
 			Token current = tokens.get(ndx);
-			if (Math.abs(current.pairValue) == v) {
-				w += current.pairValue;
+			if (Math.abs(current.pairValue()) == v) {
+				w += current.pairValue();
 				if (w == 0) {
 					p = current;
 					done = true;

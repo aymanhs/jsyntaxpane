@@ -56,7 +56,7 @@ public class LexerBenchmark {
                 assertMatchesFullScan(full, actual, start, target);
                 if (i == 1) {
                     Token last = actual.get(actual.size() - 1);
-                    assertEquals(TokenType.COMMENT, last.type);
+                    assertEquals(TokenType.COMMENT, last.type());
                     assertTrue("The comment crosses the target", last.end() > target);
                 }
                 for (int warmup = 0; warmup < WARMUP; warmup++) {
@@ -105,10 +105,10 @@ public class LexerBenchmark {
             if (expected.end() <= start) continue;
             assertTrue("Partial scan ended early", index < actual.size());
             Token token = actual.get(index++);
-            assertEquals(expected.start, token.start + start);
-            assertEquals(expected.length, token.length);
-            assertEquals(expected.type, token.type);
-            assertEquals(expected.pairValue, token.pairValue);
+            assertEquals(expected.start(), token.start() + start);
+            assertEquals(expected.length(), token.length());
+            assertEquals(expected.type(), token.type());
+            assertEquals(expected.pairValue(), token.pairValue());
             if (expected.end() >= target) break;
         }
         assertEquals(index, actual.size());

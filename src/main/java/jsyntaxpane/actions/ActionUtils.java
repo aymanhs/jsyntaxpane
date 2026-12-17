@@ -181,7 +181,7 @@ public class ActionUtils {
 		Token t = doc.getTokenAt(pos);
 		if (t != null) {
 			try {
-				word = doc.getText(t.start, t.length);
+				word = doc.getText(t.start(), t.length());
 			} catch (BadLocationException ex) {
 				Logger.getLogger(ActionUtils.class.getName()).log(Level.SEVERE, null, ex);
 			}

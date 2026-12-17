@@ -37,7 +37,7 @@ public class JumpToPairAction extends DefaultSyntaxAction {
 
         Token pair = sdoc.getPairFor(current);
         if (pair != null) {
-            target.setCaretPosition(pair.start);
+            target.setCaretPosition(pair.start());
         }
     }
 }

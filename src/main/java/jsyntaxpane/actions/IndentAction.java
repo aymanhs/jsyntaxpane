@@ -69,7 +69,7 @@ public class IndentAction extends DefaultSyntaxAction {
 			} else {
 				String abbr = abbrToken.getString(sDoc);
 				if (abbrvs.containsKey(abbr)) {
-					target.select(abbrToken.start, abbrToken.end());
+					target.select(abbrToken.start(), abbrToken.end());
 					abbr = abbrvs.get(abbr);
 					String[] abbrLines = abbr.split("\n");
 					if (abbrLines.length > 1) {

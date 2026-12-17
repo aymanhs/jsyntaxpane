@@ -1,5 +1,9 @@
 package jsyntaxpane;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import jsyntaxpane.actions.ActionUtils;
@@ -17,6 +21,31 @@ import static org.junit.Assert.*;
 public class SyntaxDocumentTest {
 
     @Test
+    public void tokenEqualityAndOrderingIgnorePairValue() {
+        Token unpaired = new Token(TokenType.OPERATOR, 3, 1);
+        Token paired = new Token(TokenType.OPERATOR, 3, 1, (byte) 2);
+
+        assertEquals(unpaired, paired);
+        assertEquals(unpaired.hashCode(), paired.hashCode());
+        assertEquals(0, unpaired.compareTo(paired));
+        assertNotEquals(unpaired, new Token(TokenType.OPERATOR, 3, 2));
+    }
+
+    @Test
+    public void serializedTokenRetainsPairValue() throws Exception {
+        Token original = new Token(TokenType.OPERATOR, 3, 1, (byte) -2);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(original);
+        }
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            Token restored = (Token) in.readObject();
+            assertEquals(original, restored);
+            assertEquals(original.pairValue(), restored.pairValue());
+        }
+    }
+
+    @Test
     public void tokenLookupUsesCharacterOffsets() throws Exception {
         SyntaxDocument empty = document(new JavaLexer(), "");
         assertNull(empty.getTokenAt(0));
@@ -27,12 +56,12 @@ public class SyntaxDocumentTest {
         assertNull(doc.getTokenAt(13));
         assertEquals(new Token(TokenType.IDENTIFIER, 14, 7), doc.getTokenAt(14));
         assertEquals(new Token(TokenType.IDENTIFIER, 14, 7), doc.getTokenAt(20));
-        assertEquals(TokenType.OPERATOR, doc.getTokenAt(21).type);
-        assertEquals(TokenType.OPERATOR, doc.getTokenAt(22).type);
+        assertEquals(TokenType.OPERATOR, doc.getTokenAt(21).type());
+        assertEquals(TokenType.OPERATOR, doc.getTokenAt(22).type());
         assertNull(doc.getTokenAt(23));
         assertNull(doc.getTokenAt(doc.getLength()));
         assertNull(doc.getTokenAt(doc.getLength() + 1));
-        assertEquals(TokenType.OPERATOR, ActionUtils.getTokenAtCaret(doc, 23).type);
+        assertEquals(TokenType.OPERATOR, ActionUtils.getTokenAtCaret(doc, 23).type());
         assertNull(ActionUtils.getTokenAtCaret(doc, 24));
         assertNull(ActionUtils.getTokenAtCaret(doc, -1));
     }
@@ -126,14 +155,14 @@ public class SyntaxDocumentTest {
         int end = text.lastIndexOf("\"\"\"") + 3;
         Token block = doc.getTokenAt(text.indexOf("public"));
         assertEquals(new Token(TokenType.STRING, start, end - start), block);
-        assertEquals(TokenType.STRING, doc.getTokenAt(text.indexOf("still text")).type);
-        assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("class Real")).type);
+        assertEquals(TokenType.STRING, doc.getTokenAt(text.indexOf("still text")).type());
+        assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("class Real")).type());
 
         doc.remove(end - 3, 3);
-        assertEquals(TokenType.STRING, doc.getTokenAt(text.indexOf("public")).type);
-        assertEquals(TokenType.STRING, doc.getTokenAt(doc.getLength() - 1).type);
+        assertEquals(TokenType.STRING, doc.getTokenAt(text.indexOf("public")).type());
+        assertEquals(TokenType.STRING, doc.getTokenAt(doc.getLength() - 1).type());
         doc.insertString(end - 3, "\"\"\"", null);
-        assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("class Real")).type);
+        assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("class Real")).type());
 
         SyntaxDocument identifiers = document(new JavaLexer(), "to.with(record, var, module);");
         assertToken(identifiers, "to", TokenType.IDENTIFIER);
@@ -181,13 +210,13 @@ public class SyntaxDocumentTest {
                 SyntaxDocument doc = document(new JavaLexer(), "call(one(two), three)");
                 Token outer = doc.getTokenAt(4);
                 Token inner = doc.getTokenAt(8);
-                assertEquals(20, doc.getPairFor(outer).start);
-                assertEquals(12, doc.getPairFor(inner).start);
-                assertEquals(4, doc.getPairFor(doc.getTokenAt(20)).start);
+                assertEquals(20, doc.getPairFor(outer).start());
+                assertEquals(12, doc.getPairFor(inner).start());
+                assertEquals(4, doc.getPairFor(doc.getTokenAt(20)).start());
 
                 doc.remove(20, 1);
                 assertNull(doc.getPairFor(doc.getTokenAt(4)));
-                assertEquals(12, doc.getPairFor(doc.getTokenAt(8)).start);
+                assertEquals(12, doc.getPairFor(doc.getTokenAt(8)).start());
             } catch (Exception e) {
                 throw new AssertionError(e);
             }
@@ -229,8 +258,8 @@ public class SyntaxDocumentTest {
         assertTrue("Missing text: " + value, offset >= 0);
         Token token = doc.getTokenAt(offset + value.length() / 2);
         assertNotNull("Missing token: " + value, token);
-        assertEquals(value, type, token.type);
-        assertEquals(value, offset, token.start);
-        assertEquals(value, value.length(), token.length);
+        assertEquals(value, type, token.type());
+        assertEquals(value, offset, token.start());
+        assertEquals(value, value.length(), token.length());
     }
 }

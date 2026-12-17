@@ -66,7 +66,7 @@ public class TokenMarker implements SyntaxComponent, CaretListener, PropertyChan
         if (doc != null) {
             Token token = ActionUtils.getTokenAtCaret(doc, pos);
             removeMarkers();
-            if (token != null && tokenTypes.contains(token.type)) {
+            if (token != null && tokenTypes.contains(token.type())) {
                 addMarkers(token);
             }
         }

@@ -1,5 +1,6 @@
 Unreleased (2.0.0-SNAPSHOT)
     * Require Java 21 or later
+    * Convert Token to a record; use accessors instead of public fields
     * Preserve blank lines and final newlines when indenting or unindenting
     * Validate indentation tab widths and fix single regex replacement groups
     * Close configuration resources after loading

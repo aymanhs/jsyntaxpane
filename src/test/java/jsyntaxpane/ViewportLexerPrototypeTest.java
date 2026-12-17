@@ -20,13 +20,13 @@ public class ViewportLexerPrototypeTest {
 
         assertPrefixMatchesFullScan(document, firstLimit);
         Token comment = document.getTokenAt(firstLimit - 1);
-        assertEquals(TokenType.COMMENT, comment.type);
+        assertEquals(TokenType.COMMENT, comment.type());
         assertTrue(comment.end() > firstLimit);
 
         int laterLimit = text.indexOf("last") + 4;
         lexer.cover(document, laterLimit);
         assertPrefixMatchesFullScan(document, laterLimit);
-        assertEquals(TokenType.IDENTIFIER, document.getTokenAt(laterLimit - 1).type);
+        assertEquals(TokenType.IDENTIFIER, document.getTokenAt(laterLimit - 1).type());
 
         document.insertString(0, "// added\n", null);
         assertPrefixMatchesFullScan(document, laterLimit);
@@ -42,7 +42,7 @@ public class ViewportLexerPrototypeTest {
         assertTrue(document.tokens.size() < full.size());
         for (int i = 0; i < document.tokens.size(); i++) {
             assertEquals(full.get(i), document.tokens.get(i));
-            assertEquals(full.get(i).pairValue, document.tokens.get(i).pairValue);
+            assertEquals(full.get(i).pairValue(), document.tokens.get(i).pairValue());
         }
     }
 }

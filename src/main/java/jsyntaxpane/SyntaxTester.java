@@ -289,7 +289,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 			Token t = ActionUtils.getTokenAtCaret(sDoc, evt.getDot());
 			if (t != null) {
 				CharSequence tData = t.getText(sDoc);
-				if (t.length > 40) {
+				if (t.length() > 40) {
 					tData = tData.subSequence(0, 40);
 				}
 				lblToken.setText(t.toString() + ": " + tData);
