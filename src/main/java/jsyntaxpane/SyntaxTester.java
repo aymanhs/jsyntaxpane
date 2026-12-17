@@ -30,6 +30,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JToolBar;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.text.BadLocationException;
@@ -53,6 +54,8 @@ public class SyntaxTester extends javax.swing.JFrame {
 	private JButton nextBookmark;
 	private JButton clearBookmarks;
 	private javax.swing.JToggleButton useTabsToggle;
+	private javax.swing.JToggleButton wrapToggle;
+	private javax.swing.JToggleButton rainbowToggle;
 	private CaretMonitor caretMonitor;
 
 	/** Creates new form Tester */
@@ -67,6 +70,25 @@ public class SyntaxTester extends javax.swing.JFrame {
 		darkToggle.addActionListener(new java.awt.event.ActionListener() {
 			public void actionPerformed(java.awt.event.ActionEvent evt) {
 				setDarkMode(darkToggle.isSelected());
+			}
+		});
+		wrapToggle = new javax.swing.JToggleButton("Wrap");
+		wrapToggle.setFocusable(false);
+		wrapToggle.setToolTipText("Toggle word wrap");
+		wrapToggle.addActionListener(e -> DefaultSyntaxKit.setWordWrap(jEdtTest, wrapToggle.isSelected()));
+		// a new content type brings a new document: keep the chosen wrap state
+		jEdtTest.addPropertyChangeListener("document", e -> {
+			if (wrapToggle.isSelected()) {
+				SwingUtilities.invokeLater(() -> DefaultSyntaxKit.setWordWrap(jEdtTest, true));
+			}
+		});
+		rainbowToggle = new javax.swing.JToggleButton("Rainbow");
+		rainbowToggle.setFocusable(false);
+		rainbowToggle.setToolTipText("Color brackets by nesting depth");
+		rainbowToggle.addActionListener(e -> DefaultSyntaxKit.setRainbowBrackets(jEdtTest, rainbowToggle.isSelected()));
+		jEdtTest.addPropertyChangeListener("document", e -> {
+			if (rainbowToggle.isSelected()) {
+				SwingUtilities.invokeLater(() -> DefaultSyntaxKit.setRainbowBrackets(jEdtTest, true));
 			}
 		});
 		useTabsToggle = new javax.swing.JToggleButton(
@@ -343,6 +365,8 @@ public class SyntaxTester extends javax.swing.JFrame {
 			jToolBar1.add(jButtonLoadFile);
 			jToolBar1.add(darkToggle);
 			jToolBar1.add(useTabsToggle);
+			jToolBar1.add(wrapToggle);
+			jToolBar1.add(rainbowToggle);
 			jToolBar1.validate();
 			try {
 				// setText should not be called (read the JavaDocs).  Better use the read

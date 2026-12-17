@@ -229,11 +229,12 @@ public class ActionUtils {
 		if(pos == 0) {
 			return 0;
 		}
-		Rectangle2D r = editor.modelToView2D(pos);
-		if (r == null) {
+		if (editor.modelToView2D(pos) == null) {
 			throw new BadLocationException("Position is not available in the view", pos);
 		}
-		int start = editor.viewToModel2D(new Point2D.Double(0, r.getY()));
+		// logical line start (a wrapped row start would give the wrong column)
+		Element line = editor.getDocument().getDefaultRootElement();
+		int start = line.getElement(line.getElementIndex(pos)).getStartOffset();
 		int column = pos - start;
 		return column;
 	}

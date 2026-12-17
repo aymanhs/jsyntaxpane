@@ -116,6 +116,8 @@ DefaultSyntaxKit.getConfig(JavaSyntaxKit.class).put("RightMarginColumn", "100");
 | `Zoom.Enabled`, `Zoom.MinSize`, `Zoom.MaxSize` | `true`, 6, 72 | zoom |
 | `MultiCaret.Enabled` | `true` | multiple carets and block selection |
 | `RightMarginColumn`, `RightMarginColor` | off | vertical guide line at a column |
+| `WordWrap` | `false` | wrap long lines at word boundaries; `DefaultSyntaxKit.setWordWrap(pane, bool)` toggles at runtime (Java kit: Alt+Z) |
+| `RainbowBrackets`, `RainbowBrackets.Colors`, `RainbowBrackets.DarkColors` | off | color brackets by nesting depth (comma separated colors, cycled) |
 | `Components` | current line, pairs, line numbers | comma separated component classes; remove one to disable it |
 | `Action.<name>` | | key bindings, see the config file |
 | `Style.*`, `DarkStyle.*` | | token colors and font styles |

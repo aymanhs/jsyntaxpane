@@ -48,6 +48,8 @@ public class SyntaxDocument extends PlainDocument {
 
 	Lexer lexer;
 	List<Token> tokens;
+	/** Nesting depth of each token (parallel to tokens), built lazily, dropped on any token change. */
+	private byte[] depths;
 	CompoundUndoManager undo;
 
     private final PropertyChangeSupport propSupport;
@@ -113,6 +115,7 @@ public class SyntaxDocument extends PlainDocument {
 					len, (System.nanoTime() - ts) / 1000000, toks.size()));
 			}
 			tokens = toks;
+			depths = null;
 		}
 	}
 
@@ -158,6 +161,7 @@ public class SyntaxDocument extends PlainDocument {
 				tailPoint = safePoints.size();
 				tailToken = tokens.size();
 			}
+			depths = null;
 			tokens.subList(firstToken, tailToken).clear();
 			tokens.addAll(firstToken, collector.tokens);
 			safePoints.replace(restart, tailPoint, collector.points);
@@ -384,6 +388,38 @@ public class SyntaxDocument extends PlainDocument {
 	 * inclusive and its end is exclusive. Returns null for un-tokenized text
 	 * or an offset outside the document.
 	 */
+	/**
+	 * Nesting depth (0 based) of a bracket token: openers get the depth of the
+	 * level they open, closers the depth of the one they close. Unbalanced
+	 * closers count as depth 0. Returns 0 for non-bracket tokens.
+	 */
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	public synchronized int getBracketDepth(Token token) {
+		if (tokens == null || token.pairValue() == 0) {
+			return 0;
+		}
+		if (depths == null || depths.length != tokens.size()) {
+			byte[] d = new byte[tokens.size()];
+			int depth = 0;
+			int i = 0;
+			for (Token t : tokens) {
+				if (t.type() == TokenType.OPERATOR && t.pairValue() != 0) {
+					if (t.pairValue() < 0 && depth > 0) {
+						depth--;
+					}
+					d[i] = (byte) Math.min(depth, 127);
+					if (t.pairValue() > 0) {
+						depth++;
+					}
+				}
+				i++;
+			}
+			depths = d;
+		}
+		int ndx = Collections.binarySearch((List) tokens, token);
+		return ndx >= 0 ? depths[ndx] : 0;
+	}
+
 	public Token getTokenAt(int pos) {
 		if (tokens == null || pos < 0 || pos >= getLength()) {
 			return null;

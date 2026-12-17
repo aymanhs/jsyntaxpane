@@ -328,7 +328,43 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 
 	@Override
 	public View create(Element element) {
+		if (isWordWrap(element.getDocument())) {
+			return new WrappedSyntaxView(element, getConfig());
+		}
 		return new SyntaxView(element, getConfig());
+	}
+
+	/** Document property that overrides the {@code WordWrap} configuration key. */
+	public static final String PROPERTY_WORD_WRAP = "jsyntaxpane.WordWrap";
+	public static final String CONFIG_WORD_WRAP = "WordWrap";
+
+	private boolean isWordWrap(javax.swing.text.Document doc) {
+		Object v = doc.getProperty(PROPERTY_WORD_WRAP);
+		return v instanceof Boolean b ? b : getConfig().getBoolean(CONFIG_WORD_WRAP, false);
+	}
+
+	/** Whether the editor's document currently wraps lines. */
+	public static boolean isWordWrap(JEditorPane pane) {
+		return pane.getUI().getRootView(pane).getView(0) instanceof WrappedSyntaxView;
+	}
+
+	/** Document property that overrides the {@code RainbowBrackets} configuration key. */
+	public static final String PROPERTY_RAINBOW = "jsyntaxpane.RainbowBrackets";
+
+	/** Turns rainbow brackets on or off for the editor (rebuilds its view). */
+	public static void setRainbowBrackets(JEditorPane pane, boolean on) {
+		pane.getDocument().putProperty(PROPERTY_RAINBOW, on);
+		pane.updateUI();
+		pane.revalidate();
+		pane.repaint();
+	}
+
+	/** Turns word wrapping on or off for the editor (rebuilds its view). */
+	public static void setWordWrap(JEditorPane pane, boolean wrap) {
+		pane.getDocument().putProperty(PROPERTY_WORD_WRAP, wrap);
+		pane.updateUI();
+		pane.revalidate();
+		pane.repaint();
 	}
 
 	/**

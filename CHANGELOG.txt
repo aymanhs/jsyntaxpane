@@ -1,3 +1,9 @@
+Version 2.0.1
+    * Add optional word wrap (WordWrap, DefaultSyntaxKit.setWordWrap, Alt+Z in the Java kit); line numbers and column display follow wrapped rows
+    * Add optional rainbow brackets (RainbowBrackets, DefaultSyntaxKit.setRainbowBrackets) colored by nesting depth
+    * Highlight Java annotations (new TokenType.ANNOTATION, Style.ANNOTATION / DarkStyle.ANNOTATION)
+    * SyntaxTester: Wrap and Rainbow toggle buttons
+
 Version 2.0.0
     * Require Java 21 or later
     * Add an explicit Java module descriptor

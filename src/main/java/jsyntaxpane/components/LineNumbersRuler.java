@@ -79,6 +79,12 @@ public class LineNumbersRuler extends JPanel
 	private int lastLine;
 	private MouseListener mouseListener = null;
 	private GutterMarkers markers;
+	private final java.awt.event.ComponentListener resizeListener = new java.awt.event.ComponentAdapter() {
+		@Override
+		public void componentResized(java.awt.event.ComponentEvent e) {
+			repaint();
+		}
+	};
 	private final ChangeListener markerListener = e -> repaint();
 	// The formatting to use for displaying numbers.  Use in String.format(numbersFormat, line)
 	private String numbersFormat = "%3d";
@@ -145,15 +151,17 @@ public class LineNumbersRuler extends JPanel
 		editor.getDocument().addDocumentListener(this);
 		editor.addCaretListener(this);
 		editor.addPropertyChangeListener(this);
+		editor.addComponentListener(resizeListener); // wrapping depends on the width
 		JScrollPane sp = getScrollPane(editor);
 		if (sp != null) sp.setRowHeaderView(this);
 		mouseListener = new MouseAdapter() {
 			@Override
 			public void mouseClicked(MouseEvent e) {
 				if (markers != null && e.getX() >= 0 && e.getX() < MARKER_LANE_WIDTH) {
-					int y = e.getY() - getInsets().top;
-					int line = y / getFontMetrics(getFont()).getHeight() + 1;
-					if (y >= 0 && line <= ActionUtils.getLineCount(editor)) {
+					int y = e.getY();
+					int line = (editor.getWidth() > 0 ? lineAt(y)
+						: (y - getInsets().top) / getFontMetrics(getFont()).getHeight()) + 1;
+					if (y >= getInsets().top && line <= ActionUtils.getLineCount(editor)) {
 						markers.clicked(line, e);
 					}
 				} else {
@@ -177,6 +185,7 @@ public class LineNumbersRuler extends JPanel
 		editor.getDocument().removeDocumentListener(this);
 		editor.removeCaretListener(this);
 		editor.removePropertyChangeListener(this);
+		editor.removeComponentListener(resizeListener);
 		JScrollPane sp = getScrollPane(editor);
 		if (sp != null) {
 			sp.setRowHeaderView(null);
@@ -229,6 +238,12 @@ public class LineNumbersRuler extends JPanel
 		}
 	}
 
+	/** Logical (0 based) line shown at editor y, wrapped rows included. */
+	private int lineAt(int y) {
+		Element root = editor.getDocument().getDefaultRootElement();
+		return root.getElementIndex(editor.viewToModel2D(new java.awt.geom.Point2D.Double(0, y)));
+	}
+
 	/**
 	 *  Draw the line numbers
 	 */
@@ -251,18 +266,33 @@ public class LineNumbersRuler extends JPanel
 		SyntaxView.setRenderingHits((Graphics2D) g);
 
         Rectangle clip = g.getClip().getBounds();
-		int topLine    = (int) (clip.getY() / lh);
-		int bottomLine = Math.min(maxLines, (int) (clip.getHeight() + lh - 1) / lh + topLine + 1);
+		Element root = editor.getDocument().getDefaultRootElement();
+		// rows may be wrapped, so map y -> logical line through the view
+		boolean laidOut = editor.getWidth() > 0;
+		int topLine = laidOut ? lineAt(Math.max(0, clip.y)) : (int) (clip.getY() / lh);
+		int bottomLine = Math.min(maxLines, laidOut ? lineAt(clip.y + clip.height) + 1
+			: (int) (clip.getHeight() + lh - 1) / lh + topLine + 1);
 		java.util.Map<Integer, GutterMarkers.Marker> lineMarkers = markers == null
 			? java.util.Collections.emptyMap() : markers.getMarkers();
 		
 		for (int line = topLine; line < bottomLine; line++) {
 			String lineNumber = String.format(numbersFormat, line + 1);
-			int y  = line * lh + insets.top;
+			int y = line * lh + insets.top;
+			if (laidOut) {
+				try {
+					java.awt.geom.Rectangle2D r = editor.modelToView2D(root.getElement(line).getStartOffset());
+					if (r == null) {
+						continue;
+					}
+					y = (int) r.getY();
+				} catch (BadLocationException ex) {
+					continue;
+				}
+			}
             int yt = y + fontMetrics.getAscent();
 			if (line == currentLine) {
 				g.setColor(currentLineColor);
-				g.fillRect(0, y /* - lh + fontMetrics.getDescent() - 1 */, getWidth(), lh);
+				g.fillRect(0, y, getWidth(), lh);
 				g.setColor(getForeground());
 				g.drawString(lineNumber, insets.left + (markers == null ? 0 : MARKER_LANE_WIDTH), yt);
 			} else {

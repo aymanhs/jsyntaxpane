@@ -44,6 +44,8 @@ public class SyntaxView extends PlainView {
     private final Color rightMarginColor;
     private final SyntaxStyles lightStyles;
     private final SyntaxStyles darkStyles;
+    private final SyntaxStyle[] lightRainbow;
+    private final SyntaxStyle[] darkRainbow;
     private final boolean legacyUnselectedOverride;
 
     /**
@@ -61,6 +63,8 @@ public class SyntaxView extends PlainView {
                 0);
         lightStyles = SyntaxStyles.read(config, false);
         darkStyles = SyntaxStyles.read(config, true);
+        lightRainbow = TokenPainter.rainbow(config, false, element.getDocument());
+        darkRainbow = TokenPainter.rainbow(config, true, element.getDocument());
         legacyUnselectedOverride = hasLegacyUnselectedOverride(getClass());
     }
 
@@ -68,6 +72,11 @@ public class SyntaxView extends PlainView {
      * The styles to use depend on the editor's current background, so that
      * switching Look and Feel needs no reinstalling of the kit.
      */
+    private SyntaxStyle[] currentRainbow() {
+        Container c = getContainer();
+        return (c != null && SyntaxStyles.isDark(c.getBackground())) ? darkRainbow : lightRainbow;
+    }
+
     private SyntaxStyles currentStyles() {
         Container c = getContainer();
         return (c != null && SyntaxStyles.isDark(c.getBackground())) ? darkStyles : lightStyles;
@@ -83,62 +92,11 @@ public class SyntaxView extends PlainView {
     @Override
     protected float drawUnselectedText(Graphics2D graphics, float x, float y, int p0,
             int p1) {
-        setRenderingHits(graphics);
-        SyntaxStyles styles = currentStyles();
-        SyntaxStyle DEFAULT_STYLE = styles.getStyle(TokenType.DEFAULT);
-        Font saveFont = graphics.getFont();
-        Color saveColor = graphics.getColor();
-        SyntaxDocument doc = (SyntaxDocument) getDocument();
-        Segment segment = getLineBuffer();
-        // Draw the right margin first, if needed.  This way the text overlays
-        // the margin
         if (rightMarginColumn > 0) {
             drawRightMargin(graphics, y);
         }
-        try {
-            // Colour the parts
-            Iterator<Token> i = doc.getTokens(p0, p1);
-            int start = p0;
-            while (i.hasNext()) {
-                Token t = i.next();
-                // if there is a gap between the next token start and where we
-                // should be starting (spaces not returned in tokens), then draw
-                // it in the default type
-                if (start < t.start()) {
-                    doc.getText(start, t.start() - start, segment);
-                    x = DEFAULT_STYLE.drawText2D(segment, x, y, graphics, this, start);
-                }
-                // t and s are the actual start and length of what we should
-                // put on the screen.  assume these are the whole token....
-                int l = t.length();
-                int s = t.start();
-                // ... unless the token starts before p0:
-                if (s < p0) {
-                    // token is before what is requested. adgust the length and s
-                    l -= (p0 - s);
-                    s = p0;
-                }
-                // if token end (s + l is still the token end pos) is greater 
-                // than p1, then just put up to p1
-                if (s + l > p1) {
-                    l = p1 - s;
-                }
-                doc.getText(s, l, segment);
-                x = styles.drawText2D(segment, x, y, graphics, this, t);
-                start = t.end();
-            }
-            // now for any remaining text not tokenized:
-            if (start < p1) {
-                doc.getText(start, p1 - start, segment);
-                x = DEFAULT_STYLE.drawText2D(segment, x, y, graphics, this, start);
-            }
-        } catch (BadLocationException ex) {
-            log.log(Level.SEVERE, "Requested: " + ex.offsetRequested(), ex);
-        } finally {
-            graphics.setFont(saveFont);
-            graphics.setColor(saveColor);
-        }
-        return x;
+        return TokenPainter.paint(graphics, x, y, p0, p1, (SyntaxDocument) getDocument(),
+                getLineBuffer(), this, currentStyles(), currentRainbow());
     }
 
     @Override

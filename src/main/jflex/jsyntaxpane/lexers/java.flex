@@ -100,6 +100,8 @@ SingleCharacter = [^\r\n\'\\]
 
   /* Restricted words are highlighted in their declaration contexts. */
   "record" / {WhiteSpace}+ {Identifier}                    { return token(TokenType.KEYWORD); }
+  "@" "interface"                { return token(TokenType.KEYWORD); }
+  "@" {Identifier} ("." {Identifier})*  { return token(TokenType.ANNOTATION); }
   "sealed" / {WhiteSpace}+ ("class"|"interface")          { return token(TokenType.KEYWORD); }
   "non-sealed" / {WhiteSpace}+ ("class"|"interface")      { return token(TokenType.KEYWORD); }
   "permits" / {WhiteSpace}+ {Identifier}                   { return token(TokenType.KEYWORD); }

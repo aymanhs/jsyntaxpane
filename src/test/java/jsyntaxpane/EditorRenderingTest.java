@@ -606,4 +606,109 @@ public class EditorRenderingTest {
             assertEquals(text, editor.getText());
         });
     }
+
+    @Test
+    public void wordWrapWrapsRowsAndKeepsLogicalColumns() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            javax.swing.JEditorPane editor = new javax.swing.JEditorPane();
+            editor.setContentType("text/java");
+            editor.setText("int x = 1;\n" + "int aVeryLongName = 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12;");
+            editor.setBorder(null);
+            editor.setSize(120, 400);
+            try {
+                double plain = editor.modelToView2D(editor.getDocument().getLength()).getY();
+                DefaultSyntaxKit.setWordWrap(editor, true);
+                editor.setSize(120, 400);
+                assertTrue(DefaultSyntaxKit.isWordWrap(editor));
+                double wrapped = editor.modelToView2D(editor.getDocument().getLength()).getY();
+                assertTrue(wrapped > plain + editor.getFontMetrics(editor.getFont()).getHeight(),
+                        "long line must occupy several rows");
+                int end = editor.getDocument().getLength();
+                assertEquals(end - 11, ActionUtils.getColumnNumber(editor, end));
+                BufferedImage image = new BufferedImage(120, 400, BufferedImage.TYPE_INT_RGB);
+                Graphics2D g = image.createGraphics();
+                editor.paint(g);
+                g.dispose();
+                DefaultSyntaxKit.setWordWrap(editor, false);
+                assertFalse(DefaultSyntaxKit.isWordWrap(editor));
+            } catch (javax.swing.text.BadLocationException ex) {
+                throw new AssertionError(ex);
+            }
+        });
+    }
+
+    @Test
+    public void rainbowBracketsColorByNestingDepth() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            Configuration cfg = DefaultSyntaxKit.getConfig(jsyntaxpane.syntaxkits.JavaSyntaxKit.class);
+            cfg.put("RainbowBrackets", "true");
+            try {
+                javax.swing.JEditorPane editor = new javax.swing.JEditorPane();
+                editor.setContentType("text/java");
+                editor.setText("f(g(h()))");
+                SyntaxDocument doc = (SyntaxDocument) editor.getDocument();
+                int[] expected = {0, 1, 2, 2, 1, 0};
+                int n = 0;
+                for (java.util.Iterator<Token> it = doc.getTokens(0, doc.getLength()); it.hasNext();) {
+                    Token t = it.next();
+                    if (t.pairValue() != 0) {
+                        assertEquals(expected[n++], doc.getBracketDepth(t));
+                    }
+                }
+                assertEquals(6, n);
+                editor.setSize(200, 50);
+                BufferedImage image = new BufferedImage(200, 50, BufferedImage.TYPE_INT_RGB);
+                Graphics2D g = image.createGraphics();
+                editor.paint(g);
+                g.dispose();
+                boolean magenta = false; // only the depth 1 bracket color is magenta-ish (anti-aliasing blurs exact matches)
+                for (int yy = 0; yy < image.getHeight(); yy++) {
+                    for (int xx = 0; xx < image.getWidth(); xx++) {
+                        Color c = new Color(image.getRGB(xx, yy));
+                        magenta |= c.getRed() > c.getGreen() + 40 && c.getBlue() > c.getGreen() + 40;
+                    }
+                }
+                assertTrue(magenta, "depth 1 bracket color expected");
+            } finally {
+                cfg.put("RainbowBrackets", "false");
+            }
+        });
+    }
+
+    @Test
+    public void wordWrapFollowsScrollPaneWidth() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            javax.swing.JEditorPane editor = new javax.swing.JEditorPane();
+            javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(editor);
+            editor.setContentType("text/java");
+            editor.setText("int aVeryLongName = 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 16;");
+            scroll.setSize(300, 200);
+            scroll.doLayout();
+            scroll.getViewport().doLayout();
+            DefaultSyntaxKit.setWordWrap(editor, true);
+            scroll.doLayout();
+            scroll.getViewport().doLayout();
+            assertTrue(editor.getScrollableTracksViewportWidth());
+            assertTrue(editor.getWidth() <= scroll.getViewport().getWidth());
+            assertTrue(editor.getPreferredSize().height > editor.getFontMetrics(editor.getFont()).getHeight() * 2);
+        });
+    }
+
+    @Test
+    public void javaAnnotationsAreTokens() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            javax.swing.JEditorPane editor = new javax.swing.JEditorPane();
+            editor.setContentType("text/java");
+            editor.setText("@Override\n@a.b.C(1) @interface X {}");
+            SyntaxDocument doc = (SyntaxDocument) editor.getDocument();
+            assertEquals(TokenType.ANNOTATION, doc.getTokenAt(3).type());
+            assertEquals(9, doc.getTokenAt(3).length());
+            assertEquals(6, doc.getTokenAt(12).length());
+            assertEquals(TokenType.KEYWORD, doc.getTokenAt(23).type());
+        });
+    }
 }
