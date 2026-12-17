@@ -13,7 +13,7 @@ Unreleased (2.0.0-SNAPSHOT)
     * Add Configuration.putAll(Properties)
     * Upgrade the build to JFlex 1.9.1 (jflex-maven-plugin); generated lexers produce identical tokens
     * Add lexer golden-output tooling (./lexer-golden) and a hostile-input test for every lexer
-    * Add IncrementalLexer; SyntaxDocument re-lexes only the edited region (all lexers except TypeScript, Markdown, Properties, YAML, XML and XHTML)
+    * Add IncrementalLexer; SyntaxDocument re-lexes only the edited region (all lexers except TypeScript, Markdown, Properties and YAML)
     * DefaultJFlexLexer.yychar() now returns long (JFlex 1.9); use matchStart() for an int
     * Add LineLexer (line-at-a-time incremental lexers) and IncrementalJFlexLexer; add startToken/extendToken/endToken helpers to DefaultJFlexLexer
     * Lex unterminated block comments to the end of the text in the Java, Groovy, JFlex and Scala lexers

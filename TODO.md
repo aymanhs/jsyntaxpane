@@ -3,7 +3,7 @@
 ## Worth doing
 
 1. [x] **Script actions dead on JDK 21.** Removed the F12 `insert-date` demo and `insertdate.js` from the Java kit. `ScriptAction` and `ScriptRunnerAction` stay as opt-in extension points (they report a clear error when no engine is present). Optional follow-up: add GraalJS or nashorn-core as an optional dependency.
-2. [x] **JFlex build plugin.** Now `de.jflex:jflex-maven-plugin` 1.9.1. Token output verified identical to the old build on 5,590 lexer x file runs (every lexer over every tracked text file). Three JFlex 1.9 differences were adapted in the `.flex` files: `yychar` is a `long`, `.` no longer matches `\r`, and `\uXXX` escapes must have 4 hex digits. Open: `xhtml.flex` line 354 (`[^>]*`) now draws a JFlex 'matches the empty string' warning.
+2. [x] **JFlex build plugin.** Now `de.jflex:jflex-maven-plugin` 1.9.1. Token output verified identical to the old build on 5,590 lexer x file runs (every lexer over every tracked text file). Three JFlex 1.9 differences were adapted in the `.flex` files: `yychar` is a `long`, `.` no longer matches `\r`, and `\uXXX` escapes must have 4 hex digits. The `xhtml.flex` empty-match warning is fixed.
 3. [x] **JUnit 4.13.2 -> JUnit 6.1.3.** All 21 test classes migrated. Remaining: optionally drop the `test` / `build` wrapper scripts in favour of plain `mvn` (`.vscode/tasks.json` references them).
 4. [x] **Raw reflection.** `ServiceLoader` does not fit (class names come from config files), so the 5 `Class.forName` uses now go through `ReflectUtils.loadClass` (context class loader first, then the library loader). `findClass` no longer returns a raw `Class`.
 5. [x] **Stray debug output.** `printStackTrace` / `System.out` / `System.err` replaced with `Logger`; commented-out debug lines deleted.
@@ -30,7 +30,7 @@
 
 Guard: `./lexer-golden record FILE` before and `./lexer-golden check FILE` after lexer changes (token digests for every lexer over every tracked file as committed in HEAD, so keep HEAD fixed between the two). `LexerGoldenTest` also feeds hostile input (CRLF, lone CR, unterminated constructs, Unicode) to every lexer on every build.
 
-Revisit later: XML / XHTML lexers. They are the hardest to make incremental (tag, attribute, comment, CDATA and processing-instruction states nest through several `%state`s), and `xhtml.flex` line 354 (`[^>]*`) draws a JFlex empty-match warning. They stay on full re-lex until they are reworked.
+XML / XHTML: done. Tags, comments, CDATA and instructions are separate JFlex states, so safe points exist only between top-level constructs and a restart always re-lexes a whole construct. The `xhtml.flex` `[^>]*` empty-match warning is fixed (`[^>]+`).
 
 Constraint: zero extra setup for users (`initKit()` + `setContentType(...)`); incremental lexing is automatic and internal. `IncrementalLexer` is an optional capability for custom lexer authors; plain `Lexer` keeps working.
 
@@ -43,6 +43,6 @@ Constraint: zero extra setup for users (`initKit()` + `setContentType(...)`); in
 - [x] Less repetition: `IncrementalJFlexLexer` (opt in with `%extends`, no override), `startToken`/`extendToken`/`endToken`/`endTokenBefore` helpers and the `PARAN`/`BRACKET`/`CURLY` constants in `DefaultJFlexLexer` (about 270 hand-written `tokenStart`/`tokenLength` edits and 36 constant declarations removed from the `.flex` files, token output verified identical), and `LineLexer` for hand-written lexers.
 - [x] Opted in: bash, clojure, dosbatch, go, json, kotlin, lua, python, ruby, rust, tal, xpath (plus the C family, groovy, jflex, scala, sql).
 - [x] `yychar` cleanup: `long yychar()` accessors, `matchStart()`, `startToken(state, length)`, `splitToken(...)`; no `(int) yychar` in the `.flex` files.
-- [ ] Remaining: typescript (hidden `regexAllowed` / `expressionDepths` state across YYINITIAL), markdown, properties, yaml (`^` rules, hidden indent/fence state), xml, xhtml (see above). Known soft spot: json `{String} / ws* ":"` and xpath `("map"|"array") / ws* "{"` lookaheads span unbounded whitespace.
+- [ ] Remaining: typescript (hidden `regexAllowed` / `expressionDepths` state across YYINITIAL), markdown, properties, yaml (`^` rules, hidden indent/fence state). Known soft spot: json `{String} / ws* ":"` and xpath `("map"|"array") / ws* "{"` lookaheads span unbounded whitespace.
 - [ ] Tail shifting dominates edit cost near the start of big documents (new `Token` objects for every later token). Consider relative offsets or a gap-based store if that matters.
 - [ ] Optional: viewport-lazy lexing reusing the safe points.

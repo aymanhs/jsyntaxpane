@@ -22,7 +22,7 @@ import jsyntaxpane.TokenType;
 
 %public 
 %class XHTMLLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -351,7 +351,7 @@ SQuoteStringChar = [^\r\n\']
 }
 
 <DOCTYPE> {
-  [^>]*                          { }
+  [^>]+                          { }
 
   {OpenTagEnd}                   {
                                      yybegin(YYINITIAL);

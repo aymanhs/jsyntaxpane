@@ -22,7 +22,7 @@ import jsyntaxpane.TokenType;
 
 %public 
 %class XmlLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
