@@ -7,16 +7,116 @@ import javax.swing.JEditorPane;
 import javax.swing.SwingUtilities;
 import javax.swing.text.Segment;
 import jsyntaxpane.lexers.GoLexer;
+import jsyntaxpane.lexers.JsonLexer;
 import jsyntaxpane.lexers.KotlinLexer;
 import jsyntaxpane.lexers.MarkdownLexer;
 import jsyntaxpane.lexers.RustLexer;
+import jsyntaxpane.lexers.TypeScriptLexer;
 import jsyntaxpane.lexers.YamlLexer;
+import jsyntaxpane.syntaxkits.JsonSyntaxKit;
+import jsyntaxpane.syntaxkits.TypeScriptSyntaxKit;
 import org.junit.Assume;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
 
 public class NewLanguagesTest {
+    @Test
+    public void jsonHighlightsKeysValuesAndPairs() {
+        String text = "{\n  \"name\": \"escaped \\\"value\\\"\", \"items\": [true, false, null, -1.5e+2]\n}";
+        List<Token> tokens = lex(new JsonLexer(), text);
+        assertToken(tokens, text, "\"name\"", TokenType.TYPE);
+        assertToken(tokens, text, "\"escaped \\\"value\\\"\"", TokenType.STRING);
+        assertToken(tokens, text, "\"items\"", TokenType.TYPE);
+        assertToken(tokens, text, "true", TokenType.KEYWORD);
+        assertToken(tokens, text, "false", TokenType.KEYWORD);
+        assertToken(tokens, text, "null", TokenType.KEYWORD);
+        assertToken(tokens, text, "-1.5e+2", TokenType.NUMBER);
+        assertEquals(1, tokenAt(tokens, text.indexOf('{')).pairValue());
+        assertEquals(-1, tokenAt(tokens, text.lastIndexOf('}')).pairValue());
+        assertEquals(2, tokenAt(tokens, text.indexOf('[')).pairValue());
+        assertEquals(-2, tokenAt(tokens, text.indexOf(']')).pairValue());
+        assertTrue(lex(new JsonLexer(), "trueValue").isEmpty());
+        String multilineKey = "\"key\"\n : \"value\\u1234\"";
+        assertToken(lex(new JsonLexer(), multilineKey), multilineKey, "\"key\"", TokenType.TYPE);
+        assertToken(lex(new JsonLexer(), multilineKey), multilineKey, "\"value\\u1234\"", TokenType.STRING);
+    }
+
+    @Test
+    public void typeScriptHighlightsModernSyntaxTemplatesAndRegex() {
+        String template = "`outer ${lookup({ value: `inner ${name}` }, \"}\", /}/)} end`";
+        String text = "interface User { readonly name: string; }\n"
+                + "type Id = number | bigint;\n"
+                + "const value = 0xffn; const ratio = left / right / total;\n"
+                + "const pattern = /a{2}\\/[b]/gi; // comment\n"
+                + "const message = " + template + ";\n/* multi\nline */\n";
+        List<Token> tokens = lex(new TypeScriptLexer(), text);
+        assertToken(tokens, text, "interface", TokenType.KEYWORD2);
+        assertToken(tokens, text, "readonly", TokenType.KEYWORD2);
+        assertToken(tokens, text, "string", TokenType.TYPE);
+        assertToken(tokens, text, "type", TokenType.KEYWORD2);
+        assertToken(tokens, text, "number", TokenType.TYPE);
+        assertToken(tokens, text, "0xffn", TokenType.NUMBER);
+        assertToken(tokens, text, "/a{2}\\/[b]/gi", TokenType.REGEX);
+        assertEquals(TokenType.OPERATOR, tokenAt(tokens, text.indexOf("/ right")).type());
+        assertEquals(TokenType.OPERATOR, tokenAt(tokens, text.indexOf("/ total")).type());
+        assertToken(tokens, text, template, TokenType.STRING);
+        assertToken(tokens, text, "// comment", TokenType.COMMENT);
+        assertToken(tokens, text, "/* multi\nline */", TokenType.COMMENT);
+        assertEquals(3, tokenAt(tokens, text.indexOf('{')).pairValue());
+        assertEquals(-3, tokenAt(tokens, text.indexOf('}')).pairValue());
+    }
+
+    @Test
+    public void jsonAndTypeScriptRecoverFromUnfinishedInputAndEdits() throws Exception {
+        JsonLexer json = new JsonLexer();
+        assertToken(lex(json, "\"unfinished"), "\"unfinished", "\"unfinished", TokenType.STRING);
+        String jsonNext = "{\"key\": true}";
+        assertToken(lex(json, jsonNext), jsonNext, "\"key\"", TokenType.TYPE);
+        String jsonLines = "\"unfinished\ntrue";
+        assertToken(lex(json, jsonLines), jsonLines, "true", TokenType.KEYWORD);
+        String jsonText = "{\"key\": \"value\"}";
+        SyntaxDocument jsonDocument = new SyntaxDocument(json);
+        jsonDocument.insertString(0, jsonText, null);
+        int jsonClosing = jsonText.lastIndexOf('"');
+        jsonDocument.remove(jsonClosing, 1);
+        assertEquals(TokenType.STRING, jsonDocument.getTokenAt(jsonClosing).type());
+        jsonDocument.insertString(jsonClosing, "\"", null);
+        assertEquals(-1, jsonDocument.getTokenAt(jsonText.length() - 1).pairValue());
+
+        TypeScriptLexer typescript = new TypeScriptLexer();
+        for (String incomplete : List.of("/* unfinished", "'unfinished", "`value ${`nested ${x")) {
+            lex(typescript, incomplete);
+            String next = "const pattern = /x/;";
+            assertToken(lex(typescript, next), next, "/x/", TokenType.REGEX);
+        }
+
+        String text = "const value = `text`;\nconst after = 1;";
+        SyntaxDocument document = new SyntaxDocument(typescript);
+        document.insertString(0, text, null);
+        int closing = text.lastIndexOf('`');
+        document.remove(closing, 1);
+        assertEquals(TokenType.STRING, document.getTokenAt(text.indexOf("after") - 1).type());
+        document.insertString(closing, "`", null);
+        assertEquals(TokenType.IDENTIFIER, document.getTokenAt(text.indexOf("after")).type());
+    }
+
+    @Test
+    public void jsonAndTypeScriptSupportOffsetSegments() {
+        for (Lexer lexer : List.of(new JsonLexer(), new TypeScriptLexer())) {
+            String text = lexer instanceof JsonLexer ? "{\"key\": true}" : "const x = `value`;";
+            List<Token> tokens = new ArrayList<>();
+            lexer.parse(new Segment(("xx" + text + "yy").toCharArray(), 2, text.length()), 7, tokens);
+            int previousEnd = 7;
+            assertEquals(7, tokens.get(0).start());
+            for (Token token : tokens) {
+                assertTrue(token.start() >= previousEnd);
+                assertTrue(token.end() <= 7 + text.length());
+                previousEnd = token.end();
+            }
+        }
+    }
+
     @Test
     public void goHighlightsModernLiteralsAndMultilineTokens() {
         String text = "package main\nfunc main() {\n"
@@ -230,7 +330,8 @@ public class NewLanguagesTest {
         Assume.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
-            for (String type : List.of("text/go", "text/markdown", "text/yaml", "text/rust", "text/kotlin")) {
+            for (String type : List.of("text/go", "text/markdown", "text/yaml", "text/rust", "text/kotlin",
+                    "text/json", "text/typescript")) {
                 JEditorPane editor = new JEditorPane();
                 editor.setContentType(type);
                 assertEquals(type, editor.getContentType());
@@ -240,9 +341,16 @@ public class NewLanguagesTest {
                     case "text/markdown" -> "# Heading";
                     case "text/rust" -> "fn main() {}";
                     case "text/kotlin" -> "fun main() {}";
+                    case "text/json" -> "{\"key\": true}";
+                    case "text/typescript" -> "const value: number = 1";
                     default -> "key: true";
                 });
                 assertNotNull(((SyntaxDocument) editor.getDocument()).getTokenAt(0));
+                if (type.equals("text/json") || type.equals("text/typescript")) {
+                    assertTrue(type.equals("text/json") ? editor.getEditorKit() instanceof JsonSyntaxKit
+                            : editor.getEditorKit() instanceof TypeScriptSyntaxKit);
+                    assertNull(((DefaultSyntaxKit) editor.getEditorKit()).getConfig().getString("Action.execute-script"));
+                }
             }
         });
     }
