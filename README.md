@@ -118,6 +118,8 @@ The other highlighters likewise cover common syntax, not every language construc
 When occurrence highlighting is enabled, it marks matching tokens in the
 visible editor area and updates as that area changes. Editing still reparses the
 entire document; viewport highlighting does not provide incremental lexing.
+The current line is subtly shaded according to the editor background;
+applications can disable the `CurrentLineMarker` component if desired.
 JavaScript and TypeScript template literals are highlighted as single strings;
 Python and Scala interpolated strings use simpler lexical rules and complex
 expressions may not be recognized. JavaScript regex literals are not separately

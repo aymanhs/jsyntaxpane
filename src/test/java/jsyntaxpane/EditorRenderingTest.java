@@ -18,16 +18,136 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import javax.swing.text.DefaultHighlighter;
+import javax.swing.text.StyledEditorKit;
+import jsyntaxpane.components.CurrentLineMarker;
 import jsyntaxpane.components.Markers;
 import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.LineNumbersRuler;
 import jsyntaxpane.actions.gui.GotoLineDialog;
+import jsyntaxpane.lexers.JavaLexer;
 import org.junit.Assume;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
 
 public class EditorRenderingTest {
+
+    @Test
+    public void currentLineShadingFollowsCaretAndThemeWithoutCoveringSelection() throws Exception {
+        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                DefaultSyntaxKit.initKit();
+                JEditorPane editor = new JEditorPane();
+                new JScrollPane(editor);
+                editor.setContentType("text/java");
+                editor.setBorder(null);
+                editor.setText("alpha\nbravo\n");
+                editor.setSize(300, 100);
+                for (Color background : new Color[]{Color.WHITE, new Color(0x1e1e1e)}) {
+                    editor.setBackground(background);
+                    editor.setCaretPosition(0);
+                    BufferedImage first = paintEditor(editor);
+                    Color shade = new Color(first.getRGB(280, lineMiddle(editor, 0)));
+                    assertEquals(background.getRGB(), first.getRGB(280, lineMiddle(editor, 6)));
+                    int difference = Math.abs(shade.getRed() - background.getRed());
+                    assertTrue("Shade should be visible but subtle: " + shade, difference >= 1 && difference <= 16);
+
+                    editor.setCaretPosition(6);
+                    BufferedImage second = paintEditor(editor);
+                    assertEquals(background.getRGB(), second.getRGB(280, lineMiddle(editor, 0)));
+                    assertEquals(shade.getRGB(), second.getRGB(280, lineMiddle(editor, 6)));
+                    editor.setCaretPosition(editor.getDocument().getLength());
+                    assertEquals(shade.getRGB(),
+                            paintEditor(editor).getRGB(280, lineMiddle(editor, editor.getDocument().getLength())));
+
+                    editor.select(0, 5);
+                    editor.getCaret().setSelectionVisible(true);
+                    Rectangle start = editor.modelToView2D(0).getBounds();
+                    Rectangle end = editor.modelToView2D(5).getBounds();
+                    BufferedImage selected = paintEditor(editor);
+                    assertEquals(editor.getSelectionColor().getRGB(),
+                            selected.getRGB((start.x + end.x) / 2, start.y + 1));
+                }
+                DefaultSyntaxKit kit = (DefaultSyntaxKit) editor.getEditorKit();
+                assertFalse(kit.toggleComponent(editor, CurrentLineMarker.class.getName()));
+                assertEquals(editor.getBackground().getRGB(), paintEditor(editor).getRGB(280, lineMiddle(editor, 0)));
+                assertTrue(kit.toggleComponent(editor, CurrentLineMarker.class.getName()));
+            } catch (javax.swing.text.BadLocationException ex) {
+                throw new AssertionError(ex);
+            }
+        });
+    }
+
+    @Test
+    public void currentLineShadingSurvivesDocumentAndHighlighterReplacement() throws Exception {
+        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        JEditorPane[] editor = new JEditorPane[1];
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            editor[0] = new JEditorPane();
+            new JScrollPane(editor[0]);
+            editor[0].setContentType("text/java");
+            editor[0].setBorder(null);
+            editor[0].setSize(300, 100);
+            SyntaxDocument document = new SyntaxDocument(new JavaLexer());
+            try {
+                document.insertString(0, "one\ntwo", null);
+            } catch (javax.swing.text.BadLocationException ex) {
+                throw new AssertionError(ex);
+            }
+            editor[0].setDocument(document);
+            editor[0].setHighlighter(new DefaultHighlighter());
+            try {
+                editor[0].getHighlighter().addHighlight(0, 3, (graphics, start, end, bounds, component) -> {
+                    try {
+                        Rectangle line = component.modelToView2D(start).getBounds();
+                        graphics.setColor(Color.RED);
+                        graphics.fillRect(250, line.y, 20, line.height);
+                    } catch (javax.swing.text.BadLocationException ex) {
+                        throw new AssertionError(ex);
+                    }
+                });
+            } catch (javax.swing.text.BadLocationException ex) {
+                throw new AssertionError(ex);
+            }
+            editor[0].setCaretPosition(4);
+        });
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                assertNotEquals(editor[0].getBackground().getRGB(),
+                        paintEditor(editor[0]).getRGB(280, lineMiddle(editor[0], 4)));
+                assertEquals(editor[0].getBackground().getRGB(),
+                        paintEditor(editor[0]).getRGB(280, lineMiddle(editor[0], 0)));
+                editor[0].setCaretPosition(0);
+                Color earlierHighlight = new Color(paintEditor(editor[0]).getRGB(255, lineMiddle(editor[0], 0)));
+                assertTrue("Existing highlights must remain visible", earlierHighlight.getRed() > 200
+                        && earlierHighlight.getGreen() < 20 && earlierHighlight.getBlue() < 20);
+                editor[0].setEditorKit(new StyledEditorKit());
+                editor[0].setText("one\ntwo");
+                assertEquals(editor[0].getBackground().getRGB(),
+                        paintEditor(editor[0]).getRGB(280, lineMiddle(editor[0], 4)));
+            } catch (javax.swing.text.BadLocationException ex) {
+                throw new AssertionError(ex);
+            }
+        });
+    }
+
+    private static BufferedImage paintEditor(JEditorPane editor) {
+        BufferedImage image = new BufferedImage(editor.getWidth(), editor.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            editor.paint(graphics);
+        } finally {
+            graphics.dispose();
+        }
+        return image;
+    }
+
+    private static int lineMiddle(JEditorPane editor, int offset) throws javax.swing.text.BadLocationException {
+        Rectangle line = editor.modelToView2D(offset).getBounds();
+        return line.y + line.height / 2;
+    }
 
     @Test
     public void gotoLineFollowsTheCurrentEditorWindow() throws Exception {
