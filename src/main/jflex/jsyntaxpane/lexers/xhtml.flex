@@ -91,10 +91,36 @@ OpenTagEnd = ">"
 CloseTag = "</" {Name} {S}* ">"
 
 /* attribute */
-Attribute = {Name} "="
+Attribute = {Name} {S}* "="
 
 /* HTML specifics */
 HTMLTagName = 
+    "article"        |
+    "aside"          |
+    "audio"          |
+    "canvas"         |
+    "data"           |
+    "datalist"       |
+    "details"        |
+    "dialog"         |
+    "figcaption"     |
+    "figure"         |
+    "footer"         |
+    "header"         |
+    "main"           |
+    "mark"           |
+    "meter"          |
+    "nav"            |
+    "output"         |
+    "picture"        |
+    "progress"       |
+    "section"        |
+    "source"         |
+    "summary"        |
+    "template"       |
+    "time"           |
+    "track"          |
+    "video"          |
     "address"        |
     "applet"         |
     "area"           |
@@ -160,6 +186,16 @@ HTMLTagName =
     "style"          
 
 HTMLAttrName = 
+    "aria-" [a-z0-9_.-]+ |
+    "data-" [a-z0-9_.-]+ |
+    "async"             |
+    "autofocus"         |
+    "controls"          |
+    "download"          |
+    "hidden"            |
+    "loading"           |
+    "placeholder"       |
+    "required"          |
     "action"            |
     "align"             |
     "alink"             |
@@ -261,7 +297,7 @@ HTMLAttrName =
 
 HTMLOpenTagStart = "<" {HTMLTagName}
 HTMLCloseTag = "</" {HTMLTagName} {S}* ">"
-HTMLAttribute = {HTMLAttrName} "="
+HTMLAttribute = {HTMLAttrName} {S}* "="
 
 /* string and character literals */
 DQuoteStringChar = [^\r\n\"]
@@ -351,6 +387,7 @@ SQuoteStringChar = [^\r\n\']
                                      yypushback(3);
                                      return token(TokenType.COMMENT);
                                  }
+  [^-]+|"-"                     { return token(TokenType.COMMENT); }
 }
 
 <CDATA> {
@@ -362,6 +399,7 @@ SQuoteStringChar = [^\r\n\']
                                      yypushback(3);
                                      return token(TokenType.COMMENT);
                                  }
+  [^\]]+|"]"                    { return token(TokenType.COMMENT); }
 }
 
 <YYINITIAL,TAG,INSTR,CDATA,COMMENT> {

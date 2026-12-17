@@ -3,6 +3,7 @@ Unreleased (2.0.0-SNAPSHOT)
     * Add Go, Markdown and YAML syntax highlighting
     * Add Rust and Kotlin syntax highlighting
     * Add dedicated JSON and TypeScript syntax highlighting
+    * Update legacy lexers for common newer syntax and improve incomplete-input highlighting
     * Convert Token to a record; use accessors instead of public fields
     * Close script and regex lexer resources after loading
     * Preserve blank lines and final newlines when indenting or unindenting

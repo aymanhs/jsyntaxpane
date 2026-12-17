@@ -96,6 +96,15 @@ FLit3 = [0-9]+ {Exponent}
 FLit4 = [0-9]+ {Exponent}?
 
 Exponent = [eE] [+\-]? [0-9]+
+Digits = [0-9] ("'"? [0-9])*
+HexDigits = [0-9a-fA-F] ("'"? [0-9a-fA-F])*
+BinaryDigits = [01] ("'"? [01])*
+ModernInteger = (0[bB] {BinaryDigits} | 0[xX] {HexDigits} | {Digits}) ([uU] ([lL]{1,2})? | [lL]{1,2} [uU]?)?
+ModernFloat = (({Digits} "." {Digits}? | "." {Digits}) ([eE] [+-]? {Digits})? |
+               {Digits} [eE] [+-]? {Digits} |
+               0[xX] ({HexDigits} "." {HexDigits}? | "." {HexDigits} | {HexDigits}) [pP] [+-]? {Digits}) [fFlL]?
+
+%state BLOCK_COMMENT
 
 %%
 
@@ -103,6 +112,12 @@ Exponent = [eE] [+\-]? [0-9]+
 
   /* keywords */
   "break" |
+  "_Generic" |
+  "_Static_assert" |
+  "alignof" |
+  "static_assert" |
+  "constexpr" |
+  "nullptr" |
   "case" |
   "catch" |
   "continue" |
@@ -139,6 +154,11 @@ Exponent = [eE] [+\-]? [0-9]+
      { return token(TokenType.KEYWORD); }
      
   "static" |
+  "_Atomic" |
+  "_Bool" |
+  "_Thread_local" |
+  "thread_local" |
+  "auto" |
   "struct" |
   "union" |
   "volatile" |
@@ -165,6 +185,8 @@ Exponent = [eE] [+\-]? [0-9]+
  	
   "true" |
   "false" |
+  {ModernInteger} |
+  {ModernFloat} |
   {DecLiteral} |
   {OctLiteral} |
   {HexLiteral} |
@@ -231,9 +253,15 @@ Exponent = [eE] [+\-]? [0-9]+
 
 
   {Comment}   	{ return token(TokenType.COMMENT); }
+  "/*" { tokenStart = yychar; tokenLength = yylength(); yybegin(BLOCK_COMMENT); }
 
 }
 
+<BLOCK_COMMENT> {
+  "*/" { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength + yylength()); }
+  [^*]+|"*" { tokenLength += yylength(); }
+  <<EOF>> { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength); }
+}
 
 
 /* error fallback */

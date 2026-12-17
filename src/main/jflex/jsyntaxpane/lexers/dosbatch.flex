@@ -49,7 +49,9 @@ StartComment = "rem"
 LineTerminator = \r|\n|\r\n
 InputCharacter = [^\r\n]
 
-Comment = {StartComment} {InputCharacter}* {LineTerminator}?
+Comment = {StartComment} ([ \t] {InputCharacter}*)? {LineTerminator}?
+Variable = "%" [a-zA-Z_] [^%!\r\n]* "%" | "!" [^%!\r\n]+ "!" | "%%" [a-zA-Z]
+Parameter = "%~" [a-zA-Z$:_]* [0-9a-zA-Z] | "%" [:digit:]+
 
 %%
 
@@ -69,9 +71,8 @@ Comment = {StartComment} {InputCharacter}* {LineTerminator}?
   "set"                         |
   "errorlevel"                  { return token(TokenType.KEYWORD); }
 
-  "%" [:jletter:] [:jletterdigit:]* "%"           {  return token(TokenType.STRING2); }
-
-  "%" [:digit:]+                {  return token(TokenType.KEYWORD2); }
+  {Variable}                    { return token(TokenType.STRING2); }
+  {Parameter}                   { return token(TokenType.KEYWORD2); }
 
   "echo"       {
                  yybegin(ECHO_TEXT);
@@ -160,11 +161,9 @@ Comment = {StartComment} {InputCharacter}* {LineTerminator}?
 }
 
 <ECHO_TEXT> {
-  "%" [:jletter:] [:jletterdigit:]* "%"           {  return token(TokenType.STRING2); }
-
-  "%" [:digit:]+                {  return token(TokenType.KEYWORD2); }
-
-  . *                    { return token(TokenType.STRING); }
+  {Variable}             { return token(TokenType.STRING2); }
+  {Parameter}            { return token(TokenType.KEYWORD2); }
+  [^%!\r\n]+|"%"|"!"    { return token(TokenType.STRING); }
   {LineTerminator}       { yybegin(YYINITIAL) ; }
 }
 <<EOF>>                          { return null; }

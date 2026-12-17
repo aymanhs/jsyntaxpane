@@ -48,6 +48,7 @@ import jsyntaxpane.TokenType;
     private static final byte PARAN     = 1;
     private static final byte BRACKET   = 2;
     private static final byte CURLY     = 3;
+    private int commentDepth;
 
 %}
 
@@ -203,15 +204,23 @@ AxisName =    "ancestor"
 			      | "preceding-sibling"
 			      | "self"
 
-Number = {Digits} | {Digits} "." {Digits}
+Number = ({Digits} ("." {Digits}?)? | "." {Digits}) ([eE] [+-]? {Digits})?
 
 S	   =   	[\u20] | [\u9] | [\uD] | [\uA]
 
-%state STRING_DOUBLE, STRING_SINGLE
+%state STRING_DOUBLE, STRING_SINGLE, COMMENT
 
 %%
 
 <YYINITIAL> {
+  "(:" {
+      commentDepth = 1;
+      tokenStart = yychar;
+      tokenLength = yylength();
+      yybegin(COMMENT);
+  }
+  ("map"|"array") / [ \t\r\n]* "{" { return token(TokenType.KEYWORD); }
+  "=>"|":="|"||"|"!"|"?" { return token(TokenType.OPERATOR); }
   {VariableReference} { return token(TokenType.IDENTIFIER); }
   {Number} { return token(TokenType.NUMBER); }
   {AxisName} { return token(TokenType.TYPE); }
@@ -246,6 +255,7 @@ S	   =   	[\u20] | [\u9] | [\uD] | [\uA]
 }
 
 <STRING_DOUBLE> {
+  \"\"                           { tokenLength += yylength(); }
   \"                             {
                                      yybegin(YYINITIAL);
                                      // length also includes the trailing quote
@@ -253,9 +263,11 @@ S	   =   	[\u20] | [\u9] | [\uD] | [\uA]
                                  }
 
   [^\"]                           { tokenLength += yylength(); }
+  <<EOF>> { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
 }
 
 <STRING_SINGLE> {
+  \'\'                           { tokenLength += yylength(); }
   \'                             {
                                      yybegin(YYINITIAL);
                                      // length also includes the trailing quote
@@ -263,4 +275,18 @@ S	   =   	[\u20] | [\u9] | [\uD] | [\uA]
                                  }
 
   [^\']                           { tokenLength += yylength(); }
+  <<EOF>> { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+}
+
+<COMMENT> {
+  "(:" { commentDepth++; tokenLength += yylength(); }
+  ":)" {
+      tokenLength += yylength();
+      if (--commentDepth == 0) {
+          yybegin(YYINITIAL);
+          return token(TokenType.COMMENT, tokenStart, tokenLength);
+      }
+  }
+  [^] { tokenLength += yylength(); }
+  <<EOF>> { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength); }
 }

@@ -131,7 +131,7 @@ SingleCharacter = [^\r\n\'\\]
   ">>"                           { return token(TokenType.OPERATOR); } 
   
   /* string literal */
-  \"{StringCharacter}+\"         { return token(TokenType.STRING); }
+  \" {StringCharacter}* \"?     { return token(TokenType.STRING); }
 
   /* character literal */
   \'{SingleCharacter}\'          { return token(TokenType.STRING); }

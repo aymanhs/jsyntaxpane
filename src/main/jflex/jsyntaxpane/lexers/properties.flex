@@ -44,20 +44,32 @@ import jsyntaxpane.TokenType;
     }
 %}
 
-StartComment = #
-WhiteSpace = [ \t]
+WhiteSpace = [ \t\f]
 LineTerminator = \r|\n|\r\n
 InputCharacter = [^\r\n]
-KeyCharacter = [a-zA-Z0-9._ ]
+KeyCharacter = [^ \t\f\r\n:=\\] | \\[^\r\n]
+
+%state CONTINUATION
 
 %%
 
 <YYINITIAL> 
 {
-	{KeyCharacter}+{WhiteSpace}*=    { return token(TokenType.KEYWORD); }
-        {StartComment} {InputCharacter}* {LineTerminator}?         
+        ^ {WhiteSpace}* [#!] {InputCharacter}* {LineTerminator}?
                                          { return token(TokenType.COMMENT); }
-        . | {LineTerminator}             { /* skip */ }
+        ^ {WhiteSpace}* {KeyCharacter}+ {WhiteSpace}* [=:]
+                                         { return token(TokenType.KEYWORD); }
+        ^ {WhiteSpace}* {KeyCharacter}+  { return token(TokenType.KEYWORD); }
+        \\ {LineTerminator}              { yybegin(CONTINUATION); }
+        \\ [^\r\n]                      { }
+        . | {LineTerminator}             { }
+}
+
+<CONTINUATION> {
+        \\ {LineTerminator}              { }
+        \\ [^\r\n]                      { }
+        {LineTerminator}                 { yybegin(YYINITIAL); }
+        .                                { }
 }
 
 <<EOF>>                   { return null; }

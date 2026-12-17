@@ -59,7 +59,7 @@ WhiteSpace = {LineTerminator} | [ \t\f]+
 Comment = "#" {InputCharacter}* {LineTerminator}?
 
 /* identifiers */
-Identifier = [a-zA-Z][a-zA-Z0-9_]*
+Identifier = ([:letter:]|_) ([:letter:]|[:digit:]|_)*
 
 /* integer literals */
 DecIntegerLiteral = 0 | [1-9][0-9]*
@@ -81,10 +81,17 @@ FLit1    = [0-9]+ \. [0-9]*
 FLit2    = \. [0-9]+ 
 FLit3    = [0-9]+ 
 Exponent = [eE] [+-]? [0-9]+
+Digits = [0-9] [0-9_]*
+ModernExponent = [eE] [+-]? {Digits}
+ModernFloat = ({Digits} "." {Digits}? | "." {Digits}) {ModernExponent}? | {Digits} {ModernExponent}
+ModernInteger = {Digits} | 0 [xX] "_" ? [0-9a-fA-F] [0-9a-fA-F_]* |
+                0 [oO] "_" ? [0-7] [0-7_]* | 0 [bB] "_" ? [01] [01_]*
+ModernNumber = {ModernInteger} | {ModernFloat} | ({Digits}|{ModernFloat}) [jJ]
 
 /* string and character literals */
 StringCharacter = [^\r\n\"\\]
 SQStringCharacter = [^\r\n\'\\]
+StringPrefix = [rRuUbBfF] | [bB][rR] | [rR][bB] | [fF][rR] | [rR][fF]
 
 %state STRING, ML_STRING, SQSTRING, SQML_STRING
 
@@ -92,10 +99,16 @@ SQStringCharacter = [^\r\n\'\\]
 
 <YYINITIAL> {
 
+  ("match"|"case") / [ \t]+ [^\r\n:]+ ":"
+                                 { return token(TokenType.KEYWORD); }
+  "type" / [ \t]+ {Identifier} [ \t]* "="
+                                 { return token(TokenType.KEYWORD); }
   /* keywords */
   "and"                          |
   "as"                           |
   "assert"                       |
+  "async"                        |
+  "await"                        |
   "break"                        |
   "class"                        |
   "continue"                     |
@@ -115,6 +128,7 @@ SQStringCharacter = [^\r\n\'\\]
   "is"                           |
   "lambda"                       |
   "not"                          |
+  "nonlocal"                     |
   "or"                           |
   "pass"                         |
   "print"                        |
@@ -255,34 +269,36 @@ SQStringCharacter = [^\r\n\'\\]
   ">>="                          |
   "<<="                          |
   "**="                          { return token(TokenType.OPERATOR); }
+  ":="|"->"|"@="|"..."           { return token(TokenType.OPERATOR); }
   
   /* string literal */
-  \"{3}                          {
+  {StringPrefix}? \"{3}          {
                                     yybegin(ML_STRING);
                                     tokenStart = yychar;
-                                    tokenLength = 3;
+                                    tokenLength = yylength();
                                  }
 
-  \"                             {
+  {StringPrefix}? \"             {
                                     yybegin(STRING);
                                     tokenStart = yychar;
-                                    tokenLength = 1;
+                                    tokenLength = yylength();
                                  }
 
-  \'{3}                          {
+  {StringPrefix}? \'{3}          {
                                     yybegin(SQML_STRING);
                                     tokenStart = yychar;
-                                    tokenLength = 3;
+                                    tokenLength = yylength();
                                  }
 
-  \'                             {
+  {StringPrefix}? \'             {
                                     yybegin(SQSTRING);
                                     tokenStart = yychar;
-                                    tokenLength = 1;
+                                    tokenLength = yylength();
                                  }
 
   /* numeric literals */
 
+  {ModernNumber}                 |
   {DecIntegerLiteral}            |
   {DecLongLiteral}               |
   
@@ -321,8 +337,11 @@ SQStringCharacter = [^\r\n\'\\]
   
   /* escape sequences */
 
+  \\{LineTerminator}             { tokenLength += yylength(); }
   \\.                            { tokenLength += 2; }
-  {LineTerminator}               { yybegin(YYINITIAL);  }
+  \\                             { tokenLength += yylength(); }
+  {LineTerminator}               { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
 }
 
 <ML_STRING> {
@@ -340,8 +359,11 @@ SQStringCharacter = [^\r\n\'\\]
 
   /* escape sequences */
 
+  \\{LineTerminator}             { tokenLength += yylength(); }
   \\.                            { tokenLength += 2; }
-  {LineTerminator}               { tokenLength ++;  }
+  \\                             { tokenLength += yylength(); }
+  {LineTerminator}               { tokenLength += yylength(); }
+  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
 }
 
 <SQSTRING> {
@@ -357,8 +379,11 @@ SQStringCharacter = [^\r\n\'\\]
 
   /* escape sequences */
 
+  \\{LineTerminator}             { tokenLength += yylength(); }
   \\.                            { tokenLength += 2; }
-  {LineTerminator}               { yybegin(YYINITIAL);  }
+  \\                             { tokenLength += yylength(); }
+  {LineTerminator}               { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
 }
 
 <SQML_STRING> {
@@ -376,8 +401,11 @@ SQStringCharacter = [^\r\n\'\\]
 
   /* escape sequences */
 
+  \\{LineTerminator}             { tokenLength += yylength(); }
   \\.                            { tokenLength += 2; }
-  {LineTerminator}               { tokenLength ++;  }
+  \\                             { tokenLength += yylength(); }
+  {LineTerminator}               { tokenLength += yylength(); }
+  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
 }
 
 /* error fallback */

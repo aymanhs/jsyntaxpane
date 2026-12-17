@@ -114,8 +114,12 @@ XML, SQL, Ruby, Scala, Bash, and others. The full list of content types in this 
 [`kitsfortypes.properties`](src/main/resources/META-INF/services/jsyntaxpane/kitsfortypes.properties).
 Java highlighting recognizes text blocks, modern numeric literals, and some
 contextual keywords; it is not a full Java parser.
-Go, Rust, Kotlin, TypeScript, JSON, Markdown and YAML highlighting likewise covers
-common syntax, not every language construct. String interpolation is not separately highlighted.
+The other highlighters likewise cover common syntax, not every language construct.
+JavaScript and TypeScript template literals are highlighted as single strings;
+Python and Scala interpolated strings use simpler lexical rules and complex
+expressions may not be recognized. JavaScript regex literals are not separately
+highlighted. SQL highlighting is not specific to a particular dialect, and Bash
+here-documents are not specially handled.
 Markdown fenced blocks are highlighted as text rather than lexed as their
 embedded language; YAML block scalars use an indentation heuristic. TypeScript
 regex-versus-division and contextual keywords use lexical heuristics, and JSX/TSX

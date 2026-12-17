@@ -60,7 +60,7 @@ WhiteSpace = {LineTerminator} | [ \t\f]+
 Comment = "#" {InputCharacter}* {LineTerminator}?
 
 /* identifiers */
-Identifier = [a-zA-Z][a-zA-Z0-9_]*
+Identifier = ([:letter:]|_) ([:letter:]|[:digit:]|_)*
 
 /* integer literals */
 DecIntegerLiteral = 0 | [1-9][0-9]*
@@ -82,11 +82,15 @@ FLit1    = [0-9]+ \. [0-9]*
 FLit2    = \. [0-9]+ 
 FLit3    = [0-9]+ 
 Exponent = [eE] [+-]? [0-9]+
+Digits = [0-9] ([0-9_]* [0-9])?
+ModernNumber = (0[bB] [01] ([01_]* [01])? | 0[oO] [0-7] ([0-7_]* [0-7])? |
+                0[xX] [0-9a-fA-F] ([0-9a-fA-F_]* [0-9a-fA-F])? | {Digits}) [rR]?[iI]? |
+               ({Digits} "." {Digits}? | "." {Digits}) ([eE] [+-]? {Digits})? [rR]?[iI]?
 
 /* string and character literals */
 StringCharacter = [^\r\n\"\\]
 
-%state STRING, ML_STRING
+%state STRING, ML_STRING, SINGLE_STRING
 
 %%
 
@@ -194,6 +198,8 @@ StringCharacter = [^\r\n\"\\]
   ">>="                          |
   "<<="                          |
   "**="                          { return token(TokenType.OPERATOR); }
+  "&."|"..."
+                                 { return token(TokenType.OPERATOR); }
   
   /* string literal */
   \"{3}                          {
@@ -208,9 +214,16 @@ StringCharacter = [^\r\n\"\\]
                                     tokenLength = 1;
                                  }
 
+  \'                             {
+                                    yybegin(SINGLE_STRING);
+                                    tokenStart = yychar;
+                                    tokenLength = 1;
+                                 }
 
   /* numeric literals */
 
+  {Digits} / ".."               { return token(TokenType.NUMBER); }
+  {ModernNumber}                 |
   {DecIntegerLiteral}            |
   {DecLongLiteral}               |
   
@@ -249,9 +262,17 @@ StringCharacter = [^\r\n\"\\]
   /* escape sequences */
 
   \\.                            { tokenLength += 2; }
-  {LineTerminator}               { yybegin(YYINITIAL);  }
+  \\                             { tokenLength += yylength(); }
+  {LineTerminator}               { tokenLength += yylength(); }
+  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
 }
 
+<SINGLE_STRING> {
+  \'                             { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength + yylength()); }
+  \\[^\r\n]|\\{LineTerminator}  { tokenLength += yylength(); }
+  [^\\']+|\\                    { tokenLength += yylength(); }
+  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+}
 <ML_STRING> {
   \"{3}                          {
                                      yybegin(YYINITIAL);

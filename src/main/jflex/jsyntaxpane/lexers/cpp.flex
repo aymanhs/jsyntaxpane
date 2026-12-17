@@ -50,6 +50,7 @@ import jsyntaxpane.TokenType;
     private static final byte PARAN     = 1;
     private static final byte BRACKET   = 2;
     private static final byte CURLY     = 3;
+    private String rawDelimiter;
 
 %}
 
@@ -92,6 +93,17 @@ FLit3 = [0-9]+ {Exponent}
 FLit4 = [0-9]+ {Exponent}?
 
 Exponent = [eE] [+\-]? [0-9]+
+Digits = [0-9] ("'"? [0-9])*
+HexDigits = [0-9a-fA-F] ("'"? [0-9a-fA-F])*
+BinaryDigits = [01] ("'"? [01])*
+ModernInteger = (0[bB] {BinaryDigits} | 0[xX] {HexDigits} | {Digits}) ([uU] ([lL]{1,2})? | [lL]{1,2} [uU]?)?
+ModernFloat = (({Digits} "." {Digits}? | "." {Digits}) ([eE] [+-]? {Digits})? |
+               {Digits} [eE] [+-]? {Digits} |
+               0[xX] ({HexDigits} "." {HexDigits}? | "." {HexDigits} | {HexDigits}) [pP] [+-]? {Digits}) [fFlL]?
+RawDelimiter = [^ ()\\\"\t\r\n]{0,16}
+RawStart = (u8|u|U|L)? R \" {RawDelimiter} "("
+
+%state RAW_STRING, BLOCK_COMMENT
 
 %%
 
@@ -99,6 +111,19 @@ Exponent = [eE] [+\-]? [0-9]+
 
   /* keywords */
   "break" |
+  "concept" |
+  "consteval" |
+  "constexpr" |
+  "constinit" |
+  "co_await" |
+  "co_return" |
+  "co_yield" |
+  "decltype" |
+  "noexcept" |
+  "nullptr" |
+  "requires" |
+  "static_assert" |
+  "thread_local" |
   "case" |
   "catch" |
   "continue" |
@@ -148,6 +173,10 @@ Exponent = [eE] [+\-]? [0-9]+
      { return token(TokenType.KEYWORD); }
      
   "static" |
+  "auto" |
+  "char8_t" |
+  "char16_t" |
+  "char32_t" |
   "struct" |
   "union" |
   "volatile" |
@@ -178,7 +207,13 @@ Exponent = [eE] [+\-]? [0-9]+
   { return token(TokenType.TYPE); }
 
   /* literals */
-  
+  {RawStart} {
+      String start = yytext();
+      rawDelimiter = start.substring(start.indexOf('"') + 1, start.length() - 1);
+      tokenStart = yychar;
+      tokenLength = yylength();
+      yybegin(RAW_STRING);
+  }
 
   (\" ( [^\"\n\\] | \\[^\n] )* (\n | \\\n | \")) |
   (\' ( [^\'\n\\] | \\[^\n] )* (\n | \\\n | \')) 
@@ -186,6 +221,8 @@ Exponent = [eE] [+\-]? [0-9]+
  	
   "true" |
   "false" |
+  {ModernInteger} |
+  {ModernFloat} |
   {DecLiteral} |
   {OctLiteral} |
   {HexLiteral} |
@@ -265,8 +302,26 @@ Exponent = [eE] [+\-]? [0-9]+
   {Identifier}             { return token(TokenType.IDENTIFIER); }
 
   {Comment}   	           { return token(TokenType.COMMENT); }
+  "/*" { tokenStart = yychar; tokenLength = yylength(); yybegin(BLOCK_COMMENT); }
 }
 
+<RAW_STRING> {
+  ")" {RawDelimiter} \" {
+      tokenLength += yylength();
+      if (yytext().substring(1, yylength() - 1).equals(rawDelimiter)) {
+          yybegin(YYINITIAL);
+          return token(TokenType.STRING, tokenStart, tokenLength);
+      }
+  }
+  [^] { tokenLength += yylength(); }
+  <<EOF>> { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+}
+
+<BLOCK_COMMENT> {
+  "*/" { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength + yylength()); }
+  [^*]+|"*" { tokenLength += yylength(); }
+  <<EOF>> { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength); }
+}
 
 
 /* error fallback */

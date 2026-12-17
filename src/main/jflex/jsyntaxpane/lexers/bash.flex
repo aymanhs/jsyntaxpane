@@ -55,13 +55,11 @@ import jsyntaxpane.TokenType;
 LineTerminator = \r|\n|\r\n
 InputCharacter = [^\r\n]
 
-Identifier = [a-zA-Z][a-zA-Z0-9_]*
+Identifier = [a-zA-Z_][a-zA-Z0-9_]*
 
 Comment = "#"  {InputCharacter}* {LineTerminator}?
 Shebang = "#!" {InputCharacter}* {LineTerminator}?
 
-StringCharacter = [^\r\n\"\\]
-SingleCharacter = [^\r\n\'\\]
 BackQuoteChars  = [^\r\n\`\\]
 
 
@@ -124,9 +122,11 @@ BackQuoteChars  = [^\r\n\`\\]
   "continue"                    { return token(TokenType.KEYWORD); }
 
   /* string literal */
-  \"{StringCharacter}+\"        |
+  \" ([^\"\\] | \\[^])* \"?   |
+  \' [^\']* \'?                { return token(TokenType.STRING); }
 
-  \'{SingleCharacter}+\         { return token(TokenType.STRING); }
+  "$" {Identifier}              |
+  "${" [^}\r\n]* "}"           { return token(TokenType.STRING2); }
 
   \`{BackQuoteChars}+\`         { return token(TokenType.STRING2); }
 

@@ -68,7 +68,8 @@ Identifier = [:jletter:][:jletterdigit:]*
 DecIntegerLiteral = [0-9]+
 HexDigit          = [0-9a-fA-F]
 
-HexIntegerLiteral = 0x{HexDigit}+
+HexIntegerLiteral = 0[xX]{HexDigit}+
+HexFloat = 0[xX] ({HexDigit}+ ("." {HexDigit}*)? | "." {HexDigit}+) [pP] [+-]? [0-9]+
 
 /* floating point literals */        
 DoubleLiteral = ({FLit1}|{FLit2}) {Exponent}?
@@ -96,6 +97,7 @@ StringCharacter2 = [^\r\n\'\\]
   "and"                        	 |
   "break"                        |
   "for"                       	 |
+  "goto"                         |
   "if"                         	 |
   "in"                           |
   "local"                        |
@@ -145,6 +147,7 @@ StringCharacter2 = [^\r\n\'\\]
   "."                            | 
   ".."                           | 
   "..."                          { return token(TokenType.OPERATOR); } 
+  "//"|"&"|"|"|"~"|"<<"|">>"|"::" { return token(TokenType.OPERATOR); }
   
   "("                            { return token(TokenType.OPERATOR,  PARAN); }
   ")"                            { return token(TokenType.OPERATOR, -PARAN); }
@@ -183,6 +186,8 @@ StringCharacter2 = [^\r\n\'\\]
 
   /* numeric literals */
 
+  {DecIntegerLiteral} / ".."    { return token(TokenType.NUMBER); }
+  {HexFloat}                     |
   {DecIntegerLiteral}            |
   
   {HexIntegerLiteral}            |

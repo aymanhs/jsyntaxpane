@@ -85,6 +85,10 @@ FLit1    = [0-9]+ \. [0-9]*
 FLit2    = \. [0-9]+ 
 FLit3    = [0-9]+ 
 Exponent = [eE] [+-]? [0-9]+
+Digits = [0-9] ([0-9_]* [0-9])?
+ModernNumber = (0[bB] [01] ([01_]* [01])? |
+                0[xX] [0-9a-fA-F] ([0-9a-fA-F_]* [0-9a-fA-F])? | {Digits}) [gGiIlL]? |
+               ({Digits} "." {Digits}? | "." {Digits}) ([eE] [+-]? {Digits})? [gGfFdD]?
 
 /* string and character literals */
 StringCharacter = [^\r\n\"\\\$]
@@ -92,7 +96,7 @@ SingleCharacter = [^\r\n\'\\]
 RegexCharacter  = [^\r\n\/]
 
 %state STRING, CHARLITERAL, REGEX, GSTRING_EXPR, CHARLITERAL, JDOC, JDOC_TAG
-%state ML_STRING, ML_STRING_EXPR
+%state ML_STRING, ML_STRING_EXPR, ML_SINGLE_STRING
 
 %%
 
@@ -155,6 +159,7 @@ RegexCharacter  = [^\r\n\/]
   "def"                          |
   "in"                           |
   "threadsafe"                   |
+  "trait"                        |
 
   /* Booleans and null */
   "true"                         |
@@ -268,7 +273,7 @@ RegexCharacter  = [^\r\n\/]
   ">>>="                         { return token(TokenType.OPERATOR); }
 
   "~="                           | 
-  "?."                           { return token(TokenType.OPERATOR); } 
+  "?."|"->"|"?="|"*."|"::"|".@"|"<=>"|"==="|"!==" { return token(TokenType.OPERATOR); }
 
   /* string literal */
   \"{3}                          {
@@ -284,6 +289,11 @@ RegexCharacter  = [^\r\n\/]
                                     tokenLength = 1; 
                                  }
 
+  \'{3}                          {
+                                    yybegin(ML_SINGLE_STRING);
+                                    tokenStart = yychar;
+                                    tokenLength = yylength();
+                                 }
   /* character literal */
   \'                             {  
                                     yybegin(CHARLITERAL); 
@@ -293,6 +303,7 @@ RegexCharacter  = [^\r\n\/]
 
   /* numeric literals */
 
+  {ModernNumber}                 |
   {DecIntegerLiteral}            |
   {DecLongLiteral}               |
   
@@ -415,6 +426,13 @@ RegexCharacter  = [^\r\n\/]
                                  }
 
   .|\n|\r                        { tokenLength ++; }
+}
+
+<ML_SINGLE_STRING> {
+  \'{3}                          { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength + yylength()); }
+  \\[^\r\n]|\\{LineTerminator}  { tokenLength += yylength(); }
+  [^\\']+|\\|\'                 { tokenLength += yylength(); }
+  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
 }
 
 <CHARLITERAL> {

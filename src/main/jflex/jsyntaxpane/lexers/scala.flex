@@ -91,17 +91,24 @@ FLit1    = [0-9]+ \. [0-9]*
 FLit2    = \. [0-9]+
 FLit3    = [0-9]+
 Exponent = [eE] [+-]? [0-9]+
+Digits = [0-9] ([0-9_]* [0-9])?
+ModernNumber = (0[xX] [0-9a-fA-F] ([0-9a-fA-F_]* [0-9a-fA-F])? | {Digits}) [lL]? |
+               ({Digits} "." {Digits}? | "." {Digits}) ([eE] [+-]? {Digits})? [fFdD]? |
+               {Digits} [eE] [+-]? {Digits} [fFdD]?
 
 /* string and character literals */
 StringCharacter = [^\r\n\"\\]
 SingleCharacter = [^\r\n\'\\]
 
-%state STRING, CHARLITERAL, JDOC, JDOC_TAG
+%state STRING, MULTILINE_STRING, CHARLITERAL, JDOC, JDOC_TAG
 
 %%
 
 <YYINITIAL> {
 
+  ("enum"|"given"|"extension"|"opaque"|"inline") / [ \t]+ {Identifier}
+                                 { return token(TokenType.KEYWORD); }
+  "extension" / [ \t]+ "("       { return token(TokenType.KEYWORD); }
   /* keywords, SLS 1.1 */
   "abstract"       |
   "case"           |
@@ -223,10 +230,15 @@ SingleCharacter = [^\r\n\'\\]
   ">>>="                         { return token(TokenType.OPERATOR); }
 
   /* string literal */
-  \"                             {
+  [sfr]? \"{3}                  {
+                                    yybegin(MULTILINE_STRING);
+                                    tokenStart = yychar;
+                                    tokenLength = yylength();
+                                 }
+  [sfr]? \"                     {
                                     yybegin(STRING);
                                     tokenStart = yychar;
-                                    tokenLength = 1;
+                                    tokenLength = yylength();
                                  }
 
   /* character literal */
@@ -238,6 +250,7 @@ SingleCharacter = [^\r\n\'\\]
 
   /* numeric literals */
 
+  {ModernNumber}                 |
   {DecIntegerLiteral}            |
   {DecLongLiteral}               |
 
@@ -284,7 +297,15 @@ SingleCharacter = [^\r\n\'\\]
   /* escape sequences */
 
   \\.                            { tokenLength += 2; }
-  {LineTerminator}               { yybegin(YYINITIAL);  }
+  \\                             { tokenLength += yylength(); }
+  {LineTerminator}               { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+}
+
+<MULTILINE_STRING> {
+  \"{3}                          { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength + yylength()); }
+  [^\"]+|\"                     { tokenLength += yylength(); }
+  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
 }
 
 <CHARLITERAL> {

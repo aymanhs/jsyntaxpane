@@ -66,6 +66,7 @@ DecIntegerLiteral = 0 | [1-9][0-9]*
 
 /* floating point literals */
 FloatLiteral  = ({FLit1}|{FLit2}|{FLit3}) {Exponent}? [fF]
+DecimalLiteral = ({FLit1}|{FLit2}) {Exponent}? | {FLit3} {Exponent}
 
 FLit1    = [0-9]+ \. [0-9]*
 FLit2    = \. [0-9]+
@@ -77,7 +78,7 @@ StringCharacter = [^\r\n\"\\]
 SingleCharacter = [^\r\n\'\\]
 
 // Create states for Double Quoted and Single Quoted Strings
-%state DQ_STRING, SQ_STRING
+%state DQ_STRING, SQ_STRING, BLOCK_COMMENT
 
 Reserved =
    "ADD"                 |
@@ -302,10 +303,14 @@ Reserved =
 <YYINITIAL> {
 
   /* keywords */
+  "FILTER"|"OVER"|"PARTITION"|"RECURSIVE"|"RETURNING"|"WINDOW"
+                                 { return token(TokenType.KEYWORD); }
   {Reserved}                     { return token(TokenType.KEYWORD); }
 
   /* operators */
 
+  "->>"|"->"|"::"|"||"|"<="|">="|"<>"|"!="
+                                 { return token(TokenType.OPERATOR); }
   "("                            |
   ")"                            |
   "{"                            |
@@ -338,12 +343,14 @@ Reserved =
 
   /* numeric literals */
 
+  {DecimalLiteral}               |
   {DecIntegerLiteral}            |
 
   {FloatLiteral}                 { return token(TokenType.NUMBER); }
 
   /* comments */
   {Comment}                      { return token(TokenType.COMMENT); }
+  "/*"                           { tokenStart = yychar; tokenLength = yylength(); yybegin(BLOCK_COMMENT); }
 
   /* whitespace */
   {WhiteSpace}+                  { /* skip */ }
@@ -357,26 +364,35 @@ Reserved =
   {StringCharacter}+             { tokenLength += yylength(); }
   \"\"                           { tokenLength += 2; }
   \\.                            { tokenLength += 2; }
-  {LineTerminator}               { yybegin(YYINITIAL);  }
+  \\                             { tokenLength += yylength(); }
+  {LineTerminator}               { tokenLength += yylength(); }
   \"                             {
                                      yybegin(YYINITIAL);
                                      // length also includes the trailing quote
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
+  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
 }
 
 <SQ_STRING> {
   {SingleCharacter}+             { tokenLength += yylength(); }
   \'\'                           { tokenLength += 2; }
   \\.                            { tokenLength += 2; }
-  {LineTerminator}               { yybegin(YYINITIAL);  }
+  \\                             { tokenLength += yylength(); }
+  {LineTerminator}               { tokenLength += yylength(); }
   \'                             {
                                      yybegin(YYINITIAL);
                                      // length also includes the trailing quote
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
+  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
 }
 
+<BLOCK_COMMENT> {
+  "*/"                           { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength + yylength()); }
+  [^*]+|"*"                     { tokenLength += yylength(); }
+  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength); }
+}
 /* error fallback */
 .|\n                             {  }
 <<EOF>>                          { return null; }

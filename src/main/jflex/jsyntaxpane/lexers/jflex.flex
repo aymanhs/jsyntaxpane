@@ -152,6 +152,7 @@ SingleCharacter = [^\r\n\'\\]
   "[:digit:]"                    |
   "[:uppercase:]"                |
   "[:lowercase:]"                |
+  \\[pP] "{" [a-zA-Z0-9_=-]+ "}" |
   "<" [a-zA-Z][a-zA-Z0-9_]* ">"  { return token(TokenType.TYPE2); }
 
   /* JFlex Specials */
@@ -173,6 +174,7 @@ SingleCharacter = [^\r\n\'\\]
   "%ctorarg"                     |
   "%scanerror"                   |
   "%buffer"                      |
+  "%token_size_limit"            |
   "%include"                     |
   "%function"                    |
   "%integer"                     |

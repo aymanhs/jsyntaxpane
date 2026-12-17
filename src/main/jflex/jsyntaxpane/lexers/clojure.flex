@@ -61,7 +61,9 @@ Comment = {EndOfLineComment}
 EndOfLineComment = ";" {InputCharacter}* {LineTerminator}?
 
 /* identifiers */
-Identifier = [:jletter:][:jletterdigit:]*
+Identifier = ([:letter:]|_|"*"|"+"|"-"|"!"|"?"|"."|"="|"<"|">")
+             ([:letter:]|[:digit:]|_|"*"|"+"|"-"|"!"|"?"|"."|"="|"<"|">"|"/")*
+Keyword = ":" ":"? {Identifier}
 
 /* integer literals */
 DecIntegerLiteral = 0 | [1-9][0-9]*
@@ -86,9 +88,8 @@ Exponent = [eE] [+-]? [0-9]+
 
 /* string and character literals */
 StringCharacter = [^\r\n\"\\]
-SingleCharacter = [^\r\n\'\\]
 
-%state STRING, CHARLITERAL
+%state STRING
 
 %%
 
@@ -418,16 +419,15 @@ SingleCharacter = [^\r\n\'\\]
   "["                            { return token(TokenType.OPERATOR,  BRACKET); }
   "]"                            { return token(TokenType.OPERATOR, -BRACKET); }
   
+  {Keyword}                      { return token(TokenType.TYPE2); }
+  "#_"|"#?@"|"#?"|"#'"|"'"|"`"|"~@"|"~"|"@" { return token(TokenType.OPERATOR); }
+  "#{"                           { return token(TokenType.OPERATOR, CURLY); }
+  "#" \" ([^\"\\] | \\[^])* \"? { return token(TokenType.REGEX); }
+  "\\" ([:letter:]+|[^ \t\r\n]) { return token(TokenType.STRING); }
+
   /* string literal */
   \"                             {  
                                     yybegin(STRING); 
-                                    tokenStart = yychar; 
-                                    tokenLength = 1; 
-                                 }
-
-  /* character literal */
-  \'                             {  
-                                    yybegin(CHARLITERAL); 
                                     tokenStart = yychar; 
                                     tokenLength = 1; 
                                  }
@@ -472,22 +472,9 @@ SingleCharacter = [^\r\n\'\\]
   /* escape sequences */
 
   \\.                            { tokenLength += 2; }
-  {LineTerminator}               { yybegin(YYINITIAL);  }
-}
-
-<CHARLITERAL> {
-  \'                             { 
-                                     yybegin(YYINITIAL); 
-                                     // length also includes the trailing quote
-                                     return token(TokenType.STRING, tokenStart, tokenLength + 1);
-                                 }
-  
-  {SingleCharacter}+             { tokenLength += yylength(); }
-  
-  /* escape sequences */
-
-  \\.                            { tokenLength += 2; }
-  {LineTerminator}               { yybegin(YYINITIAL);  }
+  \\                             { tokenLength += yylength(); }
+  {LineTerminator}               { tokenLength += yylength(); }
+  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
 }
 
 /* error fallback */
