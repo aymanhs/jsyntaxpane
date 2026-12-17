@@ -59,7 +59,9 @@ public class SimpleRegexLexer implements Lexer {
 
     public SimpleRegexLexer(String propsLocation) throws IOException {
         Properties props = new Properties();
-        props.load(new FileReader(propsLocation));
+        try (FileReader reader = new FileReader(propsLocation)) {
+            props.load(reader);
+        }
         putPatterns(props);
     }
 

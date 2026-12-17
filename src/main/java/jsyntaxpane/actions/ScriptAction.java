@@ -14,6 +14,7 @@
 package jsyntaxpane.actions;
 
 import java.awt.event.ActionEvent;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -87,10 +88,9 @@ public class ScriptAction extends DefaultSyntaxAction {
 		}
 		InputStream is = JarServiceProvider.findResource(url, this.getClass().getClassLoader());
 		if (is != null) {
-			Reader reader = new InputStreamReader(is);
-			try {
+			try (Reader reader = new InputStreamReader(is)) {
 				engine.eval(reader);
-			} catch (ScriptException ex) {
+			} catch (ScriptException | IOException ex) {
 				showScriptError(null, ex);
 			}
 		} else {
