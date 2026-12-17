@@ -49,6 +49,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 	private JButton nextBookmark;
 	private JButton clearBookmarks;
 	private javax.swing.JToggleButton useTabsToggle;
+	private CaretMonitor caretMonitor;
 
 	/** Creates new form Tester */
 	public SyntaxTester() {
@@ -75,7 +76,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 		jCmbLangs.setModel(new DefaultComboBoxModel(DefaultSyntaxKit.getContentTypes()));
 		// jEdtTest.setContentType(jCmbLangs.getItemAt(0).toString());
 		jCmbLangs.setSelectedItem("text/java");
-		new CaretMonitor(jEdtTest, lblCaretPos);
+		caretMonitor = new CaretMonitor(jEdtTest, lblCaretPos);
 		try {
 			// Try to load a relatively big Java file
 			loadFile("./target/generated-sources/jflex/jsyntaxpane/lexers/ClojureLexer.java");
@@ -83,6 +84,23 @@ public class SyntaxTester extends javax.swing.JFrame {
 			// This happens when not building from source - ignore
 		}
 		pack();
+	}
+
+	@Override
+	public void setVisible(boolean visible) {
+		super.setVisible(visible);
+		if (visible && caretMonitor == null && jEdtTest != null && lblCaretPos != null) {
+			caretMonitor = new CaretMonitor(jEdtTest, lblCaretPos);
+		}
+	}
+
+	@Override
+	public void dispose() {
+		if (caretMonitor != null) {
+			caretMonitor.close();
+			caretMonitor = null;
+		}
+		super.dispose();
 	}
 
 	private void applyIndentPreference(Document document) {

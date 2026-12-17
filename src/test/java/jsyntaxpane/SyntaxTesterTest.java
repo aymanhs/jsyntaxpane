@@ -4,9 +4,12 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JEditorPane;
+import javax.swing.JLabel;
 import javax.swing.LookAndFeel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
@@ -14,6 +17,7 @@ import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.LineNumbersRuler;
+import jsyntaxpane.actions.CaretMonitor;
 import jsyntaxpane.syntaxkits.JavaSyntaxKit;
 import jsyntaxpane.syntaxkits.SqlSyntaxKit;
 import org.junit.Assume;
@@ -22,6 +26,62 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class SyntaxTesterTest {
+
+    @Test
+    public void caretMonitorStopsUpdatingAfterClose() throws Exception {
+        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            JEditorPane editor = new JEditorPane();
+            new JScrollPane(editor);
+            editor.setContentType("text/java");
+            editor.setText("abc\ndef");
+            editor.setSize(300, 100);
+            var graphics = new BufferedImage(300, 100, BufferedImage.TYPE_INT_RGB).createGraphics();
+            try {
+                editor.paint(graphics);
+            } finally {
+                graphics.dispose();
+            }
+            JLabel label = new JLabel();
+            CaretMonitor monitor = new CaretMonitor(editor, label);
+            editor.setCaretPosition(5);
+            assertEquals("2:2 (5)", label.getText());
+            editor.select(2, 6);
+            assertEquals("1:3 - 2:3 (4)", label.getText());
+            monitor.close();
+            monitor.close();
+            assertFalse(Arrays.asList(editor.getCaretListeners()).contains(monitor));
+            editor.setCaretPosition(0);
+            assertEquals("1:3 - 2:3 (4)", label.getText());
+        });
+    }
+
+    @Test
+    public void testerReinstallsCaretMonitorAfterDisposeAndReopen() throws Exception {
+        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            SyntaxTester tester = new SyntaxTester();
+            JEditorPane editor = findComponent(tester, JEditorPane.class);
+            try {
+                assertNotNull(editor);
+                assertEquals(1, caretMonitorCount(editor));
+                editor.setText("abc\ndef");
+                editor.setCaretPosition(5);
+                tester.dispose();
+                assertEquals(0, caretMonitorCount(editor));
+                tester.setVisible(true);
+                assertEquals(1, caretMonitorCount(editor));
+            } finally {
+                tester.dispose();
+            }
+            assertEquals(0, caretMonitorCount(editor));
+        });
+    }
+
+    private static long caretMonitorCount(JEditorPane editor) {
+        return Arrays.stream(editor.getCaretListeners()).filter(CaretMonitor.class::isInstance).count();
+    }
 
     @Test
     public void changingOneEditorDoesNotBreakAnotherUsingTheSameKit() throws Exception {

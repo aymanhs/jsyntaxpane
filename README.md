@@ -153,6 +153,15 @@ editor.setText("public class Hello {}");
 
 Use the editor in a Swing application as you would any other `JEditorPane`.
 The source also includes a `SyntaxTester` demo.
+If you use `CaretMonitor` for a status label, call its `close()` method on the
+Swing event-dispatch thread when the monitor is no longer needed.
+
+On the Java module path, applications can declare
+`requires io.github.aymanhs.jsyntaxpane;`. The module exports all existing
+packages and remains open for reflective compatibility with the earlier
+automatic module. FlatLaf is optional for embedding; the standalone tester
+needs it. Named-module extensions loaded from configuration should export their
+packages to `io.github.aymanhs.jsyntaxpane`.
 
 ### Gutter markers
 

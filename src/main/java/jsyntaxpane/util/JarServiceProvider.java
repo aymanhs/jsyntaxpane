@@ -17,6 +17,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
@@ -78,11 +79,16 @@ public class JarServiceProvider {
 						continue;
 					}
 					try {
-						Object obj = cl.loadClass(str).newInstance();
+						Object obj = cl.loadClass(str).getDeclaredConstructor().newInstance();
 						l.add(obj);
-					} catch (Exception ex) {
-						LOG.warning("Could not load: " + str);
-						LOG.warning(ex.getMessage());
+					} catch (InvocationTargetException ex) {
+						Throwable cause = ex.getCause();
+						if (cause instanceof Error error) {
+							throw error;
+						}
+						LOG.log(Level.WARNING, "Could not load: " + str, cause);
+					} catch (ReflectiveOperationException | RuntimeException ex) {
+						LOG.log(Level.WARNING, "Could not load: " + str, ex);
 					}
 				}
 			} finally {

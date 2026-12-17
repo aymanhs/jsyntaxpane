@@ -23,13 +23,15 @@ import jsyntaxpane.SyntaxDocument;
 /**
  * This class can be used to display the caret location in friendly manner for
  * an EditorPane.
+ * Call {@link #close()} on the event-dispatch thread when the monitor is no
+ * longer needed.
  *
  * @author Ayman Al-Sairafi
  */
-public class CaretMonitor implements CaretListener {
+public class CaretMonitor implements CaretListener, AutoCloseable {
 
-    private JLabel label;
-    private JTextComponent text;
+    private final JLabel label;
+    private final JTextComponent text;
 
     /**
      * The format string to use when there is no selected:
@@ -95,9 +97,8 @@ public class CaretMonitor implements CaretListener {
     }
 
     @Override
-    protected void finalize() throws Throwable {
+    public void close() {
         text.removeCaretListener(this);
-        super.finalize();
     }
 
     public String getNoSelectionFormat() {

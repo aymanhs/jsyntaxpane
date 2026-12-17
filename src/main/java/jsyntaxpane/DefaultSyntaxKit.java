@@ -22,6 +22,7 @@ import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
 import java.io.IOException;
 import java.io.Reader;
+import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -156,18 +157,23 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	public void installComponent(JEditorPane pane, String className) {
 		try {
 			Class<?> compClass = Class.forName(className);
-			SyntaxComponent comp = (SyntaxComponent) compClass.newInstance();
+			SyntaxComponent comp = (SyntaxComponent) compClass.getDeclaredConstructor().newInstance();
 			comp.config(getConfig());
 			comp.install(pane);
 			if (editorComponents.get(pane) == null) {
 				editorComponents.put(pane, new ArrayList<SyntaxComponent>());
 			}
 			editorComponents.get(pane).add(comp);
-        } catch (InstantiationException ex) {
-            LOG.log(Level.SEVERE, null, ex);
-        } catch (IllegalAccessException ex) {
-            LOG.log(Level.SEVERE, null, ex);
-		} catch (ClassNotFoundException ex) {
+		} catch (InvocationTargetException ex) {
+			Throwable cause = ex.getCause();
+			if (cause instanceof RuntimeException runtime) {
+				throw runtime;
+			}
+			if (cause instanceof Error error) {
+				throw error;
+			}
+			throw new IllegalStateException("Cannot create component class: " + className, cause);
+		} catch (ReflectiveOperationException ex) {
 			LOG.log(Level.SEVERE, null, ex);
 		}
     }
@@ -476,8 +482,20 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		SyntaxAction action;
 		try {
 			Class<?> clazz = Class.forName(actionClassName);
-			action = (SyntaxAction) clazz.newInstance();
-		} catch (InstantiationException ex) {
+			action = (SyntaxAction) clazz.getDeclaredConstructor().newInstance();
+		} catch (InvocationTargetException ex) {
+			Throwable cause = ex.getCause();
+			if (cause instanceof ClassCastException) {
+				throw new IllegalArgumentException("Cannot create action class: " + actionClassName, cause);
+			}
+			if (cause instanceof RuntimeException runtime) {
+				throw runtime;
+			}
+			if (cause instanceof Error error) {
+				throw error;
+			}
+			throw new IllegalArgumentException("Cannot create action class: " + actionClassName, cause);
+		} catch (InstantiationException | NoSuchMethodException ex) {
 			throw new IllegalArgumentException("Cannot create action class: " +
 				actionClassName + ". Ensure it has default constructor.", ex);
         } catch (IllegalAccessException ex) {
@@ -554,14 +572,20 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 			Class<?> c = Class.forName(className);
 			// attempt to create the class, if we cannot with an empty argument
 			// then the class is invalid
-			Object kit = c.newInstance();
+			Object kit = c.getDeclaredConstructor().newInstance();
 			if (!(kit instanceof EditorKit)) {
 				throw new IllegalArgumentException("Cannot register class: " + className +
 					". It does not extend EditorKit");
 			}
 			JEditorPane.registerEditorKitForContentType(type, className);
 			CONTENT_TYPES.add(type);
-		} catch (InstantiationException ex) {
+		} catch (InvocationTargetException ex) {
+			Throwable cause = ex.getCause();
+			if (cause instanceof Error error) {
+				throw error;
+			}
+			throw new IllegalArgumentException("Cannot register class: " + className, cause);
+		} catch (InstantiationException | NoSuchMethodException ex) {
 			throw new IllegalArgumentException("Cannot register class: " + className +
 				". Ensure it has Default Constructor.", ex);
         } catch (IllegalAccessException ex) {

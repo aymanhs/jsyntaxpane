@@ -1,5 +1,8 @@
 Unreleased (2.0.0-SNAPSHOT)
     * Require Java 21 or later
+    * Add an explicit Java module descriptor
+    * Replace CaretMonitor finalization with explicit listener cleanup
+    * Replace deprecated reflective class construction
     * Subtly shade the current editor line in light and dark themes
     * Limit repeated-token highlighting to the visible editor area
     * Use indexed token lookup for neighboring tokens and bracket matching
