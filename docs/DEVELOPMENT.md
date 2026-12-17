@@ -78,3 +78,19 @@ orange square. Clicking the other style replaces the marker. Clicking a line
 number still opens Go to Line. Use the bookmark toolbar buttons to move to the
 previous or next marker (wrapping at either end), or clear all markers. Markers
 survive language and dark-mode changes, but loading another file clears them.
+
+## Releasing
+
+Releases are cut locally with the GitHub CLI (`gh auth login` once); no CI is needed.
+
+1. Make sure `pom.xml` has the release version (no `-SNAPSHOT`) and `CHANGELOG.txt` has a
+   `Version X.Y.Z` section. That section becomes the release notes.
+2. Commit and push the branch.
+3. `./release --dry-run` runs every check and the full build and prints the notes, changing nothing.
+4. `./release` asks, then tags `vX.Y.Z`, pushes the tag and creates the GitHub release with the
+   JAR, `jsyntaxpane-demo.zip` (JAR plus FlatLaf) and `SHA256SUMS`.
+
+Releases from a branch other than the default one (for example `jdk8`) are not marked "Latest".
+If the `gh` step fails after the tag was pushed, just run `./release` again: a tag on the current
+commit is reused. A tag on another commit, an unclean tree, a branch out of sync with its upstream,
+or an existing release makes the script stop.

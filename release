@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Tags the current commit and publishes a GitHub release with the JAR, a demo
+# bundle (JAR + FlatLaf) and checksums. Runs locally with `gh`; no CI needed.
+#
+#   ./release --dry-run    run every check and the build, change nothing
+#   ./release              ask, then tag, push the tag and create the release
+#   ./release --yes        same, without asking
+#
+# The version comes from pom.xml (no -SNAPSHOT); CHANGELOG.txt must have a
+# "Version X.Y.Z" section, which becomes the release notes. Safe to re-run: if
+# the tag already exists on this commit it is reused, so a failed `gh` step can
+# simply be repeated.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+dry=0; yes=0
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) dry=1 ;;
+    --yes|-y) yes=1 ;;
+    *) echo "usage: $0 [--dry-run] [--yes]" >&2; exit 2 ;;
+  esac
+done
+
+failed=0
+problem() { # fatal, except in a dry run where every problem is listed
+  echo "release: $*" >&2
+  if [ "$dry" = 1 ]; then failed=1; else exit 1; fi
+}
+
+command -v gh >/dev/null || { echo "release: gh (GitHub CLI) is required" >&2; exit 1; }
+gh auth status >/dev/null 2>&1 || { echo "release: run 'gh auth login' first" >&2; exit 1; }
+
+version="$(mvn -B -q -DforceStdout help:evaluate -Dexpression=project.version)"
+tag="v$version"
+branch="$(git rev-parse --abbrev-ref HEAD)"
+head="$(git rev-parse HEAD)"
+echo "Releasing $tag from $branch ($(git rev-parse --short HEAD))"
+
+[[ "$version" != *-SNAPSHOT ]] || problem "pom.xml version is $version; remove -SNAPSHOT first"
+[ -z "$(git status --porcelain)" ] || problem "working tree is not clean; commit or stash first"
+
+git fetch -q origin --tags
+upstream="$(git rev-parse --verify -q '@{u}' || true)"
+[ -n "$upstream" ] || problem "branch $branch has no upstream; push it first"
+[ -z "$upstream" ] || [ "$upstream" = "$head" ] || problem "$branch is not in sync with its upstream; push or pull first"
+
+# release notes from the CHANGELOG section for this version
+header="$(grep -m1 -E "^(Version )?${version//./\\.}( |$)" CHANGELOG.txt || true)"
+[ -n "$header" ] || problem "CHANGELOG.txt has no 'Version $version' section"
+case "$(printf '%s' "$header" | tr '[:upper:]' '[:lower:]')" in
+  *unreleased*) problem "CHANGELOG.txt still calls $version unreleased (heading: '$header')" ;;
+esac
+re="^(Version )?${version//./\\.}( |\$)"
+notes="$(awk -v re="$re" '
+  !p && $0 ~ re { p = 1; next }
+  p && /^(Version |Unreleased|[0-9]+\.[0-9]+\.[0-9])/ { exit }
+  p { print }' CHANGELOG.txt | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
+[ -n "$notes" ] || problem "no release notes found for $version in CHANGELOG.txt"
+
+# tag state: reuse a tag on this commit, refuse any other
+if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+  [ "$(git rev-list -n1 "$tag")" = "$head" ] || problem "tag $tag exists on a different commit"
+  tag_exists=1
+else
+  tag_exists=0
+fi
+if gh release view "$tag" >/dev/null 2>&1; then problem "GitHub release $tag already exists"; fi
+
+# build and test
+mvn -B clean verify
+jar="target/jsyntaxpane-$version.jar"
+[ -f "$jar" ] || problem "$jar was not built"
+demo="target/jsyntaxpane-demo.zip"
+rm -f "$demo"
+jar --create --file "$demo" --no-manifest -C target "jsyntaxpane-$version.jar" -C target lib
+(cd target && sha256sum "jsyntaxpane-$version.jar" jsyntaxpane-demo.zip > SHA256SUMS)
+notes_file="target/release-notes.txt"
+printf '%s\n' "$notes" > "$notes_file"
+
+flags=()
+[[ "$version" != *-* ]] || flags+=(--prerelease)
+default_branch="$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##' || true)"
+if [ -n "$default_branch" ] && [ "$branch" != "$default_branch" ]; then
+  flags+=(--latest=false)   # maintenance-branch release: do not become "Latest"
+fi
+
+echo
+echo "Tag:       $tag ($([ "$tag_exists" = 1 ] && echo 'exists on this commit' || echo 'will be created and pushed'))"
+echo "Assets:    $jar, $demo, target/SHA256SUMS"
+echo "Flags:     ${flags[*]:-none}"
+echo "Notes:"; sed 's/^/  | /' "$notes_file"
+echo
+
+if [ "$dry" = 1 ]; then
+  if [ "$failed" = 1 ]; then echo "Dry run: NOT ready (see problems above)"; exit 1; fi
+  echo "Dry run: ready. Nothing was changed."
+  exit 0
+fi
+
+if [ "$yes" != 1 ]; then
+  read -r -p "Create the release? [y/N] " answer
+  [[ "$answer" =~ ^[Yy]$ ]] || { echo "Aborted."; exit 1; }
+fi
+
+if [ "$tag_exists" = 0 ]; then
+  git tag -a "$tag" -m "JSyntaxPane $version"
+fi
+git push origin "refs/tags/$tag"
+gh release create "$tag" --verify-tag --title "JSyntaxPane $version" --notes-file "$notes_file" \
+  "${flags[@]}" "$jar" "$demo" target/SHA256SUMS
+echo "Released $tag"

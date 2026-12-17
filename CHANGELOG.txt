@@ -1,4 +1,4 @@
-2.0.0 (unreleased)
+Version 2.0.0
     * Require Java 21 or later
     * Add an explicit Java module descriptor
     * Replace CaretMonitor finalization with explicit listener cleanup
