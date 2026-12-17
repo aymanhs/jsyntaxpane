@@ -4,9 +4,9 @@ import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import jsyntaxpane.actions.DocumentSearchData;
 import jsyntaxpane.lexers.JavaLexer;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class DocumentSearchDataTest {
 

@@ -8,6 +8,7 @@ import java.awt.Rectangle;
 import java.awt.Color;
 import java.awt.Point;
 import java.awt.Robot;
+import java.awt.Insets;
 import java.awt.Toolkit;
 import java.awt.RenderingHints;
 import java.awt.event.KeyEvent;
@@ -38,16 +39,16 @@ import jsyntaxpane.actions.gui.GotoLineDialog;
 import jsyntaxpane.actions.ActionUtils;
 import jsyntaxpane.lexers.JavaLexer;
 import jsyntaxpane.util.Configuration;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class EditorRenderingTest {
 
     @Test
     public void menuShortcutUsesPlatformModifiers() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
             JEditorPane editor = new JEditorPane();
@@ -73,7 +74,7 @@ public class EditorRenderingTest {
             SyntaxStyle style = new SyntaxStyle(Color.BLUE, Font.PLAIN);
             float end = style.drawText2D(text, start, 30.5f, graphics, null, 0);
             assertEquals(expected, end, 0.01f);
-            assertTrue("Drawing must retain fractional coordinates", Math.abs(end - Math.round(end)) > 0.01f);
+            assertTrue(Math.abs(end - Math.round(end)) > 0.01f, "Drawing must retain fractional coordinates");
             int legacyEnd = style.drawText(text, 10, 30, graphics, null, 0);
             assertTrue(legacyEnd > 10);
         } finally {
@@ -83,7 +84,7 @@ public class EditorRenderingTest {
 
     @Test
     public void scaledRenderingPreservesSyntaxAndSelectionColors() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
             for (String type : new String[]{"text/java", "text/python"}) {
@@ -115,8 +116,7 @@ public class EditorRenderingTest {
                     } finally {
                         graphics.dispose();
                     }
-                    assertTrue(type + " at scale " + scale + " must preserve selected text color",
-                            hasColor(image, expected));
+                    assertTrue(hasColor(image, expected), type + " at scale " + scale + " must preserve selected text color");
                     try {
                         Rectangle2D location = editor.modelToView2D(keyword.length() + 2);
                         assertEquals(keyword.length() + 2, editor.viewToModel2D(
@@ -163,7 +163,7 @@ public class EditorRenderingTest {
 
     @Test
     public void selectedTextHonorsLegacySyntaxViewOverrides() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SyntaxDocument document = new SyntaxDocument(new JavaLexer());
         document.insertString(0, "example", null);
         LegacySyntaxView view = new LegacySyntaxView(document.getDefaultRootElement());
@@ -206,7 +206,7 @@ public class EditorRenderingTest {
 
     @Test
     public void currentLineShadingFollowsCaretAndThemeWithoutCoveringSelection() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             try {
                 DefaultSyntaxKit.initKit();
@@ -223,7 +223,7 @@ public class EditorRenderingTest {
                     Color shade = new Color(first.getRGB(280, lineMiddle(editor, 0)));
                     assertEquals(background.getRGB(), first.getRGB(280, lineMiddle(editor, 6)));
                     int difference = Math.abs(shade.getRed() - background.getRed());
-                    assertTrue("Shade should be visible but subtle: " + shade, difference >= 1 && difference <= 16);
+                    assertTrue(difference >= 1 && difference <= 16, "Shade should be visible but subtle: " + shade);
 
                     editor.setCaretPosition(6);
                     BufferedImage second = paintEditor(editor);
@@ -253,7 +253,7 @@ public class EditorRenderingTest {
 
     @Test
     public void currentLineShadingSurvivesDocumentAndHighlighterReplacement() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         JEditorPane[] editor = new JEditorPane[1];
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
@@ -293,8 +293,8 @@ public class EditorRenderingTest {
                         paintEditor(editor[0]).getRGB(280, lineMiddle(editor[0], 0)));
                 editor[0].setCaretPosition(0);
                 Color earlierHighlight = new Color(paintEditor(editor[0]).getRGB(255, lineMiddle(editor[0], 0)));
-                assertTrue("Existing highlights must remain visible", earlierHighlight.getRed() > 200
-                        && earlierHighlight.getGreen() < 20 && earlierHighlight.getBlue() < 20);
+                assertTrue(earlierHighlight.getRed() > 200
+                        && earlierHighlight.getGreen() < 20 && earlierHighlight.getBlue() < 20, "Existing highlights must remain visible");
                 editor[0].setEditorKit(new StyledEditorKit());
                 editor[0].setText("one\ntwo");
                 assertEquals(editor[0].getBackground().getRGB(),
@@ -323,7 +323,7 @@ public class EditorRenderingTest {
 
     @Test
     public void gotoLineFollowsTheCurrentEditorWindow() throws Exception {
-        Assume.assumeFalse("A display is required for dialogs", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required for dialogs");
         JFrame[] frames = new JFrame[2];
         JTextArea[] editors = new JTextArea[2];
         try {
@@ -377,15 +377,27 @@ public class EditorRenderingTest {
         });
         GotoLineDialog.showForEditor(editor);
         Window dialog = shown.get();
-        assertNotNull("Go to Line dialog should open", dialog);
+        assertNotNull(dialog, "Go to Line dialog should open");
         assertSame(expectedOwner, dialog.getOwner());
-        assertEquals(expectedOwner.getX() + (expectedOwner.getWidth() - dialog.getWidth()) / 2, location.get().x);
-        assertEquals(expectedOwner.getY() + (expectedOwner.getHeight() - dialog.getHeight()) / 2, location.get().y);
+        // Window.setLocationRelativeTo keeps the dialog inside the usable screen area
+        java.awt.GraphicsConfiguration gc = expectedOwner.getGraphicsConfiguration();
+        Rectangle usable = gc.getBounds();
+        Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        usable.x += insets.left;
+        usable.y += insets.top;
+        usable.width -= insets.left + insets.right;
+        usable.height -= insets.top + insets.bottom;
+        int x = expectedOwner.getX() + (expectedOwner.getWidth() - dialog.getWidth()) / 2;
+        int y = expectedOwner.getY() + (expectedOwner.getHeight() - dialog.getHeight()) / 2;
+        x = Math.max(usable.x, Math.min(x, usable.x + usable.width - dialog.getWidth()));
+        y = Math.max(usable.y, Math.min(y, usable.y + usable.height - dialog.getHeight()));
+        assertEquals(x, location.get().x);
+        assertEquals(y, location.get().y);
     }
 
     @Test
     public void gutterMarkersPaintAndReportClicksWithoutReplacingLineNumbers() throws Exception {
-        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to initialize the editor kit");
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
             JEditorPane editor = new JEditorPane();
@@ -410,9 +422,8 @@ public class EditorRenderingTest {
             }
             assertTrue(hasColor(image, Color.RED));
             assertTrue(hasColor(image, Color.BLUE));
-            assertEquals("Marker lane should be visibly separated from line numbers",
-                    SyntaxStyles.blend(ruler.getBackground(), ruler.getForeground(), 0.25f).getRGB(),
-                    image.getRGB(17, image.getHeight() - 1));
+            assertEquals(SyntaxStyles.blend(ruler.getBackground(), ruler.getForeground(), 0.25f).getRGB(),
+                    image.getRGB(17, image.getHeight() - 1), "Marker lane should be visibly separated from line numbers");
 
             AtomicInteger clickedLine = new AtomicInteger();
             AtomicInteger clickedButton = new AtomicInteger();
@@ -438,7 +449,7 @@ public class EditorRenderingTest {
             });
             ruler.dispatchEvent(new MouseEvent(ruler, MouseEvent.MOUSE_CLICKED, 1, 0,
                     ruler.getWidth() - 1, ruler.getInsets().top + lineHeight / 2, 1, false, MouseEvent.BUTTON1));
-            assertTrue("The line-number lane still opens Go to Line", openedGoto.get());
+            assertTrue(openedGoto.get(), "The line-number lane still opens Go to Line");
 
             DefaultSyntaxKit kit = (DefaultSyntaxKit) editor.getEditorKit();
             assertFalse(kit.toggleComponent(editor, LineNumbersRuler.class.getName()));
@@ -496,7 +507,7 @@ public class EditorRenderingTest {
 
     @Test
     public void caretCoordinatesRoundTripAcrossUnicodeAndTabs() throws Exception {
-        Assume.assumeFalse("A display is required for editor rendering", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required for editor rendering");
         SwingUtilities.invokeAndWait(() -> {
             try {
                 DefaultSyntaxKit.initKit();
@@ -516,9 +527,9 @@ public class EditorRenderingTest {
                     Rectangle2D caret = editor.modelToView2D(offset);
                     assertNotNull(caret);
                     // Swing may map the exact caret edge to the following character.
-                    assertEquals("offset " + offset, offset,
+                    assertEquals(offset,
                             editor.viewToModel2D(new Point2D.Double(caret.getX() - 1,
-                                    caret.getY() + caret.getHeight() / 2)));
+                                    caret.getY() + caret.getHeight() / 2)), "offset " + offset);
                 }
             } catch (javax.swing.text.BadLocationException e) {
                 throw new AssertionError(e);
@@ -528,7 +539,7 @@ public class EditorRenderingTest {
 
     @Test
     public void paintsHighlightedAndSelectedTextOffscreen() throws Exception {
-        Assume.assumeFalse("A display is required for editor rendering", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required for editor rendering");
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
             JEditorPane editor = new JEditorPane();
@@ -559,7 +570,7 @@ public class EditorRenderingTest {
                     }
                 }
             }
-            assertTrue("Editor should paint text or selection over its background", hasText);
+            assertTrue(hasText, "Editor should paint text or selection over its background");
             assertEquals(text, editor.getText());
         });
     }

@@ -6,6 +6,11 @@ Unreleased (2.0.0-SNAPSHOT)
     * Modernize Swing shortcut masks, editor coordinates, and text rendering APIs
     * Subtly shade the current editor line in light and dark themes
     * Limit repeated-token highlighting to the visible editor area
+    * Run unit tests on the classpath (the module descriptor stays covered by ModulePathTest) and make the Go to Line test respect screen clamping
+    * Migrate the test suite to JUnit 6 (Jupiter)
+    * Load configured action, component, and kit classes through the context class loader first
+    * Log errors instead of printing stack traces and writing to System.out/err
+    * Remove the demo F12 insert-date script action from the Java kit (it required a JavaScript engine, which the JDK no longer bundles)
     * Use indexed token lookup for neighboring tokens and bracket matching
     * Add Go, Markdown and YAML syntax highlighting
     * Add Rust and Kotlin syntax highlighting

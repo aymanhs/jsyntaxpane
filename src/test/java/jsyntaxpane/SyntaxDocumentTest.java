@@ -15,9 +15,9 @@ import jsyntaxpane.lexers.JavaLexer;
 import jsyntaxpane.lexers.PythonLexer;
 import jsyntaxpane.lexers.SqlLexer;
 import jsyntaxpane.lexers.XmlLexer;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class SyntaxDocumentTest {
 
@@ -282,11 +282,11 @@ public class SyntaxDocumentTest {
 
     private static void assertToken(SyntaxDocument doc, String value, TokenType type) throws Exception {
         int offset = text(doc).indexOf(value);
-        assertTrue("Missing text: " + value, offset >= 0);
+        assertTrue(offset >= 0, "Missing text: " + value);
         Token token = doc.getTokenAt(offset + value.length() / 2);
-        assertNotNull("Missing token: " + value, token);
-        assertEquals(value, type, token.type());
-        assertEquals(value, offset, token.start());
-        assertEquals(value, value.length(), token.length());
+        assertNotNull(token, "Missing token: " + value);
+        assertEquals(type, token.type(), value);
+        assertEquals(offset, token.start(), value);
+        assertEquals(value.length(), token.length(), value);
     }
 }

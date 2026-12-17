@@ -20,16 +20,16 @@ import jsyntaxpane.components.LineNumbersRuler;
 import jsyntaxpane.actions.CaretMonitor;
 import jsyntaxpane.syntaxkits.JavaSyntaxKit;
 import jsyntaxpane.syntaxkits.SqlSyntaxKit;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class SyntaxTesterTest {
 
     @Test
     public void caretMonitorStopsUpdatingAfterClose() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
             JEditorPane editor = new JEditorPane();
@@ -59,7 +59,7 @@ public class SyntaxTesterTest {
 
     @Test
     public void testerReinstallsCaretMonitorAfterDisposeAndReopen() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             SyntaxTester tester = new SyntaxTester();
             JEditorPane editor = findComponent(tester, JEditorPane.class);
@@ -85,7 +85,7 @@ public class SyntaxTesterTest {
 
     @Test
     public void changingOneEditorDoesNotBreakAnotherUsingTheSameKit() throws Exception {
-        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to initialize the editor kit");
         SwingUtilities.invokeAndWait(() -> {
             JavaSyntaxKit kit = new JavaSyntaxKit();
             JEditorPane first = new JEditorPane();
@@ -109,7 +109,7 @@ public class SyntaxTesterTest {
 
     @Test
     public void highlightsAndEditsJava() throws Exception {
-        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to initialize the editor kit");
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
             JEditorPane editor = new JEditorPane();
@@ -133,7 +133,7 @@ public class SyntaxTesterTest {
 
     @Test
     public void testerPreservesTextWhenChangingLanguage() throws Exception {
-        Assume.assumeFalse("A display is required to create the tester", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to create the tester");
         SwingUtilities.invokeAndWait(() -> {
             SyntaxTester tester = new SyntaxTester();
             try {
@@ -157,7 +157,7 @@ public class SyntaxTesterTest {
 
     @Test
     public void testerKeepsIndentPreferenceWhenDocumentsChange() throws Exception {
-        Assume.assumeFalse("A display is required to create the tester", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to create the tester");
         SwingUtilities.invokeAndWait(() -> {
             SyntaxTester tester = new SyntaxTester();
             try {
@@ -166,10 +166,9 @@ public class SyntaxTesterTest {
                 JComboBox<?> languages = findComponent(tester, JComboBox.class);
                 javax.swing.JToggleButton tabs = findNamedToggle(tester, "useTabs");
                 assertNotNull(tabs);
-                assertTrue("The indentation toggle should be visible", tabs.isShowing());
-                assertTrue("The indentation toggle should fit in the tester window",
-                        SwingUtilities.convertRectangle(tabs.getParent(), tabs.getBounds(), tester.getContentPane())
-                                .getMaxX() <= tester.getContentPane().getWidth());
+                assertTrue(tabs.isShowing(), "The indentation toggle should be visible");
+                assertTrue(SwingUtilities.convertRectangle(tabs.getParent(), tabs.getBounds(), tester.getContentPane())
+                                .getMaxX() <= tester.getContentPane().getWidth(), "The indentation toggle should fit in the tester window");
                 assertFalse(tabs.isSelected());
                 assertEquals(Boolean.FALSE, editor.getDocument().getProperty(SyntaxDocument.USE_TABS_PROPERTY));
 
@@ -179,7 +178,7 @@ public class SyntaxTesterTest {
                 editor.setCaretPosition(1);
                 Object binding = editor.getInputMap().get(javax.swing.KeyStroke.getKeyStroke("TAB"));
                 javax.swing.Action action = editor.getActionMap().get(binding);
-                assertNotNull("Tab should have an indentation action", action);
+                assertNotNull(action, "Tab should have an indentation action");
                 action.actionPerformed(new java.awt.event.ActionEvent(editor, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
                 assertEquals("x\t", editor.getText());
                 languages.setSelectedItem("text/sql");
@@ -198,7 +197,7 @@ public class SyntaxTesterTest {
 
     @Test
     public void darkToggleRecolorsEditorAndKeepsText() throws Exception {
-        Assume.assumeFalse("A display is required to create the tester", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to create the tester");
         SwingUtilities.invokeAndWait(() -> {
             LookAndFeel original = UIManager.getLookAndFeel();
             SyntaxTester tester = null;
@@ -209,7 +208,7 @@ public class SyntaxTesterTest {
                 tester.setVisible(true);
                 JEditorPane editor = findComponent(tester, JEditorPane.class);
                 javax.swing.JToggleButton toggle = findComponent(tester, javax.swing.JToggleButton.class);
-                assertNotNull("toolbar has a dark toggle", toggle);
+                assertNotNull(toggle, "toolbar has a dark toggle");
                 editor.setText("public class Example {}");
 
                 toggle.doClick();
@@ -236,7 +235,7 @@ public class SyntaxTesterTest {
 
     @Test
     public void testerGutterTogglesStylesAndNavigatesBookmarks() throws Exception {
-        Assume.assumeFalse("A display is required to create the tester", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to create the tester");
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
             SyntaxTester tester = new SyntaxTester();
@@ -248,9 +247,8 @@ public class SyntaxTesterTest {
                 JButton next = findNamedButton(tester, "nextBookmark");
                 JButton clear = findNamedButton(tester, "clearBookmarks");
                 GutterMarkers markers = GutterMarkers.get(editor);
-                assertTrue("Bookmark controls should fit in the tester window",
-                        SwingUtilities.convertRectangle(clear.getParent(), clear.getBounds(), tester.getContentPane())
-                                .getMaxX() <= tester.getContentPane().getWidth());
+                assertTrue(SwingUtilities.convertRectangle(clear.getParent(), clear.getBounds(), tester.getContentPane())
+                                .getMaxX() <= tester.getContentPane().getWidth(), "Bookmark controls should fit in the tester window");
                 editor.setText("first\nsecond\nthird");
                 assertFalse(previous.isEnabled());
                 assertFalse(next.isEnabled());
@@ -296,7 +294,7 @@ public class SyntaxTesterTest {
 
     @Test
     public void testerPreservesBookmarksAcrossLanguageAndThemeChanges() throws Exception {
-        Assume.assumeFalse("A display is required to create the tester", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to create the tester");
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
             SyntaxTester tester = new SyntaxTester();

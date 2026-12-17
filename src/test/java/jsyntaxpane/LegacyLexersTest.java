@@ -22,9 +22,9 @@ import jsyntaxpane.lexers.TALLexer;
 import jsyntaxpane.lexers.XHTMLLexer;
 import jsyntaxpane.lexers.XmlLexer;
 import jsyntaxpane.lexers.XPathLexer;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class LegacyLexersTest {
     @Test
@@ -52,11 +52,11 @@ public class LegacyLexersTest {
             String text = sample.getValue();
             List<Token> tokens = new ArrayList<>();
             sample.getKey().parse(new Segment(("xx" + text + "yy").toCharArray(), 2, text.length()), 7, tokens);
-            assertFalse(sample.getKey().getClass().getName(), tokens.isEmpty());
+            assertFalse(tokens.isEmpty(), sample.getKey().getClass().getName());
             int previousEnd = 7;
             for (Token token : tokens) {
-                assertTrue(sample.getKey().getClass().getName(), token.start() >= previousEnd);
-                assertTrue(sample.getKey().getClass().getName(), token.end() <= 7 + text.length());
+                assertTrue(token.start() >= previousEnd, sample.getKey().getClass().getName());
+                assertTrue(token.end() <= 7 + text.length(), sample.getKey().getClass().getName());
                 previousEnd = token.end();
             }
         }
@@ -343,8 +343,8 @@ public class LegacyLexersTest {
 
     private static void assertToken(List<Token> tokens, String text, String value, TokenType type) {
         int start = text.indexOf(value);
-        assertTrue("Missing text: " + value, start >= 0);
+        assertTrue(start >= 0, "Missing text: " + value);
         Token expected = new Token(type, start, value.length());
-        assertTrue("Missing token: " + expected, tokens.contains(expected));
+        assertTrue(tokens.contains(expected), "Missing token: " + expected);
     }
 }

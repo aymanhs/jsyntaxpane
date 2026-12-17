@@ -20,6 +20,8 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import com.formdev.flatlaf.FlatLightLaf;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.ImageIcon;
@@ -40,6 +42,8 @@ import jsyntaxpane.components.GutterMarkers.Marker;
 import jsyntaxpane.components.GutterMarkers.Shape;
 
 public class SyntaxTester extends javax.swing.JFrame {
+
+	private static final Logger LOG = Logger.getLogger(SyntaxTester.class.getName());
 
 	private static final Marker BOOKMARK = new Marker(Shape.CIRCLE, new java.awt.Color(0x2674c4));
 	private static final Marker OTHER_MARKER = new Marker(Shape.SQUARE, new java.awt.Color(0xd57012));
@@ -355,7 +359,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 				jEdtTest.setDocument(doc);
 				restoreBookmarks(savedBookmarks);
 			} catch (Exception ex) {
-				ex.printStackTrace();
+				LOG.log(Level.WARNING, "Cannot reload the document", ex);
 			}
 		}
 		jEdtTest.requestFocusInWindow();
@@ -367,7 +371,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 		if (returnVal == JFileChooser.APPROVE_OPTION) try {
 			loadFile(fc.getSelectedFile().getPath());
 		} catch (IOException ex) {
-				ex.printStackTrace();
+				LOG.log(Level.WARNING, "Cannot load the file", ex);
 		}
   }//GEN-LAST:event_jButtonLoadFileActionPerformed
 
@@ -395,7 +399,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 			jEdtTest.setDocument(doc);
 			restoreBookmarks(savedBookmarks);
 		} catch (Exception ex) {
-			ex.printStackTrace();
+			LOG.log(Level.WARNING, "Cannot reload the document", ex);
 		}
 		jEdtTest.requestFocusInWindow();
 	}
@@ -431,7 +435,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 					DefaultSyntaxKit.initKit();
 					new SyntaxTester().setVisible(true);
 				} catch (Exception e) {
-					e.printStackTrace();
+					LOG.log(Level.SEVERE, "Cannot start SyntaxTester", e);
 					System.exit(2);
 				}
 			}

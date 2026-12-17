@@ -30,9 +30,9 @@ import javax.script.SimpleBindings;
 import javax.swing.text.Segment;
 import jsyntaxpane.actions.ScriptAction;
 import jsyntaxpane.lexers.SimpleRegexLexer;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ResourceCleanupTest {
     private static final String SCRIPT = "test-script.js";
@@ -80,14 +80,14 @@ public class ResourceCleanupTest {
 
             failEvaluation = false;
             type.getMethod("getScriptFromURL", String.class).invoke(action, SCRIPT);
-            assertTrue("Script stream must close after evaluation", closed.get());
+            assertTrue(closed.get(), "Script stream must close after evaluation");
 
             closed.set(false);
             failEvaluation = true;
             InvocationTargetException failure = assertThrows(InvocationTargetException.class,
                     () -> type.getMethod("getScriptFromURL", String.class).invoke(action, SCRIPT));
             assertTrue(failure.getCause() instanceof IllegalStateException);
-            assertTrue("Script stream must close when evaluation fails", closed.get());
+            assertTrue(closed.get(), "Script stream must close when evaluation fails");
         } finally {
             failEvaluation = false;
             Thread.currentThread().setContextClassLoader(original);
@@ -105,13 +105,13 @@ public class ResourceCleanupTest {
             lexer.parse(new Segment("hello".toCharArray(), 0, 5), 0, tokens);
             assertEquals(List.of(new Token(TokenType.KEYWORD, 0, 5)), tokens);
             if (Files.isDirectory(descriptors)) {
-                assertEquals("Properties file must close after loading", 0, openHandles(descriptors, file));
+                assertEquals(0, openHandles(descriptors, file), "Properties file must close after loading");
             }
 
             Files.writeString(file, "KEYWORD=\\uInvalid\n");
             assertThrows(IllegalArgumentException.class, () -> new SimpleRegexLexer(file.toString()));
             if (Files.isDirectory(descriptors)) {
-                assertEquals("Properties file must close after a parse error", 0, openHandles(descriptors, file));
+                assertEquals(0, openHandles(descriptors, file), "Properties file must close after a parse error");
             }
         } finally {
             Files.delete(file);

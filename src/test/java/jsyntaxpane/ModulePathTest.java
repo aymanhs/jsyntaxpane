@@ -6,10 +6,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.concurrent.TimeUnit;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ModulePathTest {
     @Test
@@ -23,7 +23,7 @@ public class ModulePathTest {
 
     @Test
     public void namedModuleWorksForAnEmbeddingApplicationWithoutFlatLaf() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         Path library = Path.of(DefaultSyntaxKit.class.getProtectionDomain().getCodeSource().getLocation().toURI());
 
         Path output = Files.createTempDirectory("jsyntaxpane-module-test-");
@@ -62,6 +62,6 @@ public class ModulePathTest {
             process.waitFor();
             fail("Modular smoke test timed out: " + command[0]);
         }
-        assertEquals(Files.readString(log), 0, process.exitValue());
+        assertEquals(0, process.exitValue(), Files.readString(log));
     }
 }

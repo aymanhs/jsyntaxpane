@@ -6,10 +6,10 @@ import javax.swing.JEditorPane;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import jsyntaxpane.util.Configuration;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class DarkThemeTest {
 
@@ -34,7 +34,7 @@ public class DarkThemeTest {
 
     @Test
     public void darkStylesAreLightOnDarkAndFallBackToNormalStyles() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
             JEditorPane editor = new JEditorPane();
@@ -43,8 +43,7 @@ public class DarkThemeTest {
             SyntaxStyles light = SyntaxStyles.read(config, false);
             SyntaxStyles dark = SyntaxStyles.read(config, true);
             for (TokenType t : TokenType.values()) {
-                assertTrue("dark " + t + " must be readable on a dark background",
-                        luma(dark.getStyle(t).getColor()) > 110);
+                assertTrue(luma(dark.getStyle(t).getColor()) > 110, "dark " + t + " must be readable on a dark background");
             }
             assertEquals(Color.BLACK, light.getStyle(TokenType.DEFAULT).getColor());
             assertNotEquals(light.getStyle(TokenType.KEYWORD).getColor(),
@@ -54,7 +53,7 @@ public class DarkThemeTest {
 
     @Test
     public void darkEditorGetsDerivedColorsAndLightEditorKeepsDefaults() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
 
@@ -65,7 +64,7 @@ public class DarkThemeTest {
             dark.setContentType("text/java");
             assertEquals(LIGHT_FG, dark.getCaretColor());
             Color rulerBack = darkScroll.getRowHeader().getView().getBackground();
-            assertTrue("ruler must be dark: " + rulerBack, SyntaxStyles.isDark(rulerBack));
+            assertTrue(SyntaxStyles.isDark(rulerBack), "ruler must be dark: " + rulerBack);
             assertTrue(SyntaxStyles.isDark(rulerBack));
 
             JEditorPane light = new JEditorPane();

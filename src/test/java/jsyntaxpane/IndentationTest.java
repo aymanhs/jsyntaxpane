@@ -11,15 +11,15 @@ import jsyntaxpane.actions.JIndentAction;
 import jsyntaxpane.actions.JUnindentAction;
 import jsyntaxpane.actions.PythonIndentAction;
 import jsyntaxpane.actions.UnindentAction;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class IndentationTest {
     @Test
     public void tabKeyUsesDocumentPreferenceAndExistingSpaceDefault() throws Exception {
-        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to initialize the editor kit");
         SwingUtilities.invokeAndWait(() -> {
             JEditorPane editor = editor("text/java");
             SyntaxDocument document = (SyntaxDocument) editor.getDocument();
@@ -45,7 +45,7 @@ public class IndentationTest {
 
     @Test
     public void blockIndentAndUnindentHandleTabsAndSpaces() throws Exception {
-        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to initialize the editor kit");
         SwingUtilities.invokeAndWait(() -> {
             JEditorPane editor = editor("text/java");
             SyntaxDocument document = (SyntaxDocument) editor.getDocument();
@@ -65,7 +65,7 @@ public class IndentationTest {
 
     @Test
     public void blockIndentPreservesBlankLinesAndFinalNewline() throws Exception {
-        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to initialize the editor kit");
         SwingUtilities.invokeAndWait(() -> {
             JEditorPane editor = editor("text/java");
             SyntaxDocument document = (SyntaxDocument) editor.getDocument();
@@ -75,7 +75,7 @@ public class IndentationTest {
                 editor.selectAll();
                 new IndentAction().actionPerformed(editor, document, editor.getCaretPosition(), null);
                 new UnindentAction().actionPerformed(editor, document, editor.getCaretPosition(), null);
-                assertEquals(sample.replace("\n", "\\n"), sample, editor.getText());
+                assertEquals(sample, editor.getText(), sample.replace("\n", "\\n"));
             }
             editor.setText("unchanged");
             editor.setCaretPosition(0);
@@ -86,7 +86,7 @@ public class IndentationTest {
 
     @Test
     public void rejectsUnsupportedTabWidthsBeforeEditing() throws Exception {
-        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to initialize the editor kit");
         SwingUtilities.invokeAndWait(() -> {
             JEditorPane editor = editor("text/java");
             SyntaxDocument document = (SyntaxDocument) editor.getDocument();
@@ -123,7 +123,7 @@ public class IndentationTest {
 
     @Test
     public void javaAndPythonAutoIndentPreserveExistingTabs() throws Exception {
-        Assume.assumeFalse("A display is required to initialize the editor kit", GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to initialize the editor kit");
         SwingUtilities.invokeAndWait(() -> {
             JEditorPane java = editor("text/java");
             SyntaxDocument javaDocument = (SyntaxDocument) java.getDocument();

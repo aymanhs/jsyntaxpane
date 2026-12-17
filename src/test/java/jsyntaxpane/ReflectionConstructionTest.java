@@ -13,17 +13,17 @@ import jsyntaxpane.actions.DefaultSyntaxAction;
 import jsyntaxpane.components.SyntaxComponent;
 import jsyntaxpane.util.Configuration;
 import jsyntaxpane.util.JarServiceProvider;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ReflectionConstructionTest {
     private static final IllegalStateException CONSTRUCTOR_FAILURE = new IllegalStateException("constructor failed");
 
     @Test
     public void actionConstructionReportsMissingAndFailingConstructors() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             TestKit kit = new TestKit();
             JEditorPane editor = new JEditorPane();
@@ -51,7 +51,7 @@ public class ReflectionConstructionTest {
 
     @Test
     public void componentAndEditorKitConstructionReportFailures() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             TestKit kit = new TestKit();
             JEditorPane editor = new JEditorPane();

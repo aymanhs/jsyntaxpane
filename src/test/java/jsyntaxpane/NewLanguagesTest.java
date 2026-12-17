@@ -15,10 +15,10 @@ import jsyntaxpane.lexers.TypeScriptLexer;
 import jsyntaxpane.lexers.YamlLexer;
 import jsyntaxpane.syntaxkits.JsonSyntaxKit;
 import jsyntaxpane.syntaxkits.TypeScriptSyntaxKit;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class NewLanguagesTest {
     @Test
@@ -327,7 +327,7 @@ public class NewLanguagesTest {
 
     @Test
     public void editorKitsAreRegisteredAndCreateHighlightedDocuments() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
             for (String type : List.of("text/go", "text/markdown", "text/yaml", "text/rust", "text/kotlin",
@@ -363,8 +363,8 @@ public class NewLanguagesTest {
 
     private static void assertToken(List<Token> tokens, String text, String value, TokenType type) {
         int start = text.indexOf(value);
-        assertTrue("Missing text: " + value, start >= 0);
-        assertEquals(value, new Token(type, start, value.length()), tokenAt(tokens, start));
+        assertTrue(start >= 0, "Missing text: " + value);
+        assertEquals(new Token(type, start, value.length()), tokenAt(tokens, start), value);
     }
 
     private static Token tokenAt(List<Token> tokens, int offset) {

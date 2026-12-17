@@ -369,7 +369,6 @@ public class SyntaxDocument extends PlainDocument {
 
     public void setCanUndo(boolean value) {
         if (canUndoState != value) {
-            // System.out.println("canUndo = " + value);
             canUndoState = value;
             propSupport.firePropertyChange(CAN_UNDO, !value, value);
         }
@@ -377,19 +376,16 @@ public class SyntaxDocument extends PlainDocument {
 
     public void setCanRedo(boolean value) {
         if (canRedoState != value) {
-            // System.out.println("canRedo = " + value);
             canRedoState = value;
             propSupport.firePropertyChange(CAN_REDO, !value, value);
         }
     }
 
     public void addPropertyChangeListener(String property, PropertyChangeListener listener) {
-        // System.out.println("ADD " + property + " " + listener.hashCode() + " / " + this.hashCode());
         propSupport.addPropertyChangeListener(property, listener);
     }
 
     public void removePropertyChangeListener(String property, PropertyChangeListener listener) {
-        // System.out.println("REM " + property + " " + listener.hashCode() + " / " + this.hashCode());
         propSupport.removePropertyChangeListener(property, listener);
     }
 

@@ -16,15 +16,15 @@ import jsyntaxpane.components.Markers;
 import jsyntaxpane.components.TokenMarker;
 import jsyntaxpane.lexers.JavaLexer;
 import jsyntaxpane.util.Configuration;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class TokenMarkerTest {
     @Test
     public void occurrencesFollowViewportAndComponentLifecycle() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         JFrame[] frame = new JFrame[1];
         JEditorPane[] editor = new JEditorPane[1];
         JScrollPane[] scroll = new JScrollPane[1];
@@ -114,7 +114,7 @@ public class TokenMarkerTest {
 
     @Test
     public void editsAndDocumentReplacementRefreshVisibleOccurrences() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         JFrame[] frame = new JFrame[1];
         JEditorPane[] editor = new JEditorPane[1];
         try {
@@ -154,9 +154,8 @@ public class TokenMarkerTest {
             flushEdt();
             SwingUtilities.invokeAndWait(() -> {
                 assertTrue(isMarked(editor[0], 0));
-                assertTrue("Second occurrence missing; visible=" + editor[0].getVisibleRect()
-                        + ", size=" + editor[0].getSize() + ", highlights=" + describeHighlights(editor[0]),
-                        isMarked(editor[0], 6));
+                assertTrue(isMarked(editor[0], 6), "Second occurrence missing; visible=" + editor[0].getVisibleRect()
+                        + ", size=" + editor[0].getSize() + ", highlights=" + describeHighlights(editor[0]));
             });
         } finally {
             SwingUtilities.invokeAndWait(() -> {
@@ -167,7 +166,7 @@ public class TokenMarkerTest {
 
     @Test
     public void tokenQueriesStayWithinVisibleRows() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         JFrame[] frame = new JFrame[1];
         TokenMarker[] marker = new TokenMarker[1];
         CountingDocument[] doc = new CountingDocument[1];
@@ -198,8 +197,8 @@ public class TokenMarkerTest {
                 doc[0].maxRange = 0;
                 marker[0].markTokenAt(0);
                 assertTrue(doc[0].queries > 0);
-                assertTrue("A query must not scan the document", doc[0].maxRange < 200);
-                assertTrue("Queries should be bounded by visible rows", doc[0].queries < 30);
+                assertTrue(doc[0].maxRange < 200, "A query must not scan the document");
+                assertTrue(doc[0].queries < 30, "Queries should be bounded by visible rows");
             });
         } finally {
             SwingUtilities.invokeAndWait(() -> {

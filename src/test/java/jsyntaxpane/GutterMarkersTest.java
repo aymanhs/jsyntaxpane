@@ -17,9 +17,9 @@ import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.GutterMarkers.Marker;
 import jsyntaxpane.components.GutterMarkers.Shape;
 import jsyntaxpane.lexers.JavaLexer;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class GutterMarkersTest {
     private static final Marker FIRST = new Marker(Shape.CIRCLE, Color.RED);

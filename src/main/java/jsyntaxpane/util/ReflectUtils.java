@@ -201,20 +201,41 @@ public class ReflectUtils {
      * @param packages List of packages for search
      * @return CLass object or null if not found.
      */
-    public static Class findClass(String className, List<String> packages) {
+    public static Class<?> findClass(String className, List<String> packages) {
         try {
-            return Class.forName(className);
-        } catch (ClassNotFoundException ex) {
-        } catch (NoClassDefFoundError ex) {
+            return loadClass(className);
+        } catch (ClassNotFoundException | NoClassDefFoundError ex) {
+            // try the packages below
         }
         for (String pack : packages) {
             try {
-                return Class.forName(pack + "." + className);
-            } catch (ClassNotFoundException ex) {
-            } catch (NoClassDefFoundError ex) {
+                return loadClass(pack + "." + className);
+            } catch (ClassNotFoundException | NoClassDefFoundError ex) {
+                // try the next package
             }
         }
         return null;
+    }
+
+    /**
+     * Loads a class by name, first through the thread's context class loader
+     * (so applications can supply their own actions and components, including
+     * from a module layer or plugin class loader) and then through this
+     * library's class loader.
+     * @param className fully qualified class name
+     * @return the loaded class
+     * @throws ClassNotFoundException if neither loader can find it
+     */
+    public static Class<?> loadClass(String className) throws ClassNotFoundException {
+        ClassLoader context = Thread.currentThread().getContextClassLoader();
+        if (context != null) {
+            try {
+                return Class.forName(className, true, context);
+            } catch (ClassNotFoundException ex) {
+                // fall back to our own loader
+            }
+        }
+        return Class.forName(className);
     }
 
     /**

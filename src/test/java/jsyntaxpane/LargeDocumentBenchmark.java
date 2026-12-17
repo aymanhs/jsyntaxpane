@@ -21,12 +21,12 @@ import javax.swing.text.View;
 import javax.swing.text.ViewFactory;
 import jsyntaxpane.components.TokenMarker;
 import jsyntaxpane.lexers.JavaLexer;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Opt-in interactive benchmark; not part of the ordinary test suite.
@@ -38,7 +38,7 @@ public class LargeDocumentBenchmark {
 
     @Test
     public void measureLargeDocuments() throws Exception {
-        assertFalse("The benchmark requires a graphical display", GraphicsEnvironment.isHeadless());
+        assertFalse(GraphicsEnvironment.isHeadless(), "The benchmark requires a graphical display");
         System.out.printf(Locale.ROOT, "%nJava %s; max heap %d MiB; Swing look and feel: %s%n",
                 System.getProperty("java.version"), Runtime.getRuntime().maxMemory() / (1024 * 1024),
                 javax.swing.UIManager.getLookAndFeel().getName());
@@ -91,7 +91,7 @@ public class LargeDocumentBenchmark {
                     editor[0].setContentType("text/java");
                     if (mode.equals("no-token-mark") || prototype != null || incremental != null) {
                         DefaultSyntaxKit kit = (DefaultSyntaxKit) editor[0].getEditorKit();
-                        assertFalse("TokenMarker should be installed", kit.toggleComponent(editor[0], TokenMarker.class.getName()));
+                        assertFalse(kit.toggleComponent(editor[0], TokenMarker.class.getName()), "TokenMarker should be installed");
                     }
                 } else {
                     editor[0].setEditorKit(new PlainKit());
@@ -156,7 +156,7 @@ public class LargeDocumentBenchmark {
                         SyntaxDocument document = (SyntaxDocument) editor[0].getDocument();
                         int start = document.getDefaultRootElement().getElement(line).getStartOffset();
                         Token token = document.getTokenAt(start + 4);
-                        assertNotNull("The sampled line must be tokenized", token);
+                        assertNotNull(token, "The sampled line must be tokenized");
                         assertEquals(TokenType.KEYWORD, token.type());
                     });
                 }
@@ -179,11 +179,10 @@ public class LargeDocumentBenchmark {
                         SyntaxDocument document = (SyntaxDocument) editor[0].getDocument();
                         int start = document.getDefaultRootElement().getElement(line).getStartOffset();
                         document.insertString(start, "x", null);
-                        if (line > 1) assertTrue("The prototype must use an incremental restart",
-                                incremental.lastRestart() > 0);
+                        if (line > 1) assertTrue(incremental.lastRestart() > 0, "The prototype must use an incremental restart");
                         assertPrefixMatchesFullScan(document);
                         Token token = document.getTokenAt(start + 5);
-                        assertNotNull("The edited line must remain tokenized", token);
+                        assertNotNull(token, "The edited line must remain tokenized");
                         assertEquals(TokenType.KEYWORD, token.type());
                         document.remove(start, 1);
                         assertPrefixMatchesFullScan(document);
@@ -226,7 +225,7 @@ public class LargeDocumentBenchmark {
         document.getText(0, document.getLength(), text);
         List<Token> full = new ArrayList<Token>(document.getLength() / 10);
         new JavaLexer().parse(text, 0, full);
-        assertTrue("The prototype returned more tokens than a full scan", document.tokens.size() <= full.size());
+        assertTrue(document.tokens.size() <= full.size(), "The prototype returned more tokens than a full scan");
         for (int i = 0; i < document.tokens.size(); i++) {
             assertEquals(full.get(i), document.tokens.get(i));
             assertEquals(full.get(i).pairValue(), document.tokens.get(i).pairValue());
@@ -254,9 +253,9 @@ public class LargeDocumentBenchmark {
 
     private static int viewportLimit(JEditorPane editor) {
         Rectangle visible = editor.getVisibleRect();
-        assertTrue("The prototype requires a visible viewport", visible.width > 0 && visible.height > 0);
+        assertTrue(visible.width > 0 && visible.height > 0, "The prototype requires a visible viewport");
         int bottom = editor.viewToModel(new Point(visible.x, visible.y + Math.max(0, visible.height - 1)));
-        assertTrue("The visible viewport must map to the document", bottom >= 0);
+        assertTrue(bottom >= 0, "The visible viewport must map to the document");
         Element root = editor.getDocument().getDefaultRootElement();
         int line = root.getElementIndex(Math.max(bottom, editor.getCaretPosition()));
         int lineHeight = editor.getFontMetrics(editor.getFont()).getHeight();

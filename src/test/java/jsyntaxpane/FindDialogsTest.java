@@ -24,16 +24,16 @@ import jsyntaxpane.actions.DocumentSearchData;
 import jsyntaxpane.actions.gui.QuickFindDialog;
 import jsyntaxpane.actions.gui.ReplaceDialog;
 import jsyntaxpane.lexers.JavaLexer;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class FindDialogsTest {
 
     @Test
     public void quickFindUsesStartupLocale() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             Locale original = Locale.getDefault();
             JFrame frame = new JFrame();
@@ -52,8 +52,7 @@ public class FindDialogsTest {
                         checkbox(dialog, bundle.getString("QuickFindDialog.jChkIgnoreCase.text"));
                         assertTrue(components(dialog, JTextField.class).get(0).isShowing());
                         for (JCheckBox option : components(dialog, JCheckBox.class)) {
-                            assertTrue(language + ": " + option.getText(),
-                                    option.getWidth() >= option.getPreferredSize().width);
+                            assertTrue(option.getWidth() >= option.getPreferredSize().width, language + ": " + option.getText());
                         }
                     } finally {
                         dialog.dispose();
@@ -68,7 +67,7 @@ public class FindDialogsTest {
 
     @Test
     public void quickFindPresetsCountsAndWrapsMatches() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             JFrame frame = new JFrame();
             JTextArea editor = editor("A.b aXb a.b");
@@ -134,7 +133,7 @@ public class FindDialogsTest {
 
     @Test
     public void replaceDialogSharesSearchOptionsAcrossReopening() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             JFrame frame = new JFrame();
             JTextArea editor = editor("One one");
@@ -179,7 +178,7 @@ public class FindDialogsTest {
 
     @Test
     public void quickFindCounterFollowsDocumentAndCaretChanges() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         AtomicReference<JFrame> frame = new AtomicReference<JFrame>();
         AtomicReference<QuickFindDialog> dialog = new AtomicReference<QuickFindDialog>();
         AtomicReference<JTextArea> editor = new AtomicReference<JTextArea>();
@@ -218,7 +217,7 @@ public class FindDialogsTest {
 
     @Test
     public void quickFindIgnoresFocusLossBeforeActivationAndFromPreviousOpening() throws Exception {
-        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         AtomicReference<JFrame> frame = new AtomicReference<JFrame>();
         AtomicReference<QuickFindDialog> dialog = new AtomicReference<QuickFindDialog>();
         AtomicReference<WindowFocusListener> listener = new AtomicReference<WindowFocusListener>();

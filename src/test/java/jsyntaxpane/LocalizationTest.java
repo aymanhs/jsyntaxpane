@@ -15,9 +15,9 @@ import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.concurrent.atomic.AtomicBoolean;
 import jsyntaxpane.util.JarServiceProvider;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class LocalizationTest {
     private static final String[] LANGUAGES = {"cs", "fr", "es", "pt", "ru"};
@@ -36,20 +36,20 @@ public class LocalizationTest {
         for (int i = 0; i < LANGUAGES.length; i++) {
             String language = LANGUAGES[i];
             Properties translation = readBundle("Bundle_" + language + ".properties");
-            assertEquals(language, base.stringPropertyNames(), translation.stringPropertyNames());
-            assertEquals(language, LINE_TITLE[i], translation.getProperty("GotoLineDialog.title"));
-            assertEquals(language, IGNORE_CASE[i], translation.getProperty("QuickFindDialog.jChkIgnoreCase.text"));
+            assertEquals(base.stringPropertyNames(), translation.stringPropertyNames(), language);
+            assertEquals(LINE_TITLE[i], translation.getProperty("GotoLineDialog.title"), language);
+            assertEquals(IGNORE_CASE[i], translation.getProperty("QuickFindDialog.jChkIgnoreCase.text"), language);
 
             Locale locale = new Locale(language);
             ResourceBundle bundle = ResourceBundle.getBundle("jsyntaxpane.Bundle", locale,
                     ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
             assertEquals(locale, bundle.getLocale());
-            assertEquals(language, LINE_TITLE[i], bundle.getString("GotoLineDialog.title"));
+            assertEquals(LINE_TITLE[i], bundle.getString("GotoLineDialog.title"), language);
             assertEquals(translation.getProperty("DocumentSearchData.Find"),
                     bundle.getString("DocumentSearchData.Find"));
             String message = new MessageFormat(bundle.getString("DocumentSearchData.SearchStringNotFound"), locale)
                     .format(new Object[]{"example"});
-            assertTrue(language, message.contains("example"));
+            assertTrue(message.contains("example"), language);
             assertEquals("2/5", new MessageFormat(bundle.getString("QuickFindDialog.MatchCount"), locale)
                     .format(new Object[]{2, 5}));
         }
@@ -65,10 +65,10 @@ public class LocalizationTest {
         Properties english = JarServiceProvider.readProperties(DEFAULT_CONFIG, Locale.ENGLISH);
         for (int i = 0; i < LANGUAGES.length; i++) {
             String language = LANGUAGES[i];
-            assertEquals(language, defaultKeys.stringPropertyNames(),
-                    readConfig("defaultsyntaxkit/config_" + language + ".properties").stringPropertyNames());
-            assertEquals(language, javaKeys.stringPropertyNames(),
-                    readConfig("syntaxkits/javasyntaxkit/config_" + language + ".properties").stringPropertyNames());
+            assertEquals(defaultKeys.stringPropertyNames(),
+                    readConfig("defaultsyntaxkit/config_" + language + ".properties").stringPropertyNames(), language);
+            assertEquals(javaKeys.stringPropertyNames(),
+                    readConfig("syntaxkits/javasyntaxkit/config_" + language + ".properties").stringPropertyNames(), language);
 
             Locale locale = new Locale(language, "ZZ");
             Properties config = JarServiceProvider.readProperties(DEFAULT_CONFIG, locale);
@@ -108,13 +108,13 @@ public class LocalizationTest {
             Properties result = (Properties) provider.getMethod("readProperties", String.class)
                     .invoke(null, "test/config");
             assertEquals("value", result.getProperty("key"));
-            assertTrue("Configuration stream must be closed", closed.get());
+            assertTrue(closed.get(), "Configuration stream must be closed");
         }
     }
 
     private Properties readBundle(String name) throws Exception {
         try (InputStream input = getClass().getResourceAsStream("/jsyntaxpane/" + name)) {
-            assertNotNull(name, input);
+            assertNotNull(input, name);
             Properties properties = new Properties();
             properties.load(input);
             return properties;
@@ -123,7 +123,7 @@ public class LocalizationTest {
 
     private Properties readConfig(String name) throws Exception {
         try (InputStream input = getClass().getResourceAsStream("/META-INF/services/jsyntaxpane/" + name)) {
-            assertNotNull(name, input);
+            assertNotNull(input, name);
             Properties properties = new Properties();
             properties.load(new InputStreamReader(input, StandardCharsets.UTF_8));
             return properties;

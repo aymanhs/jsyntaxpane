@@ -21,7 +21,6 @@ public abstract class AbstractUndoRedoAction extends DefaultSyntaxAction {
     private PropertyChangeListener propListener = new PropertyChangeListener() {
         @Override
         public void propertyChange(PropertyChangeEvent e) {
-            // System.out.println(property + " - " + e);
             setEnabled(updateState());
         }
     };
@@ -53,7 +52,6 @@ public abstract class AbstractUndoRedoAction extends DefaultSyntaxAction {
                     // editor.removePropertyChangeListener("document", docListener);
                 }
 //            } else {
-//                System.out.println(e.getPropertyName() + " " + e.getNewValue());
 //            }
         }
     };

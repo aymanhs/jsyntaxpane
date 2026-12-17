@@ -8,10 +8,10 @@ import java.util.List;
 import java.util.Locale;
 import javax.swing.text.Segment;
 import jsyntaxpane.lexers.JavaLexer;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Opt-in JFlex benchmark; not part of the ordinary test suite. */
 public class LexerBenchmark {
@@ -57,7 +57,7 @@ public class LexerBenchmark {
                 if (i == 1) {
                     Token last = actual.get(actual.size() - 1);
                     assertEquals(TokenType.COMMENT, last.type());
-                    assertTrue("The comment crosses the target", last.end() > target);
+                    assertTrue(last.end() > target, "The comment crosses the target");
                 }
                 for (int warmup = 0; warmup < WARMUP; warmup++) {
                     measureScan(lexer, sample.text, start, target, i == 0);
@@ -103,7 +103,7 @@ public class LexerBenchmark {
         int index = 0;
         for (Token expected : full) {
             if (expected.end() <= start) continue;
-            assertTrue("Partial scan ended early", index < actual.size());
+            assertTrue(index < actual.size(), "Partial scan ended early");
             Token token = actual.get(index++);
             assertEquals(expected.start(), token.start() + start);
             assertEquals(expected.length(), token.length());

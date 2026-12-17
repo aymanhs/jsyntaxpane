@@ -65,6 +65,7 @@ import jsyntaxpane.actions.SyntaxAction;
 import jsyntaxpane.components.SyntaxComponent;
 import jsyntaxpane.util.Configuration;
 import jsyntaxpane.util.JarServiceProvider;
+import jsyntaxpane.util.ReflectUtils;
 
 /**
  * The DefaultSyntaxKit is the main entry to SyntaxPane.  To use the package, just
@@ -156,7 +157,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	 */
 	public void installComponent(JEditorPane pane, String className) {
 		try {
-			Class<?> compClass = Class.forName(className);
+			Class<?> compClass = ReflectUtils.loadClass(className);
 			SyntaxComponent comp = (SyntaxComponent) compClass.getDeclaredConstructor().newInstance();
 			comp.config(getConfig());
 			comp.install(pane);
@@ -481,7 +482,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	private SyntaxAction createAction(String actionClassName) {
 		SyntaxAction action;
 		try {
-			Class<?> clazz = Class.forName(actionClassName);
+			Class<?> clazz = ReflectUtils.loadClass(actionClassName);
 			action = (SyntaxAction) clazz.getDeclaredConstructor().newInstance();
 		} catch (InvocationTargetException ex) {
 			Throwable cause = ex.getCause();
@@ -569,7 +570,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 			// ensure the class is available and that it does supply a no args
 			// constructor.  This saves debugging later if the class-name is incorrect
 			// or does not behave correctly:
-			Class<?> c = Class.forName(className);
+			Class<?> c = ReflectUtils.loadClass(className);
 			// attempt to create the class, if we cannot with an empty argument
 			// then the class is invalid
 			Object kit = c.getDeclaredConstructor().newInstance();

@@ -28,6 +28,7 @@ import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.logging.Logger;
 import javax.swing.*;
 
 import jsyntaxpane.SyntaxView;
@@ -39,6 +40,7 @@ import jsyntaxpane.util.ReflectUtils;
  * @author Ayman Al-Sairafi
  */
 abstract class MemberCell extends JPanel {
+    static final Logger LOG = Logger.getLogger(MemberCell.class.getName());
 
     private final JList list;
     private final boolean isSelected;
@@ -204,7 +206,7 @@ class FieldCell extends MemberCell {
             icons = readIcons(FIELD_ICON_LOC);
         }
         if (icons.get(type) == null) {
-            System.err.println("Unable to get icon for type: " + field.getModifiers());
+            LOG.warning(() -> "Unable to get icon for type: " + field.getModifiers());
         }
         return icons.get(type);
     }
@@ -247,7 +249,7 @@ class ConstructorCell extends MemberCell {
             icons = readIcons(FIELD_ICON_LOC);
         }
         if (icons.get(type) == null) {
-            System.out.println("Unable to get icon for type: " + cons.getModifiers());
+            LOG.warning(() -> "Unable to get icon for type: " + cons.getModifiers());
         }
         return icons.get(type);
     }
