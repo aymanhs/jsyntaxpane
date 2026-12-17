@@ -18,6 +18,7 @@ Version 2.0.0
     * Add LineStartJFlexLexer (lexers using ^) and DefaultJFlexLexer.hiddenState()/restoreHiddenState() for state kept outside JFlex
     * Add multiple carets and block selection: Alt+click adds a caret, Alt+drag selects a block; typing, Backspace, Delete, copy and cut apply to all, anything else returns to one caret (config: MultiCaret.Enabled)
     * Remove the default 80th column guide line from the Java kit (opt in with RightMarginColumn)
+    * Document color themes with example palettes (docs/themes: Monokai, Solarized Light)
     * Add TOML syntax highlighting (text/toml)
     * Add zoom: Ctrl+mouse wheel, Ctrl +/-, Ctrl 0 to reset (config: Zoom.Enabled, Zoom.MinSize, Zoom.MaxSize)
     * Default font prefers Cascadia Mono / Consolas / JetBrains Mono / DejaVu Sans Mono over Courier New; text is always anti-aliased
