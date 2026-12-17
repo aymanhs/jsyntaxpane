@@ -711,4 +711,20 @@ public class EditorRenderingTest {
             assertEquals(TokenType.KEYWORD, doc.getTokenAt(23).type());
         });
     }
+
+    @Test
+    public void documentPositionUsesLinesNotPixels() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            javax.swing.JEditorPane editor = new javax.swing.JEditorPane();
+            editor.setContentType("text/java");
+            editor.setText("ab\ncdef\n\nxyz");
+            assertEquals(0, ActionUtils.getDocumentPosition(editor, 1, 0));
+            assertEquals(3, ActionUtils.getDocumentPosition(editor, 2, 0));
+            assertEquals(5, ActionUtils.getDocumentPosition(editor, 2, 2));
+            assertEquals(7, ActionUtils.getDocumentPosition(editor, 2, 99), "clamped to the line end");
+            assertEquals(12, ActionUtils.getDocumentPosition(editor, 99, 99), "clamped to the last line");
+            assertEquals(8, ActionUtils.getDocumentPosition(editor, 3, 0));
+        });
+    }
 }

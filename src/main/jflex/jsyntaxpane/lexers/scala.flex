@@ -103,6 +103,8 @@ SingleCharacter = [^\r\n\'\\]
 
 <YYINITIAL> {
 
+  "@" {Identifier} ("." {Identifier})*  { return token(TokenType.ANNOTATION); }
+
   ("enum"|"given"|"extension"|"opaque"|"inline") / [ \t]+ {Identifier}
                                  { return token(TokenType.KEYWORD); }
   "extension" / [ \t]+ "("       { return token(TokenType.KEYWORD); }

@@ -84,6 +84,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 		});
 		rainbowToggle = new javax.swing.JToggleButton("Rainbow");
 		rainbowToggle.setFocusable(false);
+		rainbowToggle.setSelected(true);
 		rainbowToggle.setToolTipText("Color brackets by nesting depth");
 		rainbowToggle.addActionListener(e -> DefaultSyntaxKit.setRainbowBrackets(jEdtTest, rainbowToggle.isSelected()));
 		jEdtTest.addPropertyChangeListener("document", e -> {

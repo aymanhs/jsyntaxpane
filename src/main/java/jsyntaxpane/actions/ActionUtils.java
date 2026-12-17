@@ -244,19 +244,17 @@ public class ActionUtils {
 	 * has given line and column.
      *
 	 * @param line the first being 1
-	 * @param column the first being 1
+	 * @param column 0 based offset into the line (clamped to the line)
 	 * @return the closest position for the text component at given line and
 	 * column
 	 */
 	public static int getDocumentPosition(JTextComponent editor, int line,
 		int column) {
-		int lineHeight = editor.getFontMetrics(editor.getFont()).getHeight();
-		int charWidth = editor.getFontMetrics(editor.getFont()).charWidth('m');
-		int y = line * lineHeight;
-		int x = column * charWidth;
-		Point2D pt = new Point2D.Double(x, y);
-		int pos = editor.viewToModel2D(pt);
-		return pos;
+		// by element, not by pixels: wrapped rows and zoomed fonts must not matter
+		Element root = editor.getDocument().getDefaultRootElement();
+		Element el = root.getElement(Math.max(0, Math.min(line - 1, root.getElementCount() - 1)));
+		int lineEnd = Math.max(el.getStartOffset(), el.getEndOffset() - 1);
+		return Math.min(lineEnd, el.getStartOffset() + Math.max(0, column));
 	}
 
 	public static int getLineCount(JTextComponent pane) {

@@ -63,7 +63,7 @@ Number = (0[xX] {HexDigits} | 0[bB] [01][01_]* |
     "Any"|"Boolean"|"Byte"|"Char"|"Double"|"Float"|"Int"|"Long"|"Nothing"|
     "Short"|"String"|"UByte"|"UInt"|"ULong"|"UShort"|"Unit"
         { return token(TokenType.TYPE); }
-    "@" {Identifier} { return token(TokenType.TYPE2); }
+    "@" {Identifier} { return token(TokenType.ANNOTATION); }
     "`" [^`\r\n]+ "`"? { return token(TokenType.IDENTIFIER); }
     {Identifier} { return token(TokenType.IDENTIFIER); }
     {Number} { return token(TokenType.NUMBER); }

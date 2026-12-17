@@ -15,11 +15,11 @@ That's the whole integration. Everything below is optional.
 
 Requires Java 21 or later.
 
-Download `jsyntaxpane-2.0.0.jar` from the
+Download `jsyntaxpane-2.0.1.jar` from the
 [Releases page](https://github.com/aymanhs/jsyntaxpane/releases) and add it to
 your classpath or module path. It has no required dependencies. The release also
 has `jsyntaxpane-demo.zip`: the JAR plus FlatLaf, to run the `SyntaxTester` demo
-with `java -jar jsyntaxpane-2.0.0.jar`.
+with `java -jar jsyntaxpane-2.0.1.jar`.
 
 Maven Central publishing is pending namespace verification. Until then, use
 the release JAR, or install it into your local repository from a checkout with
@@ -29,7 +29,7 @@ the release JAR, or install it into your local repository from a checkout with
 <dependency>
   <groupId>io.github.aymanhs</groupId>
   <artifactId>jsyntaxpane</artifactId>
-  <version>2.0.0</version>
+  <version>2.0.1</version>
 </dependency>
 ```
 
@@ -117,7 +117,7 @@ DefaultSyntaxKit.getConfig(JavaSyntaxKit.class).put("RightMarginColumn", "100");
 | `MultiCaret.Enabled` | `true` | multiple carets and block selection |
 | `RightMarginColumn`, `RightMarginColor` | off | vertical guide line at a column |
 | `WordWrap` | `false` | wrap long lines at word boundaries; `DefaultSyntaxKit.setWordWrap(pane, bool)` toggles at runtime (Java kit: Alt+Z) |
-| `RainbowBrackets`, `RainbowBrackets.Colors`, `RainbowBrackets.DarkColors` | off | color brackets by nesting depth (comma separated colors, cycled) |
+| `RainbowBrackets`, `RainbowBrackets.Colors`, `RainbowBrackets.DarkColors` | `true` | color brackets by nesting depth (comma separated colors, cycled) |
 | `Components` | current line, pairs, line numbers | comma separated component classes; remove one to disable it |
 | `Action.<name>` | | key bindings, see the config file |
 | `Style.*`, `DarkStyle.*` | | token colors and font styles |
@@ -219,7 +219,7 @@ existing editors and dialogs do not update when the locale changes.
 To try a language in the tester, for example:
 
 ```sh
-java -Duser.language=fr -jar target/jsyntaxpane-2.0.0.jar
+java -Duser.language=fr -jar target/jsyntaxpane-2.0.1.jar
 ```
 
 Translations use `src/main/resources/jsyntaxpane/Bundle_<language>.properties`

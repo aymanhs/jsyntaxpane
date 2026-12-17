@@ -1,8 +1,9 @@
 Version 2.0.1
     * Add optional word wrap (WordWrap, DefaultSyntaxKit.setWordWrap, Alt+Z in the Java kit); line numbers and column display follow wrapped rows
-    * Add optional rainbow brackets (RainbowBrackets, DefaultSyntaxKit.setRainbowBrackets) colored by nesting depth
-    * Highlight Java annotations (new TokenType.ANNOTATION, Style.ANNOTATION / DarkStyle.ANNOTATION)
+    * Add rainbow brackets, on by default (RainbowBrackets = false disables; DefaultSyntaxKit.setRainbowBrackets toggles per editor) colored by nesting depth
+    * Highlight annotations in Java, Groovy, Scala and Kotlin (new TokenType.ANNOTATION, Style.ANNOTATION / DarkStyle.ANNOTATION)
     * SyntaxTester: Wrap and Rainbow toggle buttons
+    * Fix ActionUtils.getDocumentPosition (Go to Line, XML error jump) to use document lines instead of pixel rows
 
 Version 2.0.0
     * Require Java 21 or later

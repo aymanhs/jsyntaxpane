@@ -27,7 +27,7 @@ final class TokenPainter {
     /** Colors for nested brackets, innermost last; null styles array means off. */
     static SyntaxStyle[] rainbow(jsyntaxpane.util.Configuration config, boolean dark, javax.swing.text.Document doc) {
         Object override = doc.getProperty(DefaultSyntaxKit.PROPERTY_RAINBOW);
-        boolean on = override instanceof Boolean b ? b : config.getBoolean("RainbowBrackets", false);
+        boolean on = override instanceof Boolean b ? b : config.getBoolean("RainbowBrackets", true);
         if (!on) {
             return null;
         }

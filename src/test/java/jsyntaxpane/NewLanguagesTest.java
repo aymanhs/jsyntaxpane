@@ -165,7 +165,7 @@ public class NewLanguagesTest {
                 + "val result = name?.length ?: 0\nval range = 0..<10\n}";
         List<Token> tokens = lex(new KotlinLexer(), text);
         assertToken(tokens, text, "import", TokenType.KEYWORD);
-        assertToken(tokens, text, "@Test", TokenType.TYPE2);
+        assertToken(tokens, text, "@Test", TokenType.ANNOTATION);
         assertToken(tokens, text, "fun", TokenType.KEYWORD);
         assertToken(tokens, text, "String", TokenType.TYPE);
         assertToken(tokens, text, "\"Hello $name\"", TokenType.STRING);

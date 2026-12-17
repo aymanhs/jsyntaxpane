@@ -101,6 +101,9 @@ RegexCharacter  = [^\r\n\/]
 
 <YYINITIAL> {
 
+  "@" "interface"                { return token(TokenType.KEYWORD); }
+  "@" {Identifier} ("." {Identifier})*  { return token(TokenType.ANNOTATION); }
+
   /* keywords */
   "abstract"                     |
   "boolean"                      |
