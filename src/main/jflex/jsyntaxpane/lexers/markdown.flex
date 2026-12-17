@@ -26,7 +26,7 @@ import jsyntaxpane.TokenType;
     public MarkdownLexer() { super(); }
 
     @Override
-    public int yychar() { return yychar; }
+    public long yychar() { return yychar; }
 
     private Token finish(TokenType type) {
         yybegin(YYINITIAL);
@@ -50,12 +50,12 @@ Fence = ("```" "`"* | "~~~" "~"*)
         fenceCharacter = opening.charAt(0);
         fenceLength = 0;
         while (fenceLength < opening.length() && opening.charAt(fenceLength) == fenceCharacter) fenceLength++;
-        tokenStart = yychar; tokenLength = yylength(); yybegin(FENCE);
+        startToken(FENCE);
     }
     ^[ ]{0,3} "#"{1,6} [ \t]+ [^\r\n]* { return token(TokenType.KEYWORD); }
     ^[ ]{0,3} ">" { return token(TokenType.KEYWORD2); }
     ^[ ]{0,3} ([-+*] | [0-9]{1,9} [.)]) [ \t]+ { return token(TokenType.OPERATOR); }
-    "<!--" { tokenStart = yychar; tokenLength = yylength(); yybegin(HTML_COMMENT); }
+    "<!--" { startToken(HTML_COMMENT); }
     "`" [^`\r\n]+ "`" { return token(TokenType.STRING); }
     "![" [^\]\r\n]* "](" [^)\r\n]* ")" { return token(TokenType.STRING2); }
     "[" [^\]\r\n]+ "](" [^)\r\n]* ")" { return token(TokenType.STRING2); }
@@ -72,14 +72,14 @@ Fence = ("```" "`"* | "~~~" "~"*)
         int count = 0;
         while (count < closing.length() && closing.charAt(count) == fenceCharacter) count++;
         if (count >= fenceLength) return finish(TokenType.STRING);
-        tokenLength += yylength();
+        extendToken();
     }
-    [^\r\n]+|{LineTerminator} { tokenLength += yylength(); }
+    [^\r\n]+|{LineTerminator} { extendToken(); }
     <<EOF>> { return unfinished(TokenType.STRING); }
 }
 
 <HTML_COMMENT> {
     "-->" { return finish(TokenType.COMMENT); }
-    [^-]+|"-" { tokenLength += yylength(); }
+    [^-]+|"-" { extendToken(); }
     <<EOF>> { return unfinished(TokenType.COMMENT); }
 }

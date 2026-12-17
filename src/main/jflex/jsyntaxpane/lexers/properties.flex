@@ -39,7 +39,7 @@ import jsyntaxpane.TokenType;
     }
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 %}
@@ -62,14 +62,14 @@ KeyCharacter = [^ \t\f\r\n:=\\] | \\[^\r\n]
         ^ {WhiteSpace}* {KeyCharacter}+  { return token(TokenType.KEYWORD); }
         \\ {LineTerminator}              { yybegin(CONTINUATION); }
         \\ [^\r\n]                      { }
-        . | {LineTerminator}             { }
+        [^]             { }
 }
 
 <CONTINUATION> {
         \\ {LineTerminator}              { }
         \\ [^\r\n]                      { }
         {LineTerminator}                 { yybegin(YYINITIAL); }
-        .                                { }
+        [^\n]                                { }
 }
 
-<<EOF>>                   { return null; }
+<<EOF>>                   { return null; }

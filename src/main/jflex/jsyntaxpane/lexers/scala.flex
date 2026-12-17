@@ -27,7 +27,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class ScalaLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -39,18 +39,16 @@ import jsyntaxpane.TokenType;
      * Create an empty lexer, yyrset will be called later to reset and assign
      * the reader
      */
+
     public ScalaLexer() {
         super();
     }
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 
-    private static final byte PARAN     = 1;
-    private static final byte BRACKET   = 2;
-    private static final byte CURLY     = 3;
 
 %}
 
@@ -64,8 +62,8 @@ WhiteSpace = {LineTerminator} | [ \t\f]+
 Comment = {TraditionalComment} | {EndOfLineComment}
 
 /* plain comment added by HHR as a quick work-around for embedding non-highlighted text portions */
-PlainComment = "/*---" [^*] ~"*/"
-TraditionalComment = "/*" [^*] ~"*/" | "/*" "*"+ "/"
+/* only the empty forms; other block comments use the BLOCK_COMMENT state so lexing never depends on text after the opening */
+TraditionalComment = "/*" "*"+ "/"
 EndOfLineComment = "//" {InputCharacter}* {LineTerminator}?
 
 /* identifiers */
@@ -100,8 +98,7 @@ ModernNumber = (0[xX] [0-9a-fA-F] ([0-9a-fA-F_]* [0-9a-fA-F])? | {Digits}) [lL]?
 StringCharacter = [^\r\n\"\\]
 SingleCharacter = [^\r\n\'\\]
 
-%state STRING, MULTILINE_STRING, CHARLITERAL, JDOC, JDOC_TAG
-
+%state STRING, MULTILINE_STRING, CHARLITERAL, JDOC, JDOC_TAG, BLOCK_COMMENT, PLAIN_COMMENT
 %%
 
 <YYINITIAL> {
@@ -231,21 +228,15 @@ SingleCharacter = [^\r\n\'\\]
 
   /* string literal */
   [sfr]? \"{3}                  {
-                                    yybegin(MULTILINE_STRING);
-                                    tokenStart = yychar;
-                                    tokenLength = yylength();
+                                    startToken(MULTILINE_STRING);
                                  }
   [sfr]? \"                     {
-                                    yybegin(STRING);
-                                    tokenStart = yychar;
-                                    tokenLength = yylength();
+                                    startToken(STRING);
                                  }
 
   /* character literal */
   \'                             {
-                                    yybegin(CHARLITERAL);
-                                    tokenStart = yychar;
-                                    tokenLength = 1;
+                                    startToken(CHARLITERAL, 1);
                                  }
 
   /* numeric literals */
@@ -266,13 +257,19 @@ SingleCharacter = [^\r\n\'\\]
 
   // JavaDoc comments need a state so that we can highlight the @ controls
   "/**"                          {
-                                    yybegin(JDOC);
-                                    tokenStart = yychar;
-                                    tokenLength = 3;
+                                    startToken(JDOC, 3);
                                  }
 
   /* comments */
-  {PlainComment}                 { return token(TokenType.DEFAULT); }
+  "/*---" / [^*]                 {
+                                    startToken(PLAIN_COMMENT, 5);
+                                 }
+
+  "/*"                           {
+                                    startToken(BLOCK_COMMENT, 2);
+                                 }
+
+  /* comments */
   {Comment}                      { return token(TokenType.COMMENT); }
 
   /* whitespace */
@@ -290,22 +287,22 @@ SingleCharacter = [^\r\n\'\\]
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
 
-  {StringCharacter}+             { tokenLength += yylength(); }
+  {StringCharacter}+             { extendToken(); }
 
-  \\[0-3]?{OctDigit}?{OctDigit}  { tokenLength += yylength(); }
+  \\[0-3]?{OctDigit}?{OctDigit}  { extendToken(); }
 
   /* escape sequences */
 
-  \\.                            { tokenLength += 2; }
-  \\                             { tokenLength += yylength(); }
-  {LineTerminator}               { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  \\[^\n]                            { tokenLength += 2; }
+  \\                             { extendToken(); }
+  {LineTerminator}               { return endTokenBefore(TokenType.STRING); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 <MULTILINE_STRING> {
-  \"{3}                          { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength + yylength()); }
-  [^\"]+|\"                     { tokenLength += yylength(); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  \"{3}                          { return endToken(TokenType.STRING); }
+  [^\"]+|\"                     { extendToken(); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 <CHARLITERAL> {
@@ -315,12 +312,36 @@ SingleCharacter = [^\r\n\'\\]
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
 
-  {SingleCharacter}+             { tokenLength += yylength(); }
+  {SingleCharacter}+             { extendToken(); }
 
   /* escape sequences */
 
-  \\.                            { tokenLength += 2; }
+  \\[^\n]                            { tokenLength += 2; }
   {LineTerminator}               { yybegin(YYINITIAL);  }
+}
+
+<BLOCK_COMMENT> {
+  "*/"                           {
+                                     yybegin(YYINITIAL);
+                                     return token(TokenType.COMMENT, tokenStart, tokenLength + 2);
+                                 }
+  [^*]+                          { extendToken(); }
+  "*"                            { tokenLength++; }
+  <<EOF>>                        {
+                                     return endTokenBefore(TokenType.COMMENT);
+                                 }
+}
+
+<PLAIN_COMMENT> {
+  "*/"                           {
+                                     yybegin(YYINITIAL);
+                                     return token(TokenType.DEFAULT, tokenStart, tokenLength + 2);
+                                 }
+  [^*]+                          { extendToken(); }
+  "*"                            { tokenLength++; }
+  <<EOF>>                        {
+                                     return endTokenBefore(TokenType.DEFAULT);
+                                 }
 }
 
 <JDOC> {
@@ -330,39 +351,28 @@ SingleCharacter = [^\r\n\'\\]
                                  }
 
   "@"                            {
-                                     yybegin(JDOC_TAG);
-                                     int start = tokenStart;
-                                     tokenStart = yychar;
-                                     int len = tokenLength;
-                                     tokenLength = 1;
-                                     return token(TokenType.COMMENT, start, len);
+                                     return splitToken(TokenType.COMMENT, JDOC_TAG, 1);
                                  }
 
-  .|\n                           { tokenLength ++; }
+  [^]                           { tokenLength ++; }
 
 }
 
 <JDOC_TAG> {
-  ([:letter:])+ ":"?             { tokenLength += yylength(); }
+  ([:letter:])+ ":"?             { extendToken(); }
 
   "*/"                           {
                                      yybegin(YYINITIAL);
                                      return token(TokenType.COMMENT, tokenStart, tokenLength + 2);
                                  }
 
-  .|\n                           {
-                                     yybegin(JDOC);
-                                     // length also includes the trailing quote
-                                     int start = tokenStart;
-                                     tokenStart = yychar;
-                                     int len = tokenLength;
-                                     tokenLength = 1;
-                                     return token(TokenType.COMMENT2, start, len);
+  [^]                           {
+                                     return splitToken(TokenType.COMMENT2, JDOC, 1);
                                  }
 }
 
 
 /* error fallback */
-.|\n                             {  }
+[^]                             {  }
 <<EOF>>                          { return null; }
 

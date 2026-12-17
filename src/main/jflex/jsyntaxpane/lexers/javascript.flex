@@ -24,7 +24,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class JavaScriptLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -36,18 +36,16 @@ import jsyntaxpane.TokenType;
      * Create an empty lexer, yyrset will be called later to reset and assign
      * the reader
      */
+
     public JavaScriptLexer() {
         super();
     }
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 
-    private static final byte PARAN     = 1;
-    private static final byte BRACKET   = 2;
-    private static final byte CURLY     = 3;
     private final Deque<Integer> templateExpressions = new ArrayDeque<Integer>();
 %}
 
@@ -231,19 +229,15 @@ SStringCharacter = [^\r\n\'\\]
   
   /* string literal */
   \"                             {  
-                                    yybegin(STRING); 
-                                    tokenStart = yychar; 
-                                    tokenLength = 1; 
+                                    startToken(STRING, 1); 
                                  }
 
   \'                             {
-                                    yybegin(SSTRING);
-                                    tokenStart = yychar;
-                                    tokenLength = 1;
+                                    startToken(SSTRING, 1);
                                  }
 
   "`"                            {
-                                    tokenStart = yychar;
+                                    tokenStart = matchStart();
                                     tokenLength = yylength();
                                     templateExpressions.clear();
                                     yybegin(TEMPLATE);
@@ -267,7 +261,7 @@ SStringCharacter = [^\r\n\'\\]
   
   /* comments */
   {Comment}                      { return token(TokenType.COMMENT); }
-  "/*"                           { tokenStart = yychar; tokenLength = yylength(); yybegin(BLOCK_COMMENT); }
+  "/*"                           { startToken(BLOCK_COMMENT); }
 
   /* whitespace */
   {WhiteSpace}                   { }
@@ -283,17 +277,17 @@ SStringCharacter = [^\r\n\'\\]
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
   
-  {StringCharacter}+             { tokenLength += yylength(); }
+  {StringCharacter}+             { extendToken(); }
 
-  \\[0-3]?{OctDigit}?{OctDigit}  { tokenLength += yylength(); }
+  \\[0-3]?{OctDigit}?{OctDigit}  { extendToken(); }
   
   /* escape sequences */
 
-  \\{LineTerminator}             { tokenLength += yylength(); }
-  \\.                            { tokenLength += 2; }
-  \\                             { tokenLength += yylength(); }
-  {LineTerminator}               { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  \\{LineTerminator}             { extendToken(); }
+  \\[^\n]                            { tokenLength += 2; }
+  \\                             { extendToken(); }
+  {LineTerminator}               { return endTokenBefore(TokenType.STRING); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 <SSTRING> {
@@ -303,73 +297,72 @@ SStringCharacter = [^\r\n\'\\]
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
 
-  {SStringCharacter}+            { tokenLength += yylength(); }
+  {SStringCharacter}+            { extendToken(); }
 
-  \\[0-3]?{OctDigit}?{OctDigit}  { tokenLength += yylength(); }
+  \\[0-3]?{OctDigit}?{OctDigit}  { extendToken(); }
 
   /* escape sequences */
 
-  \\{LineTerminator}             { tokenLength += yylength(); }
-  \\.                            { tokenLength += 2; }
-  \\                             { tokenLength += yylength(); }
-  {LineTerminator}               { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  \\{LineTerminator}             { extendToken(); }
+  \\[^\n]                            { tokenLength += 2; }
+  \\                             { extendToken(); }
+  {LineTerminator}               { return endTokenBefore(TokenType.STRING); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 <BLOCK_COMMENT> {
-  "*/"                           { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength + yylength()); }
-  [^*]+|"*"                     { tokenLength += yylength(); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength); }
+  "*/"                           { return endToken(TokenType.COMMENT); }
+  [^*]+|"*"                     { extendToken(); }
+  <<EOF>>                        { return endTokenBefore(TokenType.COMMENT); }
 }
 
 <TEMPLATE> {
-  "\${"                          { tokenLength += yylength(); templateExpressions.push(1); yybegin(TEMPLATE_EXPR); }
-  \\([^\r\n]|{LineTerminator})   { tokenLength += yylength(); }
+  "\${"                          { extendToken(); templateExpressions.push(1); yybegin(TEMPLATE_EXPR); }
+  \\([^\r\n]|{LineTerminator})   { extendToken(); }
   "`"                            {
-                                    tokenLength += yylength();
+                                    extendToken();
                                     if (templateExpressions.isEmpty()) {
-                                        yybegin(YYINITIAL);
-                                        return token(TokenType.STRING, tokenStart, tokenLength);
+                                        return endTokenBefore(TokenType.STRING);
                                     }
                                     yybegin(TEMPLATE_EXPR);
                                  }
-  [^\\`$]+|"$"|\\               { tokenLength += yylength(); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  [^\\`$]+|"$"|\\               { extendToken(); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 <TEMPLATE_EXPR> {
-  "\""                           { tokenLength += yylength(); yybegin(TEMPLATE_STRING); }
-  "'"                            { tokenLength += yylength(); yybegin(TEMPLATE_SINGLE_STRING); }
-  "`"                            { tokenLength += yylength(); yybegin(TEMPLATE); }
-  "//" [^\r\n]*                 { tokenLength += yylength(); }
-  "/*"                           { tokenLength += yylength(); yybegin(TEMPLATE_COMMENT); }
-  {RegexLiteral}                 { tokenLength += yylength(); }
-  "{"                            { tokenLength += yylength(); templateExpressions.push(templateExpressions.pop() + 1); }
+  "\""                           { extendToken(); yybegin(TEMPLATE_STRING); }
+  "'"                            { extendToken(); yybegin(TEMPLATE_SINGLE_STRING); }
+  "`"                            { extendToken(); yybegin(TEMPLATE); }
+  "//" [^\r\n]*                 { extendToken(); }
+  "/*"                           { extendToken(); yybegin(TEMPLATE_COMMENT); }
+  {RegexLiteral}                 { extendToken(); }
+  "{"                            { extendToken(); templateExpressions.push(templateExpressions.pop() + 1); }
   "}"                            {
-                                    tokenLength += yylength();
+                                    extendToken();
                                     int depth = templateExpressions.pop() - 1;
                                     if (depth == 0) yybegin(TEMPLATE);
                                     else templateExpressions.push(depth);
                                  }
-  [^]                            { tokenLength += yylength(); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  [^]                            { extendToken(); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 <TEMPLATE_STRING, TEMPLATE_SINGLE_STRING> {
-  \\([^\r\n]|{LineTerminator})   { tokenLength += yylength(); }
-  "\""                           { tokenLength += yylength(); if (yystate() == TEMPLATE_STRING) yybegin(TEMPLATE_EXPR); }
-  "'"                            { tokenLength += yylength(); if (yystate() == TEMPLATE_SINGLE_STRING) yybegin(TEMPLATE_EXPR); }
-  [^\\\"']+|\\                 { tokenLength += yylength(); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  \\([^\r\n]|{LineTerminator})   { extendToken(); }
+  "\""                           { extendToken(); if (yystate() == TEMPLATE_STRING) yybegin(TEMPLATE_EXPR); }
+  "'"                            { extendToken(); if (yystate() == TEMPLATE_SINGLE_STRING) yybegin(TEMPLATE_EXPR); }
+  [^\\\"']+|\\                 { extendToken(); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 <TEMPLATE_COMMENT> {
-  "*/"                           { tokenLength += yylength(); yybegin(TEMPLATE_EXPR); }
-  [^*]+|"*"                     { tokenLength += yylength(); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  "*/"                           { extendToken(); yybegin(TEMPLATE_EXPR); }
+  [^*]+|"*"                     { extendToken(); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 /* error fallback */
-.|\n                             {  }
+[^]                             {  }
 <<EOF>>                          { return null; }
 

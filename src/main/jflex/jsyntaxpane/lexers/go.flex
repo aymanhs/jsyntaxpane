@@ -12,7 +12,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class GoLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -23,7 +23,7 @@ import jsyntaxpane.TokenType;
     public GoLexer() { super(); }
 
     @Override
-    public int yychar() { return yychar; }
+    public long yychar() { return yychar; }
 
     private Token finish(TokenType type) {
         yybegin(YYINITIAL);
@@ -62,10 +62,10 @@ Number = ({HexFloat}|{Decimal}|{Integer}) i?
     {Identifier} { return token(TokenType.IDENTIFIER); }
     {Number} { return token(TokenType.NUMBER); }
     "//" [^\r\n]* { return token(TokenType.COMMENT); }
-    "/*" { tokenStart = yychar; tokenLength = yylength(); yybegin(BLOCK_COMMENT); }
-    "\"" { tokenStart = yychar; tokenLength = yylength(); yybegin(STRING); }
-    "'" { tokenStart = yychar; tokenLength = yylength(); yybegin(RUNE); }
-    "`" { tokenStart = yychar; tokenLength = yylength(); yybegin(RAW); }
+    "/*" { startToken(BLOCK_COMMENT); }
+    "\"" { startToken(STRING); }
+    "'" { startToken(RUNE); }
+    "`" { startToken(RAW); }
     "(" { return token(TokenType.OPERATOR, 1); }
     ")" { return token(TokenType.OPERATOR, -1); }
     "[" { return token(TokenType.OPERATOR, 2); }
@@ -82,23 +82,23 @@ Number = ({HexFloat}|{Decimal}|{Integer}) i?
 }
 
 <STRING, RUNE> {
-    \\[^\r\n] { tokenLength += yylength(); }
-    [^\\\"'\r\n]+ { tokenLength += yylength(); }
-    "\"" { if (yystate() == STRING) return finish(TokenType.STRING); tokenLength += yylength(); }
-    "'" { if (yystate() == RUNE) return finish(TokenType.STRING); tokenLength += yylength(); }
-    \\ { tokenLength += yylength(); }
+    \\[^\r\n] { extendToken(); }
+    [^\\\"'\r\n]+ { extendToken(); }
+    "\"" { if (yystate() == STRING) return finish(TokenType.STRING); extendToken(); }
+    "'" { if (yystate() == RUNE) return finish(TokenType.STRING); extendToken(); }
+    \\ { extendToken(); }
     {LineTerminator} { return unfinished(TokenType.STRING); }
     <<EOF>> { return unfinished(TokenType.STRING); }
 }
 
 <RAW> {
     "`" { return finish(TokenType.STRING); }
-    [^`]+ { tokenLength += yylength(); }
+    [^`]+ { extendToken(); }
     <<EOF>> { return unfinished(TokenType.STRING); }
 }
 
 <BLOCK_COMMENT> {
     "*/" { return finish(TokenType.COMMENT); }
-    [^*]+|"*" { tokenLength += yylength(); }
+    [^*]+|"*" { extendToken(); }
     <<EOF>> { return unfinished(TokenType.COMMENT); }
 }

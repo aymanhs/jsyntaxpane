@@ -12,7 +12,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class RustLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -26,7 +26,7 @@ import jsyntaxpane.TokenType;
     public RustLexer() { super(); }
 
     @Override
-    public int yychar() { return yychar; }
+    public long yychar() { return yychar; }
 
     private Token finish(TokenType type) {
         yybegin(YYINITIAL);
@@ -65,17 +65,17 @@ Character = "b"? "'" ([^\\'\r\n] | {Escape}) "'"
         String opening = yytext();
         rawHashes = 0;
         for (int i = 0; i < opening.length(); i++) if (opening.charAt(i) == '#') rawHashes++;
-        tokenStart = yychar; tokenLength = yylength(); yybegin(RAW);
+        startToken(RAW);
     }
     "r#" {Identifier} { return token(TokenType.IDENTIFIER); }
     {Character} { return token(TokenType.STRING); }
     "'" {Identifier} { return token(TokenType.TYPE2); }
-    "b"? "\""|"c" "\"" { tokenStart = yychar; tokenLength = yylength(); yybegin(STRING); }
+    "b"? "\""|"c" "\"" { startToken(STRING); }
     {Identifier} "!" { return token(TokenType.KEYWORD2); }
     {Identifier} { return token(TokenType.IDENTIFIER); }
     {Number} { return token(TokenType.NUMBER); }
     "//" [^\r\n]* { return token(TokenType.COMMENT); }
-    "/*" { tokenStart = yychar; tokenLength = yylength(); commentDepth = 1; yybegin(BLOCK_COMMENT); }
+    "/*" { tokenStart = matchStart(); tokenLength = yylength(); commentDepth = 1; yybegin(BLOCK_COMMENT); }
     "(" { return token(TokenType.OPERATOR, 1); }
     ")" { return token(TokenType.OPERATOR, -1); }
     "[" { return token(TokenType.OPERATOR, 2); }
@@ -93,8 +93,8 @@ Character = "b"? "'" ([^\\'\r\n] | {Escape}) "'"
 
 <STRING> {
     "\"" { return finish(TokenType.STRING); }
-    \\([^\r\n]|{LineTerminator}) { tokenLength += yylength(); }
-    [^\\\"]+|\\ { tokenLength += yylength(); }
+    \\([^\r\n]|{LineTerminator}) { extendToken(); }
+    [^\\\"]+|\\ { extendToken(); }
     <<EOF>> { return unfinished(TokenType.STRING); }
 }
 
@@ -105,18 +105,18 @@ Character = "b"? "'" ([^\\'\r\n] | {Escape}) "'"
             yypushback(hashes - rawHashes);
             return finish(TokenType.STRING);
         }
-        tokenLength += yylength();
+        extendToken();
     }
-    [^\"]+ { tokenLength += yylength(); }
+    [^\"]+ { extendToken(); }
     <<EOF>> { return unfinished(TokenType.STRING); }
 }
 
 <BLOCK_COMMENT> {
-    "/*" { commentDepth++; tokenLength += yylength(); }
+    "/*" { commentDepth++; extendToken(); }
     "*/" {
         if (--commentDepth == 0) return finish(TokenType.COMMENT);
-        tokenLength += yylength();
+        extendToken();
     }
-    [^*/]+|"*"|"/" { tokenLength += yylength(); }
+    [^*/]+|"*"|"/" { extendToken(); }
     <<EOF>> { return unfinished(TokenType.COMMENT); }
 }

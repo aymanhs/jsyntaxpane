@@ -1,0 +1,15 @@
+#!/bin/sh
+# Records or checks a digest of every lexer's token stream over every text file
+# tracked in git (as committed in HEAD).
+#   ./lexer-golden record FILE   record digests before changing lexers
+#   ./lexer-golden check FILE    compare against a recorded file
+# Commit (or otherwise keep HEAD fixed) between record and check.
+set -e
+cd "$(dirname "$0")"
+mode="$1"; file="$2"; shift 2 2>/dev/null || true
+case "$mode" in
+  record|check) [ -n "$file" ] || { echo "usage: $0 record|check FILE" >&2; exit 2; } ;;
+  *) echo "usage: $0 record|check FILE" >&2; exit 2 ;;
+esac
+case "$file" in /*) ;; *) file="$(pwd)/$file" ;; esac
+exec ./test -Dtest=LexerGoldenTest -Dgolden."$mode"="$file" "$@"

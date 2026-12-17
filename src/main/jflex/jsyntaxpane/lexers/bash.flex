@@ -22,7 +22,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class BashLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -37,16 +37,13 @@ import jsyntaxpane.TokenType;
         super();
     }
 
-    private static final byte PARAN     = 1;
-    private static final byte BRACKET   = 2;
-    private static final byte CURLY     = 3;
     private static final byte DO        = 4;
     private static final byte CASE      = 5;
     private static final byte IF        = 5;
     private static final byte INT_EXPR  = 6;
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 
@@ -358,8 +355,8 @@ BackQuoteChars  = [^\r\n\`\\]
   /* comments */
   {Shebang}                   { return token(TokenType.COMMENT2); }
   {Comment}                   { return token(TokenType.COMMENT); }
-  . | {LineTerminator}        { /* skip */ }
+  [^]        { /* skip */ }
 
 }
 
-<<EOF>>                          { return null; }
+<<EOF>>                          { return null; }

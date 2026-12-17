@@ -131,8 +131,8 @@ The main goal is to make it easy to have nice looking Java Swing Editors with su
       </plugin>
       <plugin>
         <groupId>de.jflex</groupId>
-        <artifactId>maven-jflex-plugin</artifactId>
-        <version>1.4.3-r1</version>
+        <artifactId>jflex-maven-plugin</artifactId>
+        <version>1.9.1</version>
         <executions>
           <execution>
             <goals>

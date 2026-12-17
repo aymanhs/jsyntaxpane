@@ -28,7 +28,7 @@ import javax.swing.text.Segment;
     public YamlLexer() { super(); }
 
     @Override
-    public int yychar() { return yychar; }
+    public long yychar() { return yychar; }
 
     @Override
     public void parse(Segment segment, int offset, List<Token> tokens) {

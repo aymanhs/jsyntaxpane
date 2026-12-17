@@ -11,6 +11,12 @@ Unreleased (2.0.0-SNAPSHOT)
     * Release the document read lock in a finally block in getUncommentedText and drop redundant synchronization
     * Build with -Xlint:all -Werror; use generics for Swing combo boxes and lists, and Class<?>/Constructor<?> in reflection helpers
     * Add Configuration.putAll(Properties)
+    * Upgrade the build to JFlex 1.9.1 (jflex-maven-plugin); generated lexers produce identical tokens
+    * Add lexer golden-output tooling (./lexer-golden) and a hostile-input test for every lexer
+    * Add IncrementalLexer; SyntaxDocument re-lexes only the edited region (all lexers except TypeScript, Markdown, Properties, YAML, XML and XHTML)
+    * DefaultJFlexLexer.yychar() now returns long (JFlex 1.9); use matchStart() for an int
+    * Add LineLexer (line-at-a-time incremental lexers) and IncrementalJFlexLexer; add startToken/extendToken/endToken helpers to DefaultJFlexLexer
+    * Lex unterminated block comments to the end of the text in the Java, Groovy, JFlex and Scala lexers
     * Migrate the test suite to JUnit 6 (Jupiter)
     * Load configured action, component, and kit classes through the context class loader first
     * Log errors instead of printing stack traces and writing to System.out/err

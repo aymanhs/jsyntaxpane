@@ -73,8 +73,26 @@ scan; it does not measure finding safe restart points, maintaining a token cache
 or updating the editor. Like the GUI benchmark, it uses synthetic text and a
 384 MiB heap.
 
+To check that a lexer, `.flex` or JFlex change leaves token output unchanged, run
+`./lexer-golden record FILE` before the change and `./lexer-golden check FILE` after.
+It lexes every git-tracked text file (as committed in HEAD) with every lexer, so keep
+HEAD fixed between the two. The regular test run also feeds hostile input (CRLF,
+unterminated constructs, Unicode) to every lexer.
+
 The initial Java 21 measurements are saved in
 [`benchmarks/jdk21-baseline.txt`](benchmarks/jdk21-baseline.txt).
+
+## Writing your own lexer
+
+Any `jsyntaxpane.Lexer` works: `parse(Segment, int, List<Token>)` adds the
+tokens of the whole text, and the document runs it again after each edit. That is
+fine for documents up to a few thousand lines. For larger ones, extend
+`jsyntaxpane.LineLexer` instead: lex one line at a time and return a small state
+object (a `Boolean`, an enum, a record) for whatever must carry over to the next
+line, for example "inside a block comment". The document then re-lexes only the
+lines an edit can affect. A JFlex lexer can do the same by extending
+`IncrementalJFlexLexer` instead of `DefaultJFlexLexer`; its class comment lists
+the conditions, and `IncrementalLexingTest` is where to check them.
 
 To try the tester, run `java -jar target/jsyntaxpane-2.0.0-SNAPSHOT.jar` on a graphical
 desktop. Keep `target/lib/` beside the JAR: it contains FlatLaf, used only by

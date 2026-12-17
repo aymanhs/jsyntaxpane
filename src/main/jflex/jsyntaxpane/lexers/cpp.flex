@@ -29,7 +29,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class CppLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -38,18 +38,16 @@ import jsyntaxpane.TokenType;
 
 %{
 
+
     public CppLexer() {
         super();
     }
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 
-    private static final byte PARAN     = 1;
-    private static final byte BRACKET   = 2;
-    private static final byte CURLY     = 3;
     private String rawDelimiter;
 
 %}
@@ -210,9 +208,7 @@ RawStart = (u8|u|U|L)? R \" {RawDelimiter} "("
   {RawStart} {
       String start = yytext();
       rawDelimiter = start.substring(start.indexOf('"') + 1, start.length() - 1);
-      tokenStart = yychar;
-      tokenLength = yylength();
-      yybegin(RAW_STRING);
+      startToken(RAW_STRING);
   }
 
   (\" ( [^\"\n\\] | \\[^\n] )* (\n | \\\n | \")) |
@@ -302,28 +298,27 @@ RawStart = (u8|u|U|L)? R \" {RawDelimiter} "("
   {Identifier}             { return token(TokenType.IDENTIFIER); }
 
   {Comment}   	           { return token(TokenType.COMMENT); }
-  "/*" { tokenStart = yychar; tokenLength = yylength(); yybegin(BLOCK_COMMENT); }
+  "/*" { startToken(BLOCK_COMMENT); }
 }
 
 <RAW_STRING> {
   ")" {RawDelimiter} \" {
-      tokenLength += yylength();
+      extendToken();
       if (yytext().substring(1, yylength() - 1).equals(rawDelimiter)) {
-          yybegin(YYINITIAL);
-          return token(TokenType.STRING, tokenStart, tokenLength);
+          return endTokenBefore(TokenType.STRING);
       }
   }
-  [^] { tokenLength += yylength(); }
-  <<EOF>> { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  [^] { extendToken(); }
+  <<EOF>> { return endTokenBefore(TokenType.STRING); }
 }
 
 <BLOCK_COMMENT> {
-  "*/" { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength + yylength()); }
-  [^*]+|"*" { tokenLength += yylength(); }
-  <<EOF>> { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength); }
+  "*/" { return endToken(TokenType.COMMENT); }
+  [^*]+|"*" { extendToken(); }
+  <<EOF>> { return endTokenBefore(TokenType.COMMENT); }
 }
 
 
 /* error fallback */
-.|\n                             {  }
+[^]                             {  }
 <<EOF>>                          { return null; }

@@ -22,7 +22,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class GroovyLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -33,18 +33,16 @@ import jsyntaxpane.TokenType;
     /**
      * Default constructor is needed as we will always call the yyreset
      */
+
     public GroovyLexer() {
         super();
     }
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 
-    private static final byte PARAN     = 1;
-    private static final byte BRACKET   = 2;
-    private static final byte CURLY     = 3;
 %}
 
 /* main character classes */
@@ -56,7 +54,8 @@ WhiteSpace = {LineTerminator} | [ \t\f]
 /* comments */
 Comment = {TraditionalComment} | {EndOfLineComment} 
 
-TraditionalComment = "/*" [^*] ~"*/" | "/*" "*"+ "/"
+/* only the empty forms; other block comments use the BLOCK_COMMENT state so lexing never depends on text after the opening */
+TraditionalComment = "/*" "*"+ "/"
 EndOfLineComment = "//" {InputCharacter}* {LineTerminator}?
 
 /* identifiers */
@@ -95,7 +94,7 @@ StringCharacter = [^\r\n\"\\\$]
 SingleCharacter = [^\r\n\'\\]
 RegexCharacter  = [^\r\n\/]
 
-%state STRING, CHARLITERAL, REGEX, GSTRING_EXPR, CHARLITERAL, JDOC, JDOC_TAG
+%state STRING, CHARLITERAL, REGEX, GSTRING_EXPR, CHARLITERAL, JDOC, JDOC_TAG, BLOCK_COMMENT
 %state ML_STRING, ML_STRING_EXPR, ML_SINGLE_STRING
 
 %%
@@ -277,28 +276,20 @@ RegexCharacter  = [^\r\n\/]
 
   /* string literal */
   \"{3}                          {
-                                    yybegin(ML_STRING);
-                                    tokenStart = yychar;
-                                    tokenLength = 3;
+                                    startToken(ML_STRING, 3);
                                  }
 
   /* string literal */
   \"                             {  
-                                    yybegin(STRING); 
-                                    tokenStart = yychar; 
-                                    tokenLength = 1; 
+                                    startToken(STRING, 1); 
                                  }
 
   \'{3}                          {
-                                    yybegin(ML_SINGLE_STRING);
-                                    tokenStart = yychar;
-                                    tokenLength = yylength();
+                                    startToken(ML_SINGLE_STRING);
                                  }
   /* character literal */
   \'                             {  
-                                    yybegin(CHARLITERAL); 
-                                    tokenStart = yychar; 
-                                    tokenLength = 1; 
+                                    startToken(CHARLITERAL, 1); 
                                  }
 
   /* numeric literals */
@@ -319,12 +310,14 @@ RegexCharacter  = [^\r\n\/]
   
   // JavaDoc comments need a state so that we can highlight the @ controls
   "/**"                          {
-                                    yybegin(JDOC);
-                                    tokenStart = yychar;
-                                    tokenLength = 3;
+                                    startToken(JDOC, 3);
                                  }
 
   /* comments */
+  "/*"                           {
+                                    startToken(BLOCK_COMMENT, 2);
+                                 }
+
   {Comment}                      { return token(TokenType.COMMENT); }
 
   /* whitespace */
@@ -356,19 +349,19 @@ RegexCharacter  = [^\r\n\/]
                                     // length also includes the trailing quote
                                     int s = tokenStart;
                                     int l = tokenLength;
-                                    tokenStart = yychar;
+                                    tokenStart = matchStart();
                                     tokenLength = 2;
                                     return token(TokenType.STRING, s, l);
                                  }
   
-  {StringCharacter}+             { tokenLength += yylength(); }
+  {StringCharacter}+             { extendToken(); }
 
-  \\[0-3]?{OctDigit}?{OctDigit}  { tokenLength += yylength(); }
+  \\[0-3]?{OctDigit}?{OctDigit}  { extendToken(); }
   
   /* escape sequences */
 
 
-  \\.                            { tokenLength += 2; }
+  \\[^\n]                            { tokenLength += 2; }
   {LineTerminator}               { yybegin(YYINITIAL);  }
 
 }
@@ -379,7 +372,7 @@ RegexCharacter  = [^\r\n\/]
                                     // length also includes the trailing quote
                                     int s = tokenStart;
                                     int l = tokenLength + 1;
-                                    tokenStart = yychar + 1;
+                                    tokenStart = matchStart() + 1;
                                     tokenLength = 0;
                                     return token(TokenType.STRING2, s, l);
                                  }
@@ -400,17 +393,17 @@ RegexCharacter  = [^\r\n\/]
                                     // length also includes the trailing quote
                                     int s = tokenStart;
                                     int l = tokenLength;
-                                    tokenStart = yychar;
+                                    tokenStart = matchStart();
                                     tokenLength = 2;
                                     return token(TokenType.STRING, s, l);
                                  }
 
-  \\[0-3]?{OctDigit}?{OctDigit}  { tokenLength += yylength(); }
+  \\[0-3]?{OctDigit}?{OctDigit}  { extendToken(); }
 
   /* escape sequences */
 
-  \\.                            { tokenLength += 2; }
-  .|{LineTerminator}             { tokenLength += yylength(); }
+  \\[^\n]                            { tokenLength += 2; }
+  [^]             { extendToken(); }
 
 }
 
@@ -420,19 +413,19 @@ RegexCharacter  = [^\r\n\/]
                                     // length also includes the trailing quote
                                     int s = tokenStart;
                                     int l = tokenLength + 1;
-                                    tokenStart = yychar + 1;
+                                    tokenStart = matchStart() + 1;
                                     tokenLength = 0;
                                     return token(TokenType.STRING2, s, l);
                                  }
 
-  .|\n|\r                        { tokenLength ++; }
+  [^]                        { tokenLength ++; }
 }
 
 <ML_SINGLE_STRING> {
-  \'{3}                          { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength + yylength()); }
-  \\[^\r\n]|\\{LineTerminator}  { tokenLength += yylength(); }
-  [^\\']+|\\|\'                 { tokenLength += yylength(); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  \'{3}                          { return endToken(TokenType.STRING); }
+  \\[^\r\n]|\\{LineTerminator}  { extendToken(); }
+  [^\\']+|\\|\'                 { extendToken(); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 <CHARLITERAL> {
@@ -442,12 +435,24 @@ RegexCharacter  = [^\r\n\/]
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
   
-  {SingleCharacter}+             { tokenLength += yylength(); }
+  {SingleCharacter}+             { extendToken(); }
   
   /* escape sequences */
 
-  \\.                            { tokenLength += 2; }
+  \\[^\n]                            { tokenLength += 2; }
   {LineTerminator}               { yybegin(YYINITIAL);  }
+}
+
+<BLOCK_COMMENT> {
+  "*/"                           {
+                                     yybegin(YYINITIAL);
+                                     return token(TokenType.COMMENT, tokenStart, tokenLength + 2);
+                                 }
+  [^*]+                          { extendToken(); }
+  "*"                            { tokenLength++; }
+  <<EOF>>                        {
+                                     return endTokenBefore(TokenType.COMMENT);
+                                 }
 }
 
 <JDOC> {
@@ -457,34 +462,23 @@ RegexCharacter  = [^\r\n\/]
                                  }
 
   "@"                            {
-                                     yybegin(JDOC_TAG);
-                                     int start = tokenStart;
-                                     tokenStart = yychar;
-                                     int len = tokenLength;
-                                     tokenLength = 1;
-                                     return token(TokenType.COMMENT, start, len);
+                                     return splitToken(TokenType.COMMENT, JDOC_TAG, 1);
                                  }
 
-  .|\n                           { tokenLength ++; }
+  [^]                           { tokenLength ++; }
 
 }
 
 <JDOC_TAG> {
-  ([:letter:])+ ":"?             { tokenLength += yylength(); }
+  ([:letter:])+ ":"?             { extendToken(); }
 
   "*/"                           {
                                      yybegin(YYINITIAL);
                                      return token(TokenType.COMMENT, tokenStart, tokenLength + 2);
                                  }
 
-  .|\n                           {
-                                     yybegin(JDOC);
-                                     // length also includes the trailing quote
-                                     int start = tokenStart;
-                                     tokenStart = yychar;
-                                     int len = tokenLength;
-                                     tokenLength = 1;
-                                     return token(TokenType.COMMENT2, start, len);
+  [^]                           {
+                                     return splitToken(TokenType.COMMENT2, JDOC, 1);
                                  }
 }
 
@@ -495,15 +489,15 @@ RegexCharacter  = [^\r\n\/]
                                      return token(TokenType.REGEX, tokenStart, tokenLength + 1);
                                  }
   
-  {RegexCharacter}+             { tokenLength += yylength(); }
+  {RegexCharacter}+             { extendToken(); }
   
   /* escape sequences */
 
-  \\.                            { tokenLength += 2; }
+  \\[^\n]                            { tokenLength += 2; }
   {LineTerminator}               { yybegin(YYINITIAL);  }
 }
 
 /* error fallback */
-.|\n                             {  }
+[^]                             {  }
 <<EOF>>                          { return null; }
 

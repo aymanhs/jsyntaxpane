@@ -12,7 +12,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class JsonLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -23,7 +23,7 @@ import jsyntaxpane.TokenType;
     public JsonLexer() { super(); }
 
     @Override
-    public int yychar() { return yychar; }
+    public long yychar() { return yychar; }
 %}
 
 LineTerminator = \r\n|\r|\n
@@ -36,7 +36,7 @@ Identifier = ([:letter:]|_|"$") ([:letter:]|[:digit:]|_|"$")*
 <YYINITIAL> {
     {String} / [ \t\r\n]* ":" { return token(TokenType.TYPE); }
     {String} { return token(TokenType.STRING); }
-    "\"" { tokenStart = yychar; tokenLength = yylength(); yybegin(STRING); }
+    "\"" { startToken(STRING); }
     "true"|"false"|"null" { return token(TokenType.KEYWORD); }
     {Number} { return token(TokenType.NUMBER); }
     {Identifier} { }
@@ -51,8 +51,8 @@ Identifier = ([:letter:]|_|"$") ([:letter:]|[:digit:]|_|"$")*
 }
 
 <STRING> {
-    \\[^\r\n] { tokenLength += yylength(); }
-    [^\\\"\r\n]+|\\ { tokenLength += yylength(); }
-    {LineTerminator} { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
-    <<EOF>> { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+    \\[^\r\n] { extendToken(); }
+    [^\\\"\r\n]+|\\ { extendToken(); }
+    {LineTerminator} { return endTokenBefore(TokenType.STRING); }
+    <<EOF>> { return endTokenBefore(TokenType.STRING); }
 }

@@ -13,7 +13,7 @@
  */
 package jsyntaxpane.lexers;
 
-import jsyntaxpane.Lexer;
+import jsyntaxpane.IncrementalLexer;
 import jsyntaxpane.Token;
 import jsyntaxpane.TokenType;
 import java.io.CharArrayReader;
@@ -30,11 +30,81 @@ import javax.swing.text.Segment;
  *
  * @author Ayman Al-Sairafi
  */
-public abstract class DefaultJFlexLexer implements Lexer {
+public abstract class DefaultJFlexLexer implements IncrementalLexer {
+
+    /** The only state this class reports: JFlex's initial lexical state, with no pending token. */
+    private static final Integer INITIAL = 0;
 
     protected int tokenStart;
     protected int tokenLength;
     protected int offset;
+
+    /** Pair values for the paired operators, so that matching tokens can be found. */
+    protected static final byte PARAN   = 1;
+    protected static final byte BRACKET = 2;
+    protected static final byte CURLY   = 3;
+
+    /*
+     * Multi-line tokens (block comments, strings, ...) are lexed in a JFlex state
+     * of their own while tokenStart and tokenLength accumulate the token. The four
+     * helpers below are the only things that should touch them. The lexer is only
+     * ever restartable between such tokens, where this state is unused.
+     */
+
+    /**
+     * Begins a multi-line token at the current match and switches to {@code state}.
+     */
+    protected final void startToken(int state) {
+        startToken(state, yylength());
+    }
+
+    /**
+     * Begins a multi-line token at the current match, of which only the first
+     * {@code length} characters belong to the token, and switches to {@code state}.
+     */
+    protected final void startToken(int state, int length) {
+        tokenStart = matchStart();
+        tokenLength = length;
+        yybegin(state);
+    }
+
+    /**
+     * Ends the multi-line token accumulated so far, <em>excluding</em> the current
+     * match, returns it, and immediately begins a new multi-line token of
+     * {@code newLength} characters at the current match in {@code state}. Used to
+     * cut a token in two, for example a comment at a tag inside it.
+     */
+    protected final Token splitToken(TokenType type, int state, int newLength) {
+        Token ended = token(type, tokenStart, tokenLength);
+        startToken(state, newLength);
+        return ended;
+    }
+
+    /**
+     * Adds the current match to the multi-line token being accumulated.
+     */
+    protected final void extendToken() {
+        tokenLength += yylength();
+    }
+
+    /**
+     * Ends the multi-line token <em>including</em> the current match (for example
+     * the closing quote), and returns to the initial state.
+     */
+    protected final Token endToken(TokenType type) {
+        yybegin(0);
+        return token(type, tokenStart, tokenLength + yylength());
+    }
+
+    /**
+     * Ends the multi-line token <em>before</em> the current match (for example at
+     * the end of the input, or at a line break that terminates it), and returns to
+     * the initial state.
+     */
+    protected final Token endTokenBefore(TokenType type) {
+        yybegin(0);
+        return token(type, tokenStart, tokenLength);
+    }
 
     /**
      * Helper method to create and return a new Token from of TokenType
@@ -57,36 +127,76 @@ public abstract class DefaultJFlexLexer implements Lexer {
     }
 
     /**
-     * Create and return a Token of given type.  start is obtained from {@link DefaultJFlexLexer#yychar()}
+     * Create and return a Token of given type.  start is obtained from {@link DefaultJFlexLexer#matchStart()}
      * and length from {@link DefaultJFlexLexer#yylength()}
      * offset is added to start
      */
     protected Token token(TokenType type) {
-        return new Token(type, yychar() + offset, yylength());
+        return new Token(type, matchStart() + offset, yylength());
     }
 
     /**
      * Create and return a Token of given type and pairValue.
-     * start is obtained from {@link DefaultJFlexLexer#yychar()}
+     * start is obtained from {@link DefaultJFlexLexer#matchStart()}
      * and length from {@link DefaultJFlexLexer#yylength()}
      * offset is added to start
      */
     protected Token token(TokenType type, int pairValue) {
-        return new Token(type, yychar() + offset, yylength(), (byte) pairValue);
+        return new Token(type, matchStart() + offset, yylength(), (byte) pairValue);
     }
 
     /**
      * The DefaultJFlexLexer simply calls the yylex method of a JFlex compatible
-     * Lexer and adds the tokens obtained to an ArrayList.
+     * Lexer and adds the tokens obtained to the list.
      */
     @Override
     public void parse(Segment segment, int ofst, List<Token> tokens) {
+        lex(segment, 0, INITIAL, new LexSink() {
+            @Override
+            public boolean token(Token token) {
+                tokens.add(ofst == 0 ? token
+                        : new Token(token.type(), token.start() + ofst, token.length(), token.pairValue()));
+                return true;
+            }
+
+            @Override
+            public void safePoint(int at, Object state) {
+            }
+        });
+    }
+
+    @Override
+    public Object initialState() {
+        return INITIAL;
+    }
+
+    /**
+     * Whether this lexer can be restarted at any token boundary where JFlex is
+     * back in its initial lexical state. Rather than overriding this, make the
+     * lexer extend {@link IncrementalJFlexLexer}, which documents the conditions.
+     */
+    protected boolean supportsRestart() {
+        return false;
+    }
+
+    @Override
+    public boolean isIncremental() {
+        return supportsRestart();
+    }
+
+    @Override
+    public void lex(Segment segment, int from, Object state, LexSink sink) {
+        boolean restartable = supportsRestart();
         try {
-            CharArrayReader reader = new CharArrayReader(segment.array, segment.offset, segment.count);
-            yyreset(reader);
-            this.offset = ofst;
+            yyreset(new CharArrayReader(segment.array, segment.offset + from, segment.count - from));
+            this.offset = from;
             for (Token t = yylex(); t != null; t = yylex()) {
-                tokens.add(t);
+                if (!sink.token(t)) {
+                    return;
+                }
+                if (restartable && yystate() == 0) {
+                    sink.safePoint(from + matchStart() + yylength(), INITIAL);
+                }
             }
         } catch (IOException ex) {
             Logger.getLogger(DefaultJFlexLexer.class.getName()).log(Level.SEVERE, null, ex);
@@ -126,6 +236,16 @@ public abstract class DefaultJFlexLexer implements Lexer {
     public abstract int yylength();
 
     /**
+     * Enters a lexical state. Implemented by JFlex.
+     */
+    public abstract void yybegin(int state);
+
+    /**
+     * Returns the current lexical state. Implemented by JFlex.
+     */
+    public abstract int yystate();
+
+    /**
      * Returns the text matched by the current regular expression.
      * This method is automatically implemented by JFlex lexers
      */
@@ -134,7 +254,16 @@ public abstract class DefaultJFlexLexer implements Lexer {
     /**
      * Return the char number from beginning of input stream.
      * This is NOT implemented by JFlex, so the code must be
-     * added to create this and return the private yychar field
+     * added to create this and return the private yychar field:
+     * {@code public long yychar() { return yychar; }}
      */
-    public abstract int yychar();
+    public abstract long yychar();
+
+    /**
+     * The start of the current match as a document offset (relative to this lex;
+     * {@link #token} adds the offset of a restart).
+     */
+    protected final int matchStart() {
+        return (int) yychar();
+    }
 }

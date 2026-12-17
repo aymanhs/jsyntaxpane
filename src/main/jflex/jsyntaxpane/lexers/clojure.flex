@@ -22,7 +22,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class ClojureLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -39,13 +39,10 @@ import jsyntaxpane.TokenType;
     }
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 
-    private static final byte PARAN     = 1;
-    private static final byte BRACKET   = 2;
-    private static final byte CURLY     = 3;
 
 %}
 
@@ -427,9 +424,7 @@ StringCharacter = [^\r\n\"\\]
 
   /* string literal */
   \"                             {  
-                                    yybegin(STRING); 
-                                    tokenStart = yychar; 
-                                    tokenLength = 1; 
+                                    startToken(STRING, 1); 
                                  }
 
   /* numeric literals */
@@ -465,19 +460,19 @@ StringCharacter = [^\r\n\"\\]
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
   
-  {StringCharacter}+             { tokenLength += yylength(); }
+  {StringCharacter}+             { extendToken(); }
 
-  \\[0-3]?{OctDigit}?{OctDigit}  { tokenLength += yylength(); }
+  \\[0-3]?{OctDigit}?{OctDigit}  { extendToken(); }
   
   /* escape sequences */
 
-  \\.                            { tokenLength += 2; }
-  \\                             { tokenLength += yylength(); }
-  {LineTerminator}               { tokenLength += yylength(); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  \\[^\n]                            { tokenLength += 2; }
+  \\                             { extendToken(); }
+  {LineTerminator}               { extendToken(); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 /* error fallback */
-.|\n                             {  }
+[^]                             {  }
 <<EOF>>                          { return null; }
 

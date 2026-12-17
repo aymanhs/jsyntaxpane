@@ -22,7 +22,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class PythonLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -39,13 +39,10 @@ import jsyntaxpane.TokenType;
     }
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 
-    private static final byte PARAN     = 1;
-    private static final byte BRACKET   = 2;
-    private static final byte CURLY     = 3;
 
 %}
 
@@ -273,27 +270,19 @@ StringPrefix = [rRuUbBfF] | [bB][rR] | [rR][bB] | [fF][rR] | [rR][fF]
   
   /* string literal */
   {StringPrefix}? \"{3}          {
-                                    yybegin(ML_STRING);
-                                    tokenStart = yychar;
-                                    tokenLength = yylength();
+                                    startToken(ML_STRING);
                                  }
 
   {StringPrefix}? \"             {
-                                    yybegin(STRING);
-                                    tokenStart = yychar;
-                                    tokenLength = yylength();
+                                    startToken(STRING);
                                  }
 
   {StringPrefix}? \'{3}          {
-                                    yybegin(SQML_STRING);
-                                    tokenStart = yychar;
-                                    tokenLength = yylength();
+                                    startToken(SQML_STRING);
                                  }
 
   {StringPrefix}? \'             {
-                                    yybegin(SQSTRING);
-                                    tokenStart = yychar;
-                                    tokenLength = yylength();
+                                    startToken(SQSTRING);
                                  }
 
   /* numeric literals */
@@ -331,17 +320,17 @@ StringPrefix = [rRuUbBfF] | [bB][rR] | [rR][bB] | [fF][rR] | [rR][fF]
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
   
-  {StringCharacter}+             { tokenLength += yylength(); }
+  {StringCharacter}+             { extendToken(); }
 
-  \\[0-3]?{OctDigit}?{OctDigit}  { tokenLength += yylength(); }
+  \\[0-3]?{OctDigit}?{OctDigit}  { extendToken(); }
   
   /* escape sequences */
 
-  \\{LineTerminator}             { tokenLength += yylength(); }
-  \\.                            { tokenLength += 2; }
-  \\                             { tokenLength += yylength(); }
-  {LineTerminator}               { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  \\{LineTerminator}             { extendToken(); }
+  \\[^\n]                            { tokenLength += 2; }
+  \\                             { extendToken(); }
+  {LineTerminator}               { return endTokenBefore(TokenType.STRING); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 <ML_STRING> {
@@ -351,19 +340,19 @@ StringPrefix = [rRuUbBfF] | [bB][rR] | [rR][bB] | [fF][rR] | [rR][fF]
                                      return token(TokenType.STRING, tokenStart, tokenLength + 3);
                                  }
 
-  {StringCharacter}+             { tokenLength += yylength(); }
+  {StringCharacter}+             { extendToken(); }
 
-  \\[0-3]?{OctDigit}?{OctDigit}  { tokenLength += yylength(); }
+  \\[0-3]?{OctDigit}?{OctDigit}  { extendToken(); }
 
   \"                             { tokenLength ++;  }
 
   /* escape sequences */
 
-  \\{LineTerminator}             { tokenLength += yylength(); }
-  \\.                            { tokenLength += 2; }
-  \\                             { tokenLength += yylength(); }
-  {LineTerminator}               { tokenLength += yylength(); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  \\{LineTerminator}             { extendToken(); }
+  \\[^\n]                            { tokenLength += 2; }
+  \\                             { extendToken(); }
+  {LineTerminator}               { extendToken(); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 <SQSTRING> {
@@ -373,17 +362,17 @@ StringPrefix = [rRuUbBfF] | [bB][rR] | [rR][bB] | [fF][rR] | [rR][fF]
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
 
-  {SQStringCharacter}+           { tokenLength += yylength(); }
+  {SQStringCharacter}+           { extendToken(); }
 
-  \\[0-3]?{OctDigit}?{OctDigit}  { tokenLength += yylength(); }
+  \\[0-3]?{OctDigit}?{OctDigit}  { extendToken(); }
 
   /* escape sequences */
 
-  \\{LineTerminator}             { tokenLength += yylength(); }
-  \\.                            { tokenLength += 2; }
-  \\                             { tokenLength += yylength(); }
-  {LineTerminator}               { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  \\{LineTerminator}             { extendToken(); }
+  \\[^\n]                            { tokenLength += 2; }
+  \\                             { extendToken(); }
+  {LineTerminator}               { return endTokenBefore(TokenType.STRING); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 <SQML_STRING> {
@@ -393,22 +382,22 @@ StringPrefix = [rRuUbBfF] | [bB][rR] | [rR][bB] | [fF][rR] | [rR][fF]
                                      return token(TokenType.STRING, tokenStart, tokenLength + 3);
                                  }
 
-  {SQStringCharacter}+           { tokenLength += yylength(); }
+  {SQStringCharacter}+           { extendToken(); }
 
-  \\[0-3]?{OctDigit}?{OctDigit}  { tokenLength += yylength(); }
+  \\[0-3]?{OctDigit}?{OctDigit}  { extendToken(); }
 
   \'                             { tokenLength ++;  }
 
   /* escape sequences */
 
-  \\{LineTerminator}             { tokenLength += yylength(); }
-  \\.                            { tokenLength += 2; }
-  \\                             { tokenLength += yylength(); }
-  {LineTerminator}               { tokenLength += yylength(); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  \\{LineTerminator}             { extendToken(); }
+  \\[^\n]                            { tokenLength += 2; }
+  \\                             { extendToken(); }
+  {LineTerminator}               { extendToken(); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 /* error fallback */
-.|\n                             {  }
+[^]                             {  }
 <<EOF>>                          { return null; }
 

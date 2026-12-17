@@ -21,6 +21,7 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
@@ -61,26 +62,49 @@ public class SyntaxDocument extends PlainDocument {
         propSupport = new PropertyChangeSupport(this);
 	}
 
-	/*
-	 * Parse the entire document and return list of tokens that do not already
-	 * exist in the tokens list.  There may be overlaps, and replacements,
-	 * which we will cleanup later.
-	 *
-	 * @return list of tokens that do not exist in the tokens field
+	/** Safe points of an {@link IncrementalLexer}, or null when the lexer is not incremental. */
+	private SafePoints safePoints;
+	/** Lines before an edit that are re-lexed in case a token there depends on text after it. */
+	private static final int RESTART_BACKUP_LINES = 2;
+	/** Edits larger than this fraction of the document are simply lexed in full. */
+	private static final int FULL_LEX_DIVISOR = 2;
+
+	/** Statistics of the last parse, for tests and benchmarks. */
+	boolean lastParseIncremental;
+	int lastLexedFrom;
+
+	private IncrementalLexer incrementalLexer() {
+		return lexer instanceof IncrementalLexer il && il.isIncremental() ? il : null;
+	}
+
+	/**
+	 * Lexes the entire document and replaces the token list.
 	 */
 	private void parse() {
 		// if we have no lexer, then we must have no tokens...
 		if (lexer == null) {
 			tokens = null;
+			safePoints = null;
 			return;
 		}
 		List<Token> toks = new ArrayList<Token>(getLength() / 10);
 		long ts = System.nanoTime();
 		int len = getLength();
+		lastParseIncremental = false;
+		lastLexedFrom = 0;
 		try {
 			Segment seg = new Segment();
 			getText(0, getLength(), seg);
-			lexer.parse(seg, 0, toks);
+			IncrementalLexer il = incrementalLexer();
+			if (il == null) {
+				safePoints = null;
+				lexer.parse(seg, 0, toks);
+			} else {
+				Object start = il.initialState();
+				Collector collector = new Collector(seg, toks, 0, start);
+				il.lex(seg, 0, start, collector);
+				safePoints = collector.points;
+			}
 		} catch (BadLocationException ex) {
 			log.log(Level.SEVERE, null, ex);
 		} finally {
@@ -92,6 +116,139 @@ public class SyntaxDocument extends PlainDocument {
 		}
 	}
 
+	/**
+	 * Updates the tokens after the text in [offset, offset + removed) was replaced
+	 * by {@code inserted} characters. With an {@link IncrementalLexer}, only the
+	 * text from an earlier safe point until the lexer is back in step with the
+	 * old tokens is lexed again.
+	 */
+	private void reparse(int offset, int removed, int inserted) {
+		IncrementalLexer il = incrementalLexer();
+		int len = getLength();
+		if (il == null || tokens == null || safePoints == null || safePoints.size() == 0
+				|| removed + inserted > Math.max(4096, len / FULL_LEX_DIVISOR)) {
+			parse();
+			return;
+		}
+		try {
+			Segment seg = new Segment();
+			getText(0, len, seg);
+			// restart a couple of lines above the edit, at a safe point
+			int back = getParagraphElement(offset).getStartOffset();
+			for (int i = 0; i < RESTART_BACKUP_LINES && back > 0; i++) {
+				back = getParagraphElement(back - 1).getStartOffset();
+			}
+			int restart = Math.max(0, safePoints.lowerBound(back) - 1);
+			int restartOffset = safePoints.offset(restart);
+			Object restartState = safePoints.state(restart);
+
+			int delta = inserted - removed;
+			Collector collector = new Collector(seg, new ArrayList<Token>(), restartOffset, restartState);
+			collector.resync = new Resync(offset + inserted, delta, safePoints, safePoints.lowerBound(offset + removed));
+			long ts = System.nanoTime();
+			il.lex(seg, restartOffset, restartState, collector);
+
+			int firstToken = firstTokenFrom(restartOffset);
+			int tailToken;
+			int tailPoint;
+			if (collector.resyncPoint >= 0) {
+				tailPoint = collector.resyncPoint;
+				tailToken = firstTokenFrom(safePoints.offset(tailPoint));
+			} else {
+				tailPoint = safePoints.size();
+				tailToken = tokens.size();
+			}
+			tokens.subList(firstToken, tailToken).clear();
+			tokens.addAll(firstToken, collector.tokens);
+			safePoints.replace(restart, tailPoint, collector.points);
+			if (delta != 0 && collector.resyncPoint >= 0) {
+				int from = firstToken + collector.tokens.size();
+				for (int i = from; i < tokens.size(); i++) {
+					Token t = tokens.get(i);
+					tokens.set(i, new Token(t.type(), t.start() + delta, t.length(), t.pairValue()));
+				}
+				safePoints.shift(restart + collector.points.size(), delta);
+			}
+			lastParseIncremental = true;
+			lastLexedFrom = restartOffset;
+			if (log.isLoggable(Level.FINEST)) {
+				log.finest(String.format("Re-lexed from %d in %d us, %d new tokens\n",
+					restartOffset, (System.nanoTime() - ts) / 1000, collector.tokens.size()));
+			}
+		} catch (BadLocationException | RuntimeException ex) {
+			log.log(Level.FINE, "Incremental lexing failed, lexing in full", ex);
+			parse();
+		}
+	}
+
+	/** Index of the first token starting at or after the offset. */
+	private int firstTokenFrom(int offset) {
+		int low = 0;
+		int high = tokens.size();
+		while (low < high) {
+			int mid = (low + high) >>> 1;
+			if (tokens.get(mid).start() < offset) {
+				low = mid + 1;
+			} else {
+				high = mid;
+			}
+		}
+		return low;
+	}
+
+	/** Where the lexing of an edit may stop because the old tokens are valid again. */
+	private record Resync(int newEditEnd, int delta, SafePoints old, int firstOldIndex) {
+	}
+
+	/** Gathers tokens and a thinned-out set of safe points (the first one on each line). */
+	private static final class Collector implements IncrementalLexer.LexSink {
+		final Segment text;
+		final List<Token> tokens;
+		final SafePoints points = new SafePoints();
+		Resync resync;
+		int resyncPoint = -1;
+		private int scanned;
+		private boolean lineBreakSeen;
+
+		Collector(Segment text, List<Token> tokens, int from, Object state) {
+			this.text = text;
+			this.tokens = tokens;
+			this.scanned = from;
+			points.add(from, state);
+		}
+
+		@Override
+		public boolean token(Token token) {
+			if (resyncPoint >= 0) {
+				return false;
+			}
+			tokens.add(token);
+			return true;
+		}
+
+		@Override
+		public void safePoint(int offset, Object state) {
+			if (resync != null && offset >= resync.newEditEnd()) {
+				int old = resync.old().indexOf(offset - resync.delta());
+				if (old >= resync.firstOldIndex() && Objects.equals(state, resync.old().state(old))) {
+					resyncPoint = old;
+					return;
+				}
+			}
+			for (int i = scanned; i < offset; i++) {
+				if (text.array[text.offset + i] == '\n') {
+					lineBreakSeen = true;
+					break;
+				}
+			}
+			scanned = offset;
+			if (lineBreakSeen) {
+				points.add(offset, state);
+				lineBreakSeen = false;
+			}
+		}
+	}
+
 	@Override
 	protected void fireChangedUpdate(DocumentEvent e) {
 		parse();
@@ -100,13 +257,13 @@ public class SyntaxDocument extends PlainDocument {
 
 	@Override
 	protected void fireInsertUpdate(DocumentEvent e) {
-		parse();
+		reparse(e.getOffset(), 0, e.getLength());
 		super.fireInsertUpdate(e);
 	}
 
 	@Override
 	protected void fireRemoveUpdate(DocumentEvent e) {
-		parse();
+		reparse(e.getOffset(), e.getLength(), 0);
 		super.fireRemoveUpdate(e);
 	}
 

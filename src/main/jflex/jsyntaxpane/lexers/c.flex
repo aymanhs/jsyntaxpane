@@ -29,7 +29,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class CLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -38,16 +38,14 @@ import jsyntaxpane.TokenType;
 
 %{
 
+
     public CLexer() {
         super();
     }
 
-    private static final byte PARAN     = 1;
-    private static final byte BRACKET   = 2;
-    private static final byte CURLY     = 3;
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 %}
@@ -253,17 +251,17 @@ ModernFloat = (({Digits} "." {Digits}? | "." {Digits}) ([eE] [+-]? {Digits})? |
 
 
   {Comment}   	{ return token(TokenType.COMMENT); }
-  "/*" { tokenStart = yychar; tokenLength = yylength(); yybegin(BLOCK_COMMENT); }
+  "/*" { startToken(BLOCK_COMMENT); }
 
 }
 
 <BLOCK_COMMENT> {
-  "*/" { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength + yylength()); }
-  [^*]+|"*" { tokenLength += yylength(); }
-  <<EOF>> { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength); }
+  "*/" { return endToken(TokenType.COMMENT); }
+  [^*]+|"*" { extendToken(); }
+  <<EOF>> { return endTokenBefore(TokenType.COMMENT); }
 }
 
 
 /* error fallback */
-.|\n                             {  }
+[^]                             {  }
 <<EOF>>                          { return null; }

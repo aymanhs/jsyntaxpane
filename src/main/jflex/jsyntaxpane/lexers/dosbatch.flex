@@ -22,7 +22,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class DOSBatchLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -40,7 +40,7 @@ import jsyntaxpane.TokenType;
     }
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 %}
@@ -157,7 +157,7 @@ Parameter = "%~" [a-zA-Z$:_]* [0-9a-zA-Z] | "%" [:digit:]+
 
   /* comments */
   {Comment}                      { return token(TokenType.COMMENT); }
-  . | {LineTerminator}           { /* skip */ }
+  [^]           { /* skip */ }
 }
 
 <ECHO_TEXT> {
@@ -166,4 +166,4 @@ Parameter = "%~" [a-zA-Z$:_]* [0-9a-zA-Z] | "%" [:digit:]+
   [^%!\r\n]+|"%"|"!"    { return token(TokenType.STRING); }
   {LineTerminator}       { yybegin(YYINITIAL) ; }
 }
-<<EOF>>                          { return null; }
+<<EOF>>                          { return null; }

@@ -22,7 +22,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class LuaLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -39,13 +39,10 @@ import jsyntaxpane.TokenType;
     }
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 
-    private static final byte PARAN     = 1;
-    private static final byte BRACKET   = 2;
-    private static final byte CURLY     = 3;
     private static final byte ENDBLOCK  = 4;
     private static final byte REPEATBLOCK = 5;
 
@@ -159,29 +156,21 @@ StringCharacter2 = [^\r\n\'\\]
 
   {LongStart}				     {
                                    longType = TokenType.STRING;
-                                   yybegin(LONGSTRING);
-                                   tokenStart = yychar;
-                                   tokenLength = yylength();
+                                   startToken(LONGSTRING);
                                    longLen = tokenLength;
                                  }
 
   "--"							 {
-                                   yybegin(COMMENT);
-                                   tokenStart = yychar;
-                                   tokenLength = yylength();
+                                   startToken(COMMENT);
                                  }
 
 
   /* string literal */
   \"                             {  
-                                    yybegin(STRING1);
-                                    tokenStart = yychar; 
-                                    tokenLength = 1; 
+                                    startToken(STRING1, 1); 
                                  }
   \'                             {
-                                    yybegin(STRING2);
-                                    tokenStart = yychar;
-                                    tokenLength = 1;
+                                    startToken(STRING2, 1);
                                  }
 
   /* numeric literals */
@@ -204,7 +193,7 @@ StringCharacter2 = [^\r\n\'\\]
 <LONGSTRING> {
 	{LongEnd}                    {
                                      if (longLen == yylength()) {
-										tokenLength += yylength();
+										extendToken();
 	                                    yybegin(YYINITIAL);
                                         return token(longType, tokenStart, tokenLength);
 									 } else {
@@ -213,8 +202,8 @@ StringCharacter2 = [^\r\n\'\\]
                                      }
 
 	                             }
-    {LineTerminator}			 { tokenLength += yylength(); }	                             
-    .                            { tokenLength++; }
+    {LineTerminator}			 { extendToken(); }	                             
+    [^\n]                            { tokenLength++; }
 	<<EOF>>	             		{
 									yybegin(YYINITIAL);
                                     return token(longType, tokenStart, tokenLength);
@@ -225,22 +214,20 @@ StringCharacter2 = [^\r\n\'\\]
 	{LongStart}			         {
 	                               longType = TokenType.COMMENT;
                                    yybegin(LONGSTRING);
-                                   tokenLength += yylength();
+                                   extendToken();
                                    longLen = yylength();
 								}
 
 	{LineTerminator}			{
-									yybegin(YYINITIAL);
-                                    return token(TokenType.COMMENT, tokenStart, tokenLength);
+									return endTokenBefore(TokenType.COMMENT);
 								}
 
-	.							{
+	[^\n]							{
 								   yybegin(LINECOMMENT);
-								   tokenLength += yylength();
+								   extendToken();
 								}
 	<<EOF>>	             		{
-									yybegin(YYINITIAL);
-                                    return token(TokenType.COMMENT, tokenStart, tokenLength);
+									return endTokenBefore(TokenType.COMMENT);
 								}
 
 }
@@ -248,14 +235,13 @@ StringCharacter2 = [^\r\n\'\\]
 <LINECOMMENT> {
 	{LineTerminator}			{
 									yybegin(YYINITIAL);
-									tokenLength += yylength();
+									extendToken();
                                     return token(TokenType.COMMENT, tokenStart, tokenLength);
 								}
-    {LineTerminator}			 { tokenLength += yylength(); }
-    .                            { tokenLength++; }
+    {LineTerminator}			 { extendToken(); }
+    [^\n]                            { tokenLength++; }
 	<<EOF>>	             		{
-									yybegin(YYINITIAL);
-                                    return token(TokenType.COMMENT, tokenStart, tokenLength);
+									return endTokenBefore(TokenType.COMMENT);
 								}
 }
 
@@ -266,15 +252,14 @@ StringCharacter2 = [^\r\n\'\\]
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
   
-  {StringCharacter1}+             { tokenLength += yylength(); }
+  {StringCharacter1}+             { extendToken(); }
 
   /* escape sequences */
 
-  \\.                            { tokenLength += 2; }
+  \\[^\n]                            { tokenLength += 2; }
   {LineTerminator}               { yybegin(YYINITIAL);  }
 	<<EOF>>	             		{
-									yybegin(YYINITIAL);
-                                    return token(TokenType.STRING, tokenStart, tokenLength);
+									return endTokenBefore(TokenType.STRING);
 								}
 }
 
@@ -285,19 +270,18 @@ StringCharacter2 = [^\r\n\'\\]
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
 
-  {StringCharacter2}+             { tokenLength += yylength(); }
+  {StringCharacter2}+             { extendToken(); }
 
   /* escape sequences */
 
-  \\.                            { tokenLength += 2; }
+  \\[^\n]                            { tokenLength += 2; }
   {LineTerminator}               { yybegin(YYINITIAL);  }
 	<<EOF>>	             		{
-									yybegin(YYINITIAL);
-                                    return token(TokenType.STRING, tokenStart, tokenLength);
+									return endTokenBefore(TokenType.STRING);
 								}
 }
 
 /* error fallback */
-.|\n                             {  }
+[^]                             {  }
 <<EOF>>                          { return null; }
 

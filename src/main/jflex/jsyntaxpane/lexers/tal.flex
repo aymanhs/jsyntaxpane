@@ -21,7 +21,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class TALLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -39,7 +39,7 @@ import jsyntaxpane.TokenType;
     }
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 %}
@@ -161,6 +161,6 @@ SingleCharacter = [^\r\n\'\\]
 
 
 /* error fallback */
-.|\n                             {  }
+[^]                             {  }
 <<EOF>>                          { return null; }
 

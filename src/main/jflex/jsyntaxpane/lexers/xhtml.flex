@@ -39,7 +39,7 @@ import jsyntaxpane.TokenType;
     }
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 
@@ -404,6 +404,6 @@ SQuoteStringChar = [^\r\n\']
 
 <YYINITIAL,TAG,INSTR,CDATA,COMMENT> {
 /* error fallback */
-   .|\n                          {  }
+   [^]                          {  }
    <<EOF>>                       { return null; }
 }

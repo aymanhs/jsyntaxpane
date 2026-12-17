@@ -21,7 +21,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class SqlLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -33,12 +33,13 @@ import jsyntaxpane.TokenType;
     /**
      * Default constructor is needed as we will always call the yyreset
      */
+
     public SqlLexer() {
         super();
     }
 
     @Override
-    public int yychar() {
+    public long yychar() {
         return yychar;
     }
 
@@ -331,14 +332,10 @@ Reserved =
 
   /* string literal */
   \"                             {
-                                    yybegin(DQ_STRING);
-                                    tokenStart = yychar;
-                                    tokenLength = 1;
+                                    startToken(DQ_STRING, 1);
                                  }
   \'                             {
-                                    yybegin(SQ_STRING);
-                                    tokenStart = yychar;
-                                    tokenLength = 1;
+                                    startToken(SQ_STRING, 1);
                                  }
 
   /* numeric literals */
@@ -350,7 +347,7 @@ Reserved =
 
   /* comments */
   {Comment}                      { return token(TokenType.COMMENT); }
-  "/*"                           { tokenStart = yychar; tokenLength = yylength(); yybegin(BLOCK_COMMENT); }
+  "/*"                           { startToken(BLOCK_COMMENT); }
 
   /* whitespace */
   {WhiteSpace}+                  { /* skip */ }
@@ -361,39 +358,39 @@ Reserved =
 }
 
 <DQ_STRING> {
-  {StringCharacter}+             { tokenLength += yylength(); }
+  {StringCharacter}+             { extendToken(); }
   \"\"                           { tokenLength += 2; }
-  \\.                            { tokenLength += 2; }
-  \\                             { tokenLength += yylength(); }
-  {LineTerminator}               { tokenLength += yylength(); }
+  \\[^\n]                            { tokenLength += 2; }
+  \\                             { extendToken(); }
+  {LineTerminator}               { extendToken(); }
   \"                             {
                                      yybegin(YYINITIAL);
                                      // length also includes the trailing quote
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 <SQ_STRING> {
-  {SingleCharacter}+             { tokenLength += yylength(); }
+  {SingleCharacter}+             { extendToken(); }
   \'\'                           { tokenLength += 2; }
-  \\.                            { tokenLength += 2; }
-  \\                             { tokenLength += yylength(); }
-  {LineTerminator}               { tokenLength += yylength(); }
+  \\[^\n]                            { tokenLength += 2; }
+  \\                             { extendToken(); }
+  {LineTerminator}               { extendToken(); }
   \'                             {
                                      yybegin(YYINITIAL);
                                      // length also includes the trailing quote
                                      return token(TokenType.STRING, tokenStart, tokenLength + 1);
                                  }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.STRING, tokenStart, tokenLength); }
+  <<EOF>>                        { return endTokenBefore(TokenType.STRING); }
 }
 
 <BLOCK_COMMENT> {
-  "*/"                           { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength + yylength()); }
-  [^*]+|"*"                     { tokenLength += yylength(); }
-  <<EOF>>                        { yybegin(YYINITIAL); return token(TokenType.COMMENT, tokenStart, tokenLength); }
+  "*/"                           { return endToken(TokenType.COMMENT); }
+  [^*]+|"*"                     { extendToken(); }
+  <<EOF>>                        { return endTokenBefore(TokenType.COMMENT); }
 }
 /* error fallback */
-.|\n                             {  }
+[^]                             {  }
 <<EOF>>                          { return null; }
 

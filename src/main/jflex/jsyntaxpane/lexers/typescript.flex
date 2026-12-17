@@ -30,7 +30,7 @@ import jsyntaxpane.TokenType;
     public TypeScriptLexer() { super(); }
 
     @Override
-    public int yychar() { return yychar; }
+    public long yychar() { return yychar; }
 
     @Override
     public void parse(Segment segment, int offset, List<Token> tokens) {
@@ -97,15 +97,15 @@ RegexLiteral = "/" {RegexFirst} {RegexRest}* "/" [:letter:]*
     {Identifier} { return code(TokenType.IDENTIFIER, false); }
     {Number} { return code(TokenType.NUMBER, false); }
     "//" [^\r\n]* { return token(TokenType.COMMENT); }
-    "/*" { tokenStart = yychar; tokenLength = yylength(); yybegin(BLOCK_COMMENT); }
+    "/*" { startToken(BLOCK_COMMENT); }
     {RegexLiteral} {
         if (regexAllowed) return code(TokenType.REGEX, false);
         yypushback(yylength() - 1);
         return code(TokenType.OPERATOR, true);
     }
-    "\"" { tokenStart = yychar; tokenLength = yylength(); yybegin(STRING); }
-    "'" { tokenStart = yychar; tokenLength = yylength(); yybegin(SINGLE_STRING); }
-    "`" { tokenStart = yychar; tokenLength = yylength(); expressionDepths.clear(); yybegin(TEMPLATE); }
+    "\"" { startToken(STRING); }
+    "'" { startToken(SINGLE_STRING); }
+    "`" { tokenStart = matchStart(); tokenLength = yylength(); expressionDepths.clear(); yybegin(TEMPLATE); }
     "(" { return pair(1); }
     ")" { return pair(-1); }
     "[" { return pair(2); }
@@ -124,65 +124,65 @@ RegexLiteral = "/" {RegexFirst} {RegexRest}* "/" [:letter:]*
 }
 
 <STRING, SINGLE_STRING> {
-    \\([^\r\n]|{LineTerminator}) { tokenLength += yylength(); }
-    [^\\\"'\r\n]+ { tokenLength += yylength(); }
-    "\"" { if (yystate() == STRING) return finish(TokenType.STRING); tokenLength += yylength(); }
-    "'" { if (yystate() == SINGLE_STRING) return finish(TokenType.STRING); tokenLength += yylength(); }
-    \\ { tokenLength += yylength(); }
+    \\([^\r\n]|{LineTerminator}) { extendToken(); }
+    [^\\\"'\r\n]+ { extendToken(); }
+    "\"" { if (yystate() == STRING) return finish(TokenType.STRING); extendToken(); }
+    "'" { if (yystate() == SINGLE_STRING) return finish(TokenType.STRING); extendToken(); }
+    \\ { extendToken(); }
     {LineTerminator} { return unfinished(TokenType.STRING); }
     <<EOF>> { return unfinished(TokenType.STRING); }
 }
 
 <BLOCK_COMMENT> {
     "*/" { return finish(TokenType.COMMENT); }
-    [^*]+|"*" { tokenLength += yylength(); }
+    [^*]+|"*" { extendToken(); }
     <<EOF>> { return unfinished(TokenType.COMMENT); }
 }
 
 <TEMPLATE> {
-    "\\${" { tokenLength += yylength(); }
-    "\${" { tokenLength += yylength(); expressionDepths.push(1); yybegin(EXPR); }
-    \\([^\r\n]|{LineTerminator}) { tokenLength += yylength(); }
+    "\\${" { extendToken(); }
+    "\${" { extendToken(); expressionDepths.push(1); yybegin(EXPR); }
+    \\([^\r\n]|{LineTerminator}) { extendToken(); }
     "`" {
-        tokenLength += yylength();
+        extendToken();
         if (expressionDepths.isEmpty()) {
             yybegin(YYINITIAL); regexAllowed = false;
             return token(TokenType.STRING, tokenStart, tokenLength);
         }
         yybegin(EXPR);
     }
-    [^\\`$]+|"$"|\\ { tokenLength += yylength(); }
+    [^\\`$]+|"$"|\\ { extendToken(); }
     <<EOF>> { return unfinished(TokenType.STRING); }
 }
 
 <EXPR> {
-    "\"" { tokenLength += yylength(); yybegin(EXPR_STRING); }
-    "'" { tokenLength += yylength(); yybegin(EXPR_SINGLE_STRING); }
-    "`" { tokenLength += yylength(); yybegin(TEMPLATE); }
-    "//" [^\r\n]* { tokenLength += yylength(); }
-    "/*" { tokenLength += yylength(); yybegin(EXPR_COMMENT); }
-    {RegexLiteral} { tokenLength += yylength(); }
-    "{" { tokenLength += yylength(); expressionDepths.push(expressionDepths.pop() + 1); }
+    "\"" { extendToken(); yybegin(EXPR_STRING); }
+    "'" { extendToken(); yybegin(EXPR_SINGLE_STRING); }
+    "`" { extendToken(); yybegin(TEMPLATE); }
+    "//" [^\r\n]* { extendToken(); }
+    "/*" { extendToken(); yybegin(EXPR_COMMENT); }
+    {RegexLiteral} { extendToken(); }
+    "{" { extendToken(); expressionDepths.push(expressionDepths.pop() + 1); }
     "}" {
-        tokenLength += yylength();
+        extendToken();
         int depth = expressionDepths.pop() - 1;
         if (depth == 0) yybegin(TEMPLATE);
         else expressionDepths.push(depth);
     }
-    [^] { tokenLength += yylength(); }
+    [^] { extendToken(); }
     <<EOF>> { return unfinished(TokenType.STRING); }
 }
 
 <EXPR_STRING, EXPR_SINGLE_STRING> {
-    \\([^\r\n]|{LineTerminator}) { tokenLength += yylength(); }
-    "\"" { tokenLength += yylength(); if (yystate() == EXPR_STRING) yybegin(EXPR); }
-    "'" { tokenLength += yylength(); if (yystate() == EXPR_SINGLE_STRING) yybegin(EXPR); }
-    [^\\\"']+|\\ { tokenLength += yylength(); }
+    \\([^\r\n]|{LineTerminator}) { extendToken(); }
+    "\"" { extendToken(); if (yystate() == EXPR_STRING) yybegin(EXPR); }
+    "'" { extendToken(); if (yystate() == EXPR_SINGLE_STRING) yybegin(EXPR); }
+    [^\\\"']+|\\ { extendToken(); }
     <<EOF>> { return unfinished(TokenType.STRING); }
 }
 
 <EXPR_COMMENT> {
-    "*/" { tokenLength += yylength(); yybegin(EXPR); }
-    [^*]+|"*" { tokenLength += yylength(); }
+    "*/" { extendToken(); yybegin(EXPR); }
+    [^*]+|"*" { extendToken(); }
     <<EOF>> { return unfinished(TokenType.STRING); }
 }
