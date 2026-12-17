@@ -17,7 +17,7 @@
 
 ## Tooling
 
-- [ ] Add CI (`.github/workflows`): `mvn -B verify` on JDK 21 and 25, headless.
+- [ ] Add CI (`.github/workflows`): `mvn -B verify` on JDK 21 and 25, headless. (`release.yml` already builds and publishes a GitHub release on a `v*` tag.)
 - [ ] Delete the NetBeans `.form` files if they're no longer used.
 - [x] Enabled `-Xlint:all -Werror` (excluding the noisy `serial`, `this-escape`, `missing-explicit-ctor`, `module`, `exports`, `requires-transitive-automatic`, `fallthrough` (generated lexers) and `auxiliaryclass`); fixed all raw-type, unchecked and deprecation warnings. Added `.github/dependabot.yml` (Maven, weekly).
 - [x] ~~Review `commons-lang3`~~: not applicable. It is not a dependency (the `3.8` I saw was FlatLaf's version, optional). Nothing to do.
