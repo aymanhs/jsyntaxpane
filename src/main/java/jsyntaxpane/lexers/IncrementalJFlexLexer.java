@@ -21,15 +21,17 @@ package jsyntaxpane.lexers;
  * <p>A lexer may extend this instead of {@link DefaultJFlexLexer} when, at every
  * token boundary where JFlex is in its initial state ({@code YYINITIAL}):
  * <ul>
- * <li>it keeps no state outside the JFlex lexical state (no nesting depth, no
- *     "previous token" flags, no indentation); multi-line tokens must use a
+ * <li>it keeps no state outside the JFlex lexical state, except what
+ *     {@code hiddenState()} saves (nesting depth, "previous token" flags and
+ *     indentation inside multi-line tokens must live in JFlex states); multi-line tokens must use a
  *     lexical state and the {@code startToken}, {@code extendToken} and
  *     {@code endToken} helpers;</li>
  * <li>no token depends on text arbitrarily far after it (no {@code ~"*&#47;"}
  *     "up to" rules; use a state, so an unterminated construct runs to the end
  *     of the text);</li>
- * <li>no rule uses {@code ^}, because a restart cannot tell that it is at the
- *     start of a line;</li>
+ * <li>no rule uses {@code ^} (extend {@link LineStartJFlexLexer} if one does);
+ *     state kept outside JFlex that matters at a token boundary is exposed with
+ *     {@code hiddenState()} / {@code restoreHiddenState()};</li>
  * <li>look-ahead rules look at most a couple of lines ahead.</li>
  * </ul>
  * Whether this holds is checked by {@code IncrementalLexingTest}, which edits

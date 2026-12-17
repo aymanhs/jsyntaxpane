@@ -22,7 +22,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class PropertiesLexer
-%extends DefaultJFlexLexer
+%extends LineStartJFlexLexer
 %final
 %unicode
 %char
@@ -42,6 +42,9 @@ import jsyntaxpane.TokenType;
     public long yychar() {
         return yychar;
     }
+
+    @Override
+    protected void setAtLineStart(boolean atLineStart) { zzAtBOL = atLineStart; }
 %}
 
 WhiteSpace = [ \t\f]

@@ -14,7 +14,7 @@ import javax.swing.text.Segment;
 
 %public
 %class YamlLexer
-%extends DefaultJFlexLexer
+%extends LineStartJFlexLexer
 %final
 %unicode
 %char
@@ -31,10 +31,16 @@ import javax.swing.text.Segment;
     public long yychar() { return yychar; }
 
     @Override
-    public void parse(Segment segment, int offset, List<Token> tokens) {
-        lineIndent = 0;
+    protected void setAtLineStart(boolean atLineStart) { zzAtBOL = atLineStart; }
+
+    // lineIndent is the only state kept outside JFlex at a safe point (blockIndent is only read in BLOCK)
+    @Override
+    protected int hiddenState() { return lineIndent; }
+
+    @Override
+    protected void restoreHiddenState(int hidden) {
+        lineIndent = hidden;
         blockIndent = 0;
-        super.parse(segment, offset, tokens);
     }
 %}
 

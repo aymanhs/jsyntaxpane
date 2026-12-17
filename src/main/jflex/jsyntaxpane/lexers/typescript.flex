@@ -16,7 +16,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class TypeScriptLexer
-%extends DefaultJFlexLexer
+%extends IncrementalJFlexLexer
 %final
 %unicode
 %char
@@ -32,11 +32,15 @@ import jsyntaxpane.TokenType;
     @Override
     public long yychar() { return yychar; }
 
+    // regexAllowed is the only state kept outside JFlex at a safe point (0 = allowed, the start state);
+    // expressionDepths is only used inside template states
     @Override
-    public void parse(Segment segment, int offset, List<Token> tokens) {
-        regexAllowed = true;
+    protected int hiddenState() { return regexAllowed ? 0 : 1; }
+
+    @Override
+    protected void restoreHiddenState(int hidden) {
+        regexAllowed = hidden == 0;
         expressionDepths.clear();
-        super.parse(segment, offset, tokens);
     }
 
     private Token code(TokenType type, boolean nextRegexAllowed) {

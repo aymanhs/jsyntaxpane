@@ -184,18 +184,66 @@ public abstract class DefaultJFlexLexer implements IncrementalLexer {
         return supportsRestart();
     }
 
+    /**
+     * Whether rules use {@code ^}. JFlex then needs to know, on a restart, whether
+     * the restart offset is at the start of a line, and safe points record it.
+     * See {@link LineStartJFlexLexer}.
+     */
+    protected boolean usesLineStart() {
+        return false;
+    }
+
+    /**
+     * State the lexer keeps outside JFlex that affects later tokens (for example
+     * "a '/' here starts a regex"), as a non-negative int, 0 meaning the state at
+     * the start of a text. It is recorded with every safe point and passed to
+     * {@link #restoreHiddenState} when a lexing run restarts there.
+     */
+    protected int hiddenState() {
+        return 0;
+    }
+
+    /** Restores what {@link #hiddenState()} returned; also called with 0 at the start of a text. */
+    protected void restoreHiddenState(int hidden) {
+    }
+
+    /** Tells JFlex whether the next match starts a line ({@code zzAtBOL}). */
+    protected void setAtLineStart(boolean atLineStart) {
+    }
+
+    /** True if JFlex would consider {@code at} the beginning of a line. */
+    private static boolean isLineStart(Segment segment, int at) {
+        if (at <= 0) {
+            return true;
+        }
+        char[] a = segment.array;
+        int base = segment.offset;
+        return switch (a[base + at - 1]) {
+            case '\n', '\u000B', '\u000C', '\u0085', '\u2028', '\u2029' -> true;
+            case '\r' -> at < segment.count && a[base + at] != '\n';
+            default -> false;
+        };
+    }
+
     @Override
     public void lex(Segment segment, int from, Object state, LexSink sink) {
         boolean restartable = supportsRestart();
         try {
             yyreset(new CharArrayReader(segment.array, segment.offset + from, segment.count - from));
             this.offset = from;
+            int saved = state instanceof Integer i ? i : 0;
+            restoreHiddenState(saved >> 1);
+            if (usesLineStart() && from > 0) {
+                setAtLineStart(isLineStart(segment, from));
+            }
             for (Token t = yylex(); t != null; t = yylex()) {
                 if (!sink.token(t)) {
                     return;
                 }
                 if (restartable && yystate() == 0) {
-                    sink.safePoint(from + matchStart() + yylength(), INITIAL);
+                    int at = from + matchStart() + yylength();
+                    int midLine = usesLineStart() && !isLineStart(segment, at) ? 1 : 0;
+                    sink.safePoint(at, (hiddenState() << 1) | midLine);
                 }
             }
         } catch (IOException ex) {

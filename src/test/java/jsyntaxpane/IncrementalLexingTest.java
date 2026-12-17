@@ -24,7 +24,7 @@ public class IncrementalLexingTest {
         "1.5e3", "`", "\"\"\"", "\u00e9", "#", "$", "/**", " * ", "x = y;\n", "if (a) {\n", "}\n", "\"str\"", "'c'",
         "/*---", "/***/", "/**/", "${", "`${a}`", "\\`", "R\"x(", ")x\"", "#include <a>\n", "=>", "/ab+/g",
         "SELECT * FROM t;\n", "-- c\n", "val ", "def ", "%%\n", "%state ", "<<EOF>>", "~", "\"\"\"\n",
-        "'''", "--[[", "]]", "--[==[", "]==]", "[[", "=begin\n", "=end\n", "<<EOF\n", "EOF\n", "$(", "`", "echo ", "rem ", "@echo off\n", "%x%", ";; c\n", "#_", "{\"a\": 1}", "\"k\" :", "match x:\n", "if ", "fi\n", "do ", "done\n", "end\n", "def f():\n", "r\"", ":sym", "!c!", "r#\"", "\"#", "fn ", "(:", ":)", "map ", "\"\"\"\n", "$x", "${a}", "/* /* ", "*/ */", "let ", "<a>", "</a>", "<b x=\"1\"", "/>", "<!--", "-->", "<![CDATA[", "]]>", "<?xml ", "?>", "<!doctype html>", "&amp;", "&#12;", "<div class=\"c\">", "</div>", "<p ",
+        "'''", "--[[", "]]", "--[==[", "]==]", "[[", "=begin\n", "=end\n", "<<EOF\n", "EOF\n", "$(", "`", "echo ", "rem ", "@echo off\n", "%x%", ";; c\n", "#_", "{\"a\": 1}", "\"k\" :", "match x:\n", "if ", "fi\n", "do ", "done\n", "end\n", "def f():\n", "r\"", ":sym", "!c!", "r#\"", "\"#", "fn ", "(:", ":)", "map ", "\"\"\"\n", "$x", "${a}", "/* /* ", "*/ */", "let ", "<a>", "</a>", "<b x=\"1\"", "/>", "<!--", "-->", "<![CDATA[", "]]>", "<?xml ", "?>", "<!doctype html>", "&amp;", "&#12;", "<div class=\"c\">", "</div>", "<p ", "key=value\n", "key : v \\\n", "# c\n", "! c\n", "  indent: 1\n", "- item\n", "a: |\n", "  text\n", "```\n", "~~~", "# h\n", "> q\n", "* li ", "**b**", "`c`", "[l](u)", "<!-- ", " --> ", "x / 2 / y", "/re/g", ") / 2", "`${", "}`", "type T = ",
     };
 
     @Test
@@ -38,7 +38,7 @@ public class IncrementalLexingTest {
         assertFalse(incremental.isEmpty(), "no lexer supports incremental lexing");
         for (String name : incremental) {
             for (long seed = 1; seed <= 6; seed++) {
-                fuzz(name, () -> newLexer(name), seed, seedText(seed));
+                fuzz(name, () -> newLexer(name), seed, languageSeed(name) + seedText(seed));
             }
         }
     }
@@ -117,6 +117,17 @@ public class IncrementalLexingTest {
         assertTokensEqualFullLex(() -> newLexer("Java"), doc);
         doc.insertString(doc.getLineStartOffset(1500), "*/", null);
         assertTokensEqualFullLex(() -> newLexer("Java"), doc);
+    }
+
+    /** Sample text for lexers whose syntax looks nothing like the Java seed. */
+    private static String languageSeed(String name) {
+        return switch (name) {
+            case "Yaml" -> "a: 1\nlist:\n  - x: |\n      block\n      more\n    y: 'q'\n# c\nb: >-\n  folded\nc: [1, 2]\n";
+            case "Markdown" -> "# Title\n\n> quote\n- item **bold** `code`\n\n```java\nint a;\n```\n<!-- c\n -->\n[l](u)\n";
+            case "Properties" -> "# c\nkey=value\nlong = a \\\n  b\n! x\nk2 : v\n";
+            case "TypeScript" -> "const a = 1 / 2 / 3;\nlet r = /ab+/g;\nlet s = `x${a + `y${b}`}z`;\nfunction f(x) { return x / 2; }\n";
+            default -> "";
+        };
     }
 
     private static String seedText(long seed) throws Exception {

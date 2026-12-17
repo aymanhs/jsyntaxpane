@@ -12,7 +12,7 @@ import jsyntaxpane.TokenType;
 
 %public
 %class MarkdownLexer
-%extends DefaultJFlexLexer
+%extends LineStartJFlexLexer
 %final
 %unicode
 %char
@@ -27,6 +27,9 @@ import jsyntaxpane.TokenType;
 
     @Override
     public long yychar() { return yychar; }
+
+    @Override
+    protected void setAtLineStart(boolean atLineStart) { zzAtBOL = atLineStart; }
 
     private Token finish(TokenType type) {
         yybegin(YYINITIAL);
