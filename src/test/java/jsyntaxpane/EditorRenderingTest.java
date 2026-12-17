@@ -17,6 +17,8 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.Window;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -347,12 +349,16 @@ public class EditorRenderingTest {
             });
             Robot robot = new Robot();
             robot.waitForIdle();
+            awaitStablePositions(frames);
+            assumeWindowPlacementHonored(frames[0], 30, 30);
             SwingUtilities.invokeAndWait(() -> assertDialogCenteredOn(editors[0], frames[0]));
             SwingUtilities.invokeAndWait(() -> {
                 Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
                 frames[0].setLocation(screen.x + 100, screen.y + 150);
             });
             robot.waitForIdle();
+            awaitStablePositions(frames);
+            assumeWindowPlacementHonored(frames[0], 100, 150);
             SwingUtilities.invokeAndWait(() -> assertDialogCenteredOn(editors[0], frames[0]));
             SwingUtilities.invokeAndWait(() -> assertDialogCenteredOn(editors[1], frames[1]));
         } finally {
@@ -360,6 +366,32 @@ public class EditorRenderingTest {
                 if (frames[0] != null) frames[0].dispose();
                 if (frames[1] != null) frames[1].dispose();
             });
+        }
+    }
+
+    /** Wayland compositors (WSLg) ignore client-requested window positions; the test means nothing there. */
+    private static void assumeWindowPlacementHonored(JFrame frame, int dx, int dy) throws Exception {
+        Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        Point[] actual = new Point[1];
+        SwingUtilities.invokeAndWait(() -> actual[0] = frame.getLocationOnScreen());
+        Assumptions.assumeTrue(Math.abs(actual[0].x - (screen.x + dx)) <= 2 && Math.abs(actual[0].y - (screen.y + dy)) <= 2,
+                "the window manager does not honour requested window positions");
+    }
+
+    /** Window managers (WSLg in particular) move windows asynchronously; wait until they stop moving. */
+    private static void awaitStablePositions(JFrame[] frames) throws Exception {
+        List<Point> last = List.of();
+        int stable = 0;
+        for (int i = 0; i < 60 && stable < 4; i++) {
+            List<Point> now = new ArrayList<>();
+            SwingUtilities.invokeAndWait(() -> {
+                for (JFrame frame : frames) {
+                    now.add(frame.getLocation());
+                }
+            });
+            stable = now.equals(last) ? stable + 1 : 0;
+            last = now;
+            Thread.sleep(100);
         }
     }
 
