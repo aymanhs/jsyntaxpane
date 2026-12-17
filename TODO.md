@@ -19,8 +19,8 @@
 
 - [ ] Add CI (`.github/workflows`): `mvn -B verify` on JDK 21 and 25, headless.
 - [ ] Delete the NetBeans `.form` files if they're no longer used.
-- [ ] Enable `-Xlint:all -Werror`; add Dependabot or `versions:display-plugin-updates`.
-- [ ] Review the `commons-lang3` 3.8 dependency (2018); the JDK may cover the few methods used.
+- [x] Enabled `-Xlint:all -Werror` (excluding the noisy `serial`, `this-escape`, `missing-explicit-ctor`, `module`, `exports`, `requires-transitive-automatic`, `fallthrough` (generated lexers) and `auxiliaryclass`); fixed all raw-type, unchecked and deprecation warnings. Added `.github/dependabot.yml` (Maven, weekly).
+- [x] ~~Review `commons-lang3`~~: not applicable. It is not a dependency (the `3.8` I saw was FlatLaf's version, optional). Nothing to do.
 
 ## Suggested order
 

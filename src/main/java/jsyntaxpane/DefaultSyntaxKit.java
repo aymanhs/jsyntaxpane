@@ -654,8 +654,8 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 			return CONFIGS.get(kit);
 		} else {
 			// recursive call until we read the Super duper DefaultSyntaxKit
-			Class superKit = kit.getSuperclass();
 			@SuppressWarnings("unchecked")
+			Class<? extends DefaultSyntaxKit> superKit = (Class<? extends DefaultSyntaxKit>) kit.getSuperclass();
 			Configuration defaults = getConfig(superKit);
 			Configuration mine = new Configuration(kit, defaults);
 			loadConfig(mine, kit);

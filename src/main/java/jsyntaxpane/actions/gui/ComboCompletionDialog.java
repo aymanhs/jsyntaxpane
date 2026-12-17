@@ -144,7 +144,7 @@ public class ComboCompletionDialog
 
     jTxtItem = new javax.swing.JTextField();
     jScrollPane1 = new javax.swing.JScrollPane();
-    jLstItems = new javax.swing.JList();
+    jLstItems = new javax.swing.JList<>();
 
     setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
     setResizable(false);
@@ -237,7 +237,7 @@ public class ComboCompletionDialog
 	}//GEN-LAST:event_jLstItemsMouseClicked
 
   // Variables declaration - do not modify//GEN-BEGIN:variables
-  private javax.swing.JList jLstItems;
+  private javax.swing.JList<String> jLstItems;
   private javax.swing.JScrollPane jScrollPane1;
   private javax.swing.JTextField jTxtItem;
   // End of variables declaration//GEN-END:variables

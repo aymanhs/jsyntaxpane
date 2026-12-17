@@ -73,7 +73,7 @@ public class SyntaxStyles {
      * styles you provide.
      */
     public void mergeStyles(Properties styles) {
-        for (Map.Entry e : styles.entrySet()) {
+        for (Map.Entry<Object, Object> e : styles.entrySet()) {
             String tokenType = e.getKey().toString();
             String style = e.getValue().toString();
             try {

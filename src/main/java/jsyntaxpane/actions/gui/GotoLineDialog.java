@@ -54,7 +54,7 @@ public class GotoLineDialog
   // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
   private void initComponents() {
 
-    jCmbLineNumbers = new javax.swing.JComboBox();
+    jCmbLineNumbers = new javax.swing.JComboBox<>();
     jBtnOk = new javax.swing.JButton();
 
     java.util.ResourceBundle bundle = java.util.ResourceBundle.getBundle("jsyntaxpane/Bundle"); // NOI18N
@@ -107,7 +107,7 @@ public class GotoLineDialog
         if (line != null) {
             try {
                 int lineNr = Integer.parseInt(line.toString());
-                ActionUtils.insertIntoCombo(jCmbLineNumbers, line);
+                ActionUtils.insertIntoCombo(jCmbLineNumbers, line.toString());
                 ActionUtils.setCaretPosition(text.get(), lineNr, 0);
                 setVisible(false);
             } catch (NumberFormatException ex) {
@@ -129,7 +129,7 @@ public class GotoLineDialog
 
   // Variables declaration - do not modify//GEN-BEGIN:variables
   private javax.swing.JButton jBtnOk;
-  private javax.swing.JComboBox jCmbLineNumbers;
+  private javax.swing.JComboBox<String> jCmbLineNumbers;
   // End of variables declaration//GEN-END:variables
 
     /**

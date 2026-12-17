@@ -282,17 +282,18 @@ public class ActionUtils {
      *
 	 * @param item the item to insert. if it's null, then nothing is inserted
 	 */
-	public static void insertIntoCombo(JComboBox combo, Object item) {
+	@SuppressWarnings("unchecked")
+	public static <E> void insertIntoCombo(JComboBox<E> combo, E item) {
 		if(item == null) {
 			return;
 		}
-		MutableComboBoxModel model = (MutableComboBoxModel) combo.getModel();
+		MutableComboBoxModel<E> model = (MutableComboBoxModel<E>) combo.getModel();
 		if (model.getSize() == 0) {
 			model.insertElementAt(item, 0);
 			return;
 		}
 
-		Object o = model.getElementAt(0);
+		E o = model.getElementAt(0);
 		if (o.equals(item)) {
 			return;
 		}

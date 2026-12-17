@@ -9,6 +9,8 @@ Unreleased (2.0.0-SNAPSHOT)
     * Run unit tests on the classpath (the module descriptor stays covered by ModulePathTest) and make the Go to Line test respect screen clamping
     * Use pattern matching, switch expressions, lambdas, StringBuilder, and ArrayList in place of legacy constructs
     * Release the document read lock in a finally block in getUncommentedText and drop redundant synchronization
+    * Build with -Xlint:all -Werror; use generics for Swing combo boxes and lists, and Class<?>/Constructor<?> in reflection helpers
+    * Add Configuration.putAll(Properties)
     * Migrate the test suite to JUnit 6 (Jupiter)
     * Load configured action, component, and kit classes through the context class loader first
     * Log errors instead of printing stack traces and writing to System.out/err

@@ -133,7 +133,7 @@ public class ResourceCleanupTest {
     }
 
     private static URL resource(String name, String content, AtomicBoolean closed) throws Exception {
-        return new URL(null, name, new URLStreamHandler() {
+        return URL.of(java.net.URI.create(name), new URLStreamHandler() {
             @Override
             protected URLConnection openConnection(URL url) {
                 return new URLConnection(url) {

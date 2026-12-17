@@ -143,7 +143,7 @@ public class LargeDocumentBenchmark {
                 onEdt(() -> {
                     Element element = editor[0].getDocument().getDefaultRootElement().getElement(line);
                     editor[0].setCaretPosition(element.getStartOffset());
-                    editor[0].scrollRectToVisible(editor[0].modelToView(element.getStartOffset()));
+                    editor[0].scrollRectToVisible(editor[0].modelToView2D(element.getStartOffset()).getBounds());
                 });
                 if (prototype != null || incremental != null) {
                     viewportPreparation[position] = measure(() -> {
@@ -166,7 +166,7 @@ public class LargeDocumentBenchmark {
                         Element element = editor[0].getDocument().getDefaultRootElement().getElement(line);
                         offset[0] = element.getStartOffset();
                         editor[0].setCaretPosition(offset[0]);
-                        editor[0].scrollRectToVisible(editor[0].modelToView(offset[0]));
+                        editor[0].scrollRectToVisible(editor[0].modelToView2D(offset[0]).getBounds());
                     });
                     edits[position][sample] = measure(() -> {
                         editor[0].replaceSelection("x");
@@ -254,7 +254,7 @@ public class LargeDocumentBenchmark {
     private static int viewportLimit(JEditorPane editor) {
         Rectangle visible = editor.getVisibleRect();
         assertTrue(visible.width > 0 && visible.height > 0, "The prototype requires a visible viewport");
-        int bottom = editor.viewToModel(new Point(visible.x, visible.y + Math.max(0, visible.height - 1)));
+        int bottom = editor.viewToModel2D(new Point(visible.x, visible.y + Math.max(0, visible.height - 1)));
         assertTrue(bottom >= 0, "The visible viewport must map to the document");
         Element root = editor.getDocument().getDefaultRootElement();
         int line = root.getElementIndex(Math.max(bottom, editor.getCaretPosition()));

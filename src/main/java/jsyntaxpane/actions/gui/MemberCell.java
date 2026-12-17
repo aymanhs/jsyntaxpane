@@ -42,13 +42,13 @@ import jsyntaxpane.util.ReflectUtils;
 abstract class MemberCell extends JPanel {
     static final Logger LOG = Logger.getLogger(MemberCell.class.getName());
 
-    private final JList list;
+    private final JList<?> list;
     private final boolean isSelected;
     private final Color backColor;
     private final Member member;
-    private final Class theClass;
+    private final Class<?> theClass;
 
-    public MemberCell(JList list, boolean isSelected, Color backColor, Member member, Class clazz) {
+    public MemberCell(JList<?> list, boolean isSelected, Color backColor, Member member, Class<?> clazz) {
         super();
         this.list = list;
         this.isSelected = isSelected;
@@ -149,7 +149,7 @@ class MethodCell extends MemberCell {
 
     private final Method method;
 
-    public MethodCell(JList list, boolean isSelected, Color backColor, Method method, Class clazz) {
+    public MethodCell(JList<?> list, boolean isSelected, Color backColor, Method method, Class<?> clazz) {
         super(list, isSelected, backColor, method, clazz);
         this.method = method;
     }
@@ -184,7 +184,7 @@ class FieldCell extends MemberCell {
 
     private final Field field;
 
-    public FieldCell(JList list, boolean isSelected, Color backColor, Field field, Class clazz) {
+    public FieldCell(JList<?> list, boolean isSelected, Color backColor, Field field, Class<?> clazz) {
         super(list, isSelected, backColor, field, clazz);
         this.field = field;
     }
@@ -220,9 +220,9 @@ class FieldCell extends MemberCell {
  */
 class ConstructorCell extends MemberCell {
 
-    private final Constructor cons;
+    private final Constructor<?> cons;
 
-    public ConstructorCell(JList list, boolean isSelected, Color backColor, Constructor cons, Class clazz) {
+    public ConstructorCell(JList<?> list, boolean isSelected, Color backColor, Constructor<?> cons, Class<?> clazz) {
         super(list, isSelected, backColor, cons, clazz);
         this.cons = cons;
     }

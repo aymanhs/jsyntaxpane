@@ -113,6 +113,7 @@ public final class SyntaxStyle {
      * @param startOffset - starting offset of the text in the document >= 0 
      * @return
      */
+    @SuppressWarnings("deprecation") // legacy int-based drawing kept for compatibility
     public int drawText(Segment segment, int x, int y,
             Graphics graphics, TabExpander e, int startOffset) {
         graphics.setFont(graphics.getFont().deriveFont(getFontStyle()));

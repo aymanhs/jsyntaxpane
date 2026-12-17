@@ -43,7 +43,7 @@ public class FindDialogsTest {
                 frame.setSize(900, 250);
                 frame.setVisible(true);
                 for (String language : new String[]{"cs", "fr", "es", "pt", "ru"}) {
-                    Locale.setDefault(new Locale(language));
+                    Locale.setDefault(Locale.of(language));
                     ResourceBundle bundle = ResourceBundle.getBundle("jsyntaxpane.Bundle");
                     QuickFindDialog dialog = new QuickFindDialog(editor, DocumentSearchData.getFromEditor(editor));
                     try {

@@ -126,8 +126,8 @@ public class ReplaceDialog extends javax.swing.JDialog
     jChkIgnoreCase = new javax.swing.JCheckBox();
     jLblReplace = new javax.swing.JLabel();
     jTglHighlight = new javax.swing.JToggleButton();
-    jCmbReplace = new javax.swing.JComboBox();
-    jCmbFind = new javax.swing.JComboBox();
+    jCmbReplace = new javax.swing.JComboBox<>();
+    jCmbFind = new javax.swing.JComboBox<>();
     jBtnReplace = new javax.swing.JButton();
 
     java.util.ResourceBundle bundle = java.util.ResourceBundle.getBundle("jsyntaxpane/Bundle"); // NOI18N
@@ -319,8 +319,8 @@ public class ReplaceDialog extends javax.swing.JDialog
   private javax.swing.JCheckBox jChkIgnoreCase;
   private javax.swing.JCheckBox jChkRegex;
   private javax.swing.JCheckBox jChkWrap;
-  private javax.swing.JComboBox jCmbFind;
-  private javax.swing.JComboBox jCmbReplace;
+  private javax.swing.JComboBox<String> jCmbFind;
+  private javax.swing.JComboBox<String> jCmbReplace;
   private javax.swing.JLabel jLblFind;
   private javax.swing.JLabel jLblReplace;
   private javax.swing.JToggleButton jTglHighlight;

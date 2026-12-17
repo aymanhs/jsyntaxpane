@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -43,7 +44,7 @@ public class Configuration implements Map<String, String> {
     /**
      * Our Class for the configuration
      */
-    Class clazz;
+    Class<?> clazz;
     /**
      * The properties we have, excluding the parents defaults
      */
@@ -56,7 +57,7 @@ public class Configuration implements Map<String, String> {
      * @param theClass
      * @param parent
      */
-    public Configuration(Class theClass, Configuration parent) {
+    public Configuration(Class<?> theClass, Configuration parent) {
         this(theClass);
         this.parent = parent;
     }
@@ -65,7 +66,7 @@ public class Configuration implements Map<String, String> {
      * Creates an empty Configuration
      * @param theClass
      */
-    public Configuration(Class theClass) {
+    public Configuration(Class<?> theClass) {
         super();
         this.clazz = theClass;
     }
@@ -207,13 +208,21 @@ public class Configuration implements Map<String, String> {
         }
     }
 
-    @SuppressWarnings("unchecked")
     @Override
-	public void putAll(Map config) {
+    public void putAll(Map<? extends String, ? extends String> config) {
         if (props == null) {
             props = new HashMap<String, String>();
         }
         props.putAll(config);
+    }
+
+    /**
+     * Adds every String property of the given Properties to this configuration.
+     */
+    public void putAll(Properties config) {
+        for (String name : config.stringPropertyNames()) {
+            put(name, config.getProperty(name));
+        }
     }
 
     /**

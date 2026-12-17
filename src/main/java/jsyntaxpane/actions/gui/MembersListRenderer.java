@@ -31,7 +31,7 @@ class MembersListRenderer extends DefaultListCellRenderer {
     }
 
     @Override
-    public Component getListCellRendererComponent(final JList list, Object value, final int index,
+    public Component getListCellRendererComponent(final JList<?> list, Object value, final int index,
             final boolean isSelected, boolean cellHasFocus) {
         Color back = (index % 2 == 1) ? list.getBackground() : evensColor;
         if (value instanceof Method method) {

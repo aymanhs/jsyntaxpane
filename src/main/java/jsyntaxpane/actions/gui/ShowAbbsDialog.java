@@ -38,7 +38,7 @@ public class ShowAbbsDialog
 	public ShowAbbsDialog(JEditorPane parent, Map<String, String> abbs) {
 		super(SwingUtilities.getWindowAncestor(parent), ModalityType.APPLICATION_MODAL);
 		initComponents();
-		Object[] abbsList = abbs.keySet().toArray();
+		String[] abbsList = abbs.keySet().toArray(new String[0]);
 		Arrays.sort(abbsList);
 		jLstAbbs.setListData(abbsList);
 		this.abbs = abbs;
@@ -59,7 +59,7 @@ public class ShowAbbsDialog
 
     jSplitPane1 = new javax.swing.JSplitPane();
     jScrollPane1 = new javax.swing.JScrollPane();
-    jLstAbbs = new javax.swing.JList();
+    jLstAbbs = new javax.swing.JList<>();
     jScrollPane2 = new javax.swing.JScrollPane();
     jEdtAbbr = new javax.swing.JEditorPane();
 
@@ -123,7 +123,7 @@ public class ShowAbbsDialog
 
   // Variables declaration - do not modify//GEN-BEGIN:variables
   private javax.swing.JEditorPane jEdtAbbr;
-  private javax.swing.JList jLstAbbs;
+  private javax.swing.JList<String> jLstAbbs;
   private javax.swing.JScrollPane jScrollPane1;
   private javax.swing.JScrollPane jScrollPane2;
   private javax.swing.JSplitPane jSplitPane1;

@@ -77,7 +77,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 		jEdtTest.addPropertyChangeListener("document", e -> applyIndentPreference((Document) e.getNewValue()));
 		applyIndentPreference(jEdtTest.getDocument());
 		initBookmarks();
-		jCmbLangs.setModel(new DefaultComboBoxModel(DefaultSyntaxKit.getContentTypes()));
+		jCmbLangs.setModel(new DefaultComboBoxModel<>(DefaultSyntaxKit.getContentTypes()));
 		// jEdtTest.setContentType(jCmbLangs.getItemAt(0).toString());
 		jCmbLangs.setSelectedItem("text/java");
 		caretMonitor = new CaretMonitor(jEdtTest, lblCaretPos);
@@ -218,7 +218,7 @@ public class SyntaxTester extends javax.swing.JFrame {
     jScrollPane1 = new javax.swing.JScrollPane();
     jEdtTest = new javax.swing.JEditorPane();
     lblToken = new javax.swing.JLabel();
-    jCmbLangs = new javax.swing.JComboBox();
+    jCmbLangs = new javax.swing.JComboBox<>();
 
     setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
     java.util.ResourceBundle bundle = java.util.ResourceBundle.getBundle("jsyntaxpane/Bundle"); // NOI18N
@@ -444,7 +444,7 @@ public class SyntaxTester extends javax.swing.JFrame {
   // Variables declaration - do not modify//GEN-BEGIN:variables
   private javax.swing.JToggleButton darkToggle;
   private javax.swing.JButton jButtonLoadFile;
-  private javax.swing.JComboBox jCmbLangs;
+  private javax.swing.JComboBox<String> jCmbLangs;
   private javax.swing.JEditorPane jEdtTest;
   private javax.swing.JPanel jPanel1;
   private javax.swing.JScrollPane jScrollPane1;

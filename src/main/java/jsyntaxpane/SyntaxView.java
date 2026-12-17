@@ -74,6 +74,7 @@ public class SyntaxView extends PlainView {
     }
 
     @Override
+    @SuppressWarnings("deprecation") // int-based PlainView API still has to be honoured
     protected int drawUnselectedText(Graphics graphics, int x, int y, int p0,
             int p1) {
         return (int) drawUnselectedText((Graphics2D) graphics, (float) x, (float) y, p0, p1);
@@ -141,6 +142,7 @@ public class SyntaxView extends PlainView {
     }
 
     @Override
+    @SuppressWarnings("deprecation") // int-based PlainView API still has to be honoured
     protected int drawSelectedText(Graphics graphics, int x, int y, int p0, int p1)
             throws BadLocationException {
         if (singleColorSelect) {

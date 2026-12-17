@@ -53,7 +53,7 @@ import jsyntaxpane.TokenType;
  */
 public class SimpleRegexLexer implements Lexer {
 
-    public SimpleRegexLexer(Map props) {
+    public SimpleRegexLexer(Map<?, ?> props) {
         putPatterns(props);
     }
 
@@ -91,7 +91,7 @@ public class SimpleRegexLexer implements Lexer {
         return this;
     }
 
-    public SimpleRegexLexer putPatterns(Map props) {
+    public SimpleRegexLexer putPatterns(Map<?, ?> props) {
         for (Object key : props.keySet()) {
             TokenType t = TokenType.valueOf(key.toString());
             patterns.put(t, Pattern.compile(props.get(key).toString()));

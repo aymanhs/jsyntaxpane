@@ -142,8 +142,8 @@ public class ReflectCompletionDialog
 
         jTxtItem = new javax.swing.JTextField();
         jScrollPane1 = new javax.swing.JScrollPane();
-        jLstItems = new javax.swing.JList();
-        jCmbClassName = new javax.swing.JComboBox();
+        jLstItems = new javax.swing.JList<>();
+        jCmbClassName = new javax.swing.JComboBox<>();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setName("CompletionDialog"); // NOI18N
@@ -168,7 +168,7 @@ public class ReflectCompletionDialog
         jScrollPane1.setViewportView(jLstItems);
 
         jCmbClassName.setEditable(true);
-        jCmbClassName.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "Object", "String" }));
+        jCmbClassName.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Object", "String" }));
         jCmbClassName.addItemListener(new java.awt.event.ItemListener() {
             public void itemStateChanged(java.awt.event.ItemEvent evt) {
                 jCmbClassNameItemStateChanged(evt);
@@ -311,8 +311,8 @@ public class ReflectCompletionDialog
 		}
 	}
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JComboBox jCmbClassName;
-    private javax.swing.JList jLstItems;
+    private javax.swing.JComboBox<String> jCmbClassName;
+    private javax.swing.JList<Member> jLstItems;
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JTextField jTxtItem;
     // End of variables declaration//GEN-END:variables

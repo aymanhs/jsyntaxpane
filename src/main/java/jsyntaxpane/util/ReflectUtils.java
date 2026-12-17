@@ -37,7 +37,7 @@ public class ReflectUtils {
      * @param list
      * @return number of methods added
      */
-    public static int addMethods(Class aClass, List<Member> list) {
+    public static int addMethods(Class<?> aClass, List<Member> list) {
         Method[] methods = aClass.getMethods();
         for (Method m : methods) {
             list.add(m);
@@ -51,7 +51,7 @@ public class ReflectUtils {
      * @param list
      * @return number of methods added
      */
-    public static int addStaticMethods(Class aClass, List<Member> list) {
+    public static int addStaticMethods(Class<?> aClass, List<Member> list) {
         Method[] methods = aClass.getMethods();
         for (Method m : methods) {
             if (Modifier.isStatic(m.getModifiers())) {
@@ -67,7 +67,7 @@ public class ReflectUtils {
      * @param list
      * @return number of fields added
      */
-    public static int addStaticFields(Class aClass, List<Member> list) {
+    public static int addStaticFields(Class<?> aClass, List<Member> list) {
         Field[] fields = aClass.getFields();
         for (Field f : fields) {
             if (Modifier.isStatic(f.getModifiers())) {
@@ -83,7 +83,7 @@ public class ReflectUtils {
      * @param list
      * @return number of fields added
      */
-    public static int addFields(Class aClass, List<Member> list) {
+    public static int addFields(Class<?> aClass, List<Member> list) {
         Field[] fields = aClass.getFields();
         for (Field f : fields) {
             list.add(f);
@@ -97,9 +97,9 @@ public class ReflectUtils {
      * @param list
      * @return number of constructors added
      */
-    public static int addConstrcutors(Class aClass, List<Member> list) {
-        Constructor[] constructors = aClass.getConstructors();
-        for (Constructor c : constructors) {
+    public static int addConstrcutors(Class<?> aClass, List<Member> list) {
+        Constructor<?>[] constructors = aClass.getConstructors();
+        for (Constructor<?> c : constructors) {
             list.add(c);
         }
         return constructors.length;
@@ -111,7 +111,7 @@ public class ReflectUtils {
      * @param c Constructor
      * @return
      */
-    public static String getJavaCallString(Constructor c) {
+    public static String getJavaCallString(Constructor<?> c) {
         StringBuilder call = new StringBuilder();
         call.append(c.getDeclaringClass().getSimpleName());
         addParamsString(call, c.getParameterTypes());
@@ -138,10 +138,10 @@ public class ReflectUtils {
      * @param params
      * @return
      */
-    public static StringBuilder addParamsString(StringBuilder call, Class[] params) {
+    public static StringBuilder addParamsString(StringBuilder call, Class<?>[] params) {
         call.append("(");
         boolean firstArg = true;
-        for (Class arg : params) {
+        for (Class<?> arg : params) {
             if (firstArg) {
                 firstArg = false;
             } else {
@@ -158,7 +158,7 @@ public class ReflectUtils {
      * @param aClass
      * @return
      */
-    public static String[] getMethodCalls(Class aClass) {
+    public static String[] getMethodCalls(Class<?> aClass) {
         String[] methods = new String[aClass.getMethods().length];
         int i = 0;
         for (Method method : aClass.getMethods()) {
@@ -172,11 +172,11 @@ public class ReflectUtils {
      * @param aClass
      * @return
      */
-    public static String[] getConstructorCalls(Class aClass) {
-        Constructor[] constructors = aClass.getConstructors();
+    public static String[] getConstructorCalls(Class<?> aClass) {
+        Constructor<?>[] constructors = aClass.getConstructors();
         String[] cons = new String[constructors.length];
         int i = 0;
-        for (Constructor c : constructors) {
+        for (Constructor<?> c : constructors) {
             cons[i++] = getJavaCallString(c);
         }
         return cons;
@@ -188,7 +188,7 @@ public class ReflectUtils {
      * @param params
      * @return
      */
-    public static String getParamsString(Class[] params) {
+    public static String getParamsString(Class<?>[] params) {
         StringBuilder sb = new StringBuilder();
         addParamsString(sb, params);
         return sb.toString();

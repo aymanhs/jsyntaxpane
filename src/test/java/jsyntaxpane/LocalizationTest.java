@@ -40,7 +40,7 @@ public class LocalizationTest {
             assertEquals(LINE_TITLE[i], translation.getProperty("GotoLineDialog.title"), language);
             assertEquals(IGNORE_CASE[i], translation.getProperty("QuickFindDialog.jChkIgnoreCase.text"), language);
 
-            Locale locale = new Locale(language);
+            Locale locale = Locale.of(language);
             ResourceBundle bundle = ResourceBundle.getBundle("jsyntaxpane.Bundle", locale,
                     ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
             assertEquals(locale, bundle.getLocale());
@@ -53,7 +53,7 @@ public class LocalizationTest {
             assertEquals("2/5", new MessageFormat(bundle.getString("QuickFindDialog.MatchCount"), locale)
                     .format(new Object[]{2, 5}));
         }
-        ResourceBundle fallback = ResourceBundle.getBundle("jsyntaxpane.Bundle", new Locale("zz"),
+        ResourceBundle fallback = ResourceBundle.getBundle("jsyntaxpane.Bundle", Locale.of("zz"),
                 ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
         assertEquals(base.getProperty("DocumentSearchData.Find"), fallback.getString("DocumentSearchData.Find"));
     }
@@ -70,7 +70,7 @@ public class LocalizationTest {
             assertEquals(javaKeys.stringPropertyNames(),
                     readConfig("syntaxkits/javasyntaxkit/config_" + language + ".properties").stringPropertyNames(), language);
 
-            Locale locale = new Locale(language, "ZZ");
+            Locale locale = Locale.of(language, "ZZ");
             Properties config = JarServiceProvider.readProperties(DEFAULT_CONFIG, locale);
             assertEquals(FIND[i], config.getProperty("Action.find.MenuText"));
             assertEquals(english.getProperty("Action.find"), config.getProperty("Action.find"));
@@ -82,7 +82,7 @@ public class LocalizationTest {
     @Test
     public void configurationResourcesAreClosedAfterReading() throws Exception {
         AtomicBoolean closed = new AtomicBoolean();
-        URL resource = new URL(null, "test:config", new URLStreamHandler() {
+        URL resource = URL.of(java.net.URI.create("test:config"), new URLStreamHandler() {
             @Override
             protected URLConnection openConnection(URL url) {
                 return new URLConnection(url) {

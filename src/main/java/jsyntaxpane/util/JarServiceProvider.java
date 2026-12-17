@@ -216,7 +216,7 @@ public class JarServiceProvider {
 	public static List<String> readLines(String url) {
 		InputStream is = findResource(url);
 		if (is == null) {
-			return Collections.EMPTY_LIST;
+			return Collections.emptyList();
 		}
 		List<String> lines = new ArrayList<String>();
 		try {
