@@ -21,6 +21,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Toolkit;
+import java.awt.geom.Line2D;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.logging.Level;
@@ -43,6 +44,7 @@ public class SyntaxView extends PlainView {
     private final Color rightMarginColor;
     private final SyntaxStyles lightStyles;
     private final SyntaxStyles darkStyles;
+    private final boolean legacyUnselectedOverride;
 
     /**
      * Construct a new view using the given configuration and prefix given
@@ -59,6 +61,7 @@ public class SyntaxView extends PlainView {
                 0);
         lightStyles = SyntaxStyles.read(config, false);
         darkStyles = SyntaxStyles.read(config, true);
+        legacyUnselectedOverride = hasLegacyUnselectedOverride(getClass());
     }
 
     /**
@@ -73,7 +76,13 @@ public class SyntaxView extends PlainView {
     @Override
     protected int drawUnselectedText(Graphics graphics, int x, int y, int p0,
             int p1) {
-        setRenderingHits((Graphics2D) graphics);
+        return (int) drawUnselectedText((Graphics2D) graphics, (float) x, (float) y, p0, p1);
+    }
+
+    @Override
+    protected float drawUnselectedText(Graphics2D graphics, float x, float y, int p0,
+            int p1) {
+        setRenderingHits(graphics);
         SyntaxStyles styles = currentStyles();
         SyntaxStyle DEFAULT_STYLE = styles.getStyle(TokenType.DEFAULT);
         Font saveFont = graphics.getFont();
@@ -83,10 +92,7 @@ public class SyntaxView extends PlainView {
         // Draw the right margin first, if needed.  This way the text overlays
         // the margin
         if (rightMarginColumn > 0) {
-            int m_x = rightMarginColumn * graphics.getFontMetrics().charWidth('m');
-            int h = graphics.getFontMetrics().getHeight();
-            graphics.setColor(rightMarginColor);
-            graphics.drawLine(m_x, y, m_x, y - h);
+            drawRightMargin(graphics, y);
         }
         try {
             // Colour the parts
@@ -99,7 +105,7 @@ public class SyntaxView extends PlainView {
                 // it in the default type
                 if (start < t.start()) {
                     doc.getText(start, t.start() - start, segment);
-                    x = DEFAULT_STYLE.drawText(segment, x, y, graphics, this, start);
+                    x = DEFAULT_STYLE.drawText2D(segment, x, y, graphics, this, start);
                 }
                 // t and s are the actual start and length of what we should
                 // put on the screen.  assume these are the whole token....
@@ -117,13 +123,13 @@ public class SyntaxView extends PlainView {
                     l = p1 - s;
                 }
                 doc.getText(s, l, segment);
-                x = styles.drawText(segment, x, y, graphics, this, t);
+                x = styles.drawText2D(segment, x, y, graphics, this, t);
                 start = t.end();
             }
             // now for any remaining text not tokenized:
             if (start < p1) {
                 doc.getText(start, p1 - start, segment);
-                x = DEFAULT_STYLE.drawText(segment, x, y, graphics, this, start);
+                x = DEFAULT_STYLE.drawText2D(segment, x, y, graphics, this, start);
             }
         } catch (BadLocationException ex) {
             log.log(Level.SEVERE, "Requested: " + ex.offsetRequested(), ex);
@@ -139,15 +145,53 @@ public class SyntaxView extends PlainView {
             throws BadLocationException {
         if (singleColorSelect) {
             if (rightMarginColumn > 0) {
-                int m_x = rightMarginColumn * graphics.getFontMetrics().charWidth('m');
-                int h = graphics.getFontMetrics().getHeight();
-                graphics.setColor(rightMarginColor);
-                graphics.drawLine(m_x, y, m_x, y - h);
+                drawRightMargin((Graphics2D) graphics, y);
             }
             return super.drawSelectedText(graphics, x, y, p0, p1);
-        } else {
-            return drawUnselectedText(graphics, x, y, p0, p1);
         }
+        return drawUnselectedText(graphics, x, y, p0, p1);
+    }
+
+    @Override
+    protected float drawSelectedText(Graphics2D graphics, float x, float y, int p0, int p1)
+            throws BadLocationException {
+        if (singleColorSelect) {
+            if (rightMarginColumn > 0) {
+                drawRightMargin(graphics, y);
+            }
+            return super.drawSelectedText(graphics, x, y, p0, p1);
+        }
+        if (legacyUnselectedOverride) {
+            return drawUnselectedText((Graphics) graphics, (int) x, (int) y, p0, p1);
+        }
+        return drawUnselectedText(graphics, x, y, p0, p1);
+    }
+
+    private void drawRightMargin(Graphics2D graphics, float y) {
+        int x = rightMarginColumn * graphics.getFontMetrics().charWidth('m');
+        int height = graphics.getFontMetrics().getHeight();
+        graphics.setColor(rightMarginColor);
+        graphics.draw(new Line2D.Float(x, y, x, y - height));
+    }
+
+    private static boolean hasLegacyUnselectedOverride(Class<?> viewClass) {
+        // Match PlainView's dispatch when a subclass overrides the older signature.
+        for (Class<?> type = viewClass; type != SyntaxView.class; type = type.getSuperclass()) {
+            try {
+                type.getDeclaredMethod("drawUnselectedText", Graphics2D.class,
+                        float.class, float.class, int.class, int.class);
+                return false;
+            } catch (NoSuchMethodException ex) {
+                try {
+                    type.getDeclaredMethod("drawUnselectedText", Graphics.class,
+                            int.class, int.class, int.class, int.class);
+                    return true;
+                } catch (NoSuchMethodException ignored) {
+                    // Check the next superclass.
+                }
+            }
+        }
+        return false;
     }
 
     /**

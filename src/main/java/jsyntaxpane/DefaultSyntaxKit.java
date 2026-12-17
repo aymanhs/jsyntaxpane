@@ -113,10 +113,10 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
         if (!initialized) {
             initKit();
         }
-        int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMask();
-        if ((menuMask & (KeyEvent.ALT_DOWN_MASK | KeyEvent.ALT_MASK)) != 0) {
+        int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        if ((menuMask & KeyEvent.ALT_DOWN_MASK) != 0) {
             MENU_MASK_STRING = "alt ";
-        } else if ((menuMask & (KeyEvent.META_DOWN_MASK | KeyEvent.META_MASK)) != 0) {
+        } else if ((menuMask & KeyEvent.META_DOWN_MASK) != 0) {
             MENU_MASK_STRING = "meta ";
         }
 

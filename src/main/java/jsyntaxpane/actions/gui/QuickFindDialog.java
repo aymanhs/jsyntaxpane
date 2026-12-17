@@ -17,6 +17,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.geom.Rectangle2D;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
@@ -183,10 +184,10 @@ public class QuickFindDialog extends javax.swing.JDialog
 			if (escaped) {
 				int caret = Math.min(oldCaretPosition, t.getDocument().getLength());
 				try {
-					Rectangle rect = t.modelToView(caret);
+					Rectangle2D rect = t.modelToView2D(caret);
 					t.setCaretPosition(caret);
 					if (rect != null) {
-						t.scrollRectToVisible(rect);
+						t.scrollRectToVisible(rect.getBounds());
 					}
 				} catch (BadLocationException ex) {
 					LOG.log(Level.WARNING, "Unable to restore the search caret", ex);

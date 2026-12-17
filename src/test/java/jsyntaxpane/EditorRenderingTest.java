@@ -1,12 +1,19 @@
 package jsyntaxpane;
 
 import java.awt.Graphics2D;
+import java.awt.Graphics;
 import java.awt.GraphicsEnvironment;
+import java.awt.Font;
 import java.awt.Rectangle;
 import java.awt.Color;
 import java.awt.Point;
 import java.awt.Robot;
+import java.awt.Toolkit;
+import java.awt.RenderingHints;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.Window;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -14,23 +21,188 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JEditorPane;
 import javax.swing.JFrame;
+import javax.swing.KeyStroke;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import javax.swing.text.DefaultHighlighter;
+import javax.swing.text.Element;
+import javax.swing.text.Segment;
+import javax.swing.text.Utilities;
 import javax.swing.text.StyledEditorKit;
 import jsyntaxpane.components.CurrentLineMarker;
 import jsyntaxpane.components.Markers;
 import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.LineNumbersRuler;
 import jsyntaxpane.actions.gui.GotoLineDialog;
+import jsyntaxpane.actions.ActionUtils;
 import jsyntaxpane.lexers.JavaLexer;
+import jsyntaxpane.util.Configuration;
 import org.junit.Assume;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
 
 public class EditorRenderingTest {
+
+    @Test
+    public void menuShortcutUsesPlatformModifiers() throws Exception {
+        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            JEditorPane editor = new JEditorPane();
+            new JScrollPane(editor);
+            editor.setContentType("text/java");
+            KeyStroke undo = KeyStroke.getKeyStroke(KeyEvent.VK_Z,
+                    Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
+            assertEquals("undo", editor.getInputMap().get(undo));
+        });
+    }
+
+    @Test
+    public void floatingPointTextDrawingPreservesFractionalPositions() {
+        BufferedImage image = new BufferedImage(200, 80, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
+            graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,
+                    RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+            Segment text = new Segment("iWi".toCharArray(), 0, 3);
+            float start = 10.25f;
+            float expected = start + Utilities.getTabbedTextWidth(text, graphics.getFontMetrics(), start, null, 0);
+            SyntaxStyle style = new SyntaxStyle(Color.BLUE, Font.PLAIN);
+            float end = style.drawText2D(text, start, 30.5f, graphics, null, 0);
+            assertEquals(expected, end, 0.01f);
+            assertTrue("Drawing must retain fractional coordinates", Math.abs(end - Math.round(end)) > 0.01f);
+            int legacyEnd = style.drawText(text, 10, 30, graphics, null, 0);
+            assertTrue(legacyEnd > 10);
+        } finally {
+            graphics.dispose();
+        }
+    }
+
+    @Test
+    public void scaledRenderingPreservesSyntaxAndSelectionColors() throws Exception {
+        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            for (String type : new String[]{"text/java", "text/python"}) {
+                JEditorPane editor = new JEditorPane();
+                new JScrollPane(editor);
+                editor.setContentType(type);
+                editor.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 24));
+                editor.setBackground(Color.WHITE);
+                editor.setSelectedTextColor(Color.MAGENTA);
+                editor.setSelectionColor(Color.LIGHT_GRAY);
+                String keyword = type.equals("text/java") ? "public" : "def";
+                editor.setText(keyword + " example\n\tname");
+                editor.setBorder(null);
+                editor.setSize(400, 100);
+                editor.select(0, keyword.length());
+                editor.getCaret().setSelectionVisible(true);
+                Color syntaxColor = SyntaxStyles.read(((DefaultSyntaxKit) editor.getEditorKit()).getConfig())
+                        .getStyle(TokenType.KEYWORD).getColor();
+                Color expected = type.equals("text/java") ? Color.MAGENTA : syntaxColor;
+                for (double scale : new double[]{1.0, 1.5, 2.0}) {
+                    BufferedImage image = new BufferedImage((int) (400 * scale), (int) (100 * scale),
+                            BufferedImage.TYPE_INT_RGB);
+                    Graphics2D graphics = image.createGraphics();
+                    try {
+                        graphics.scale(scale, scale);
+                        graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,
+                                RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+                        editor.paint(graphics);
+                    } finally {
+                        graphics.dispose();
+                    }
+                    assertTrue(type + " at scale " + scale + " must preserve selected text color",
+                            hasColor(image, expected));
+                    try {
+                        Rectangle2D location = editor.modelToView2D(keyword.length() + 2);
+                        assertEquals(keyword.length() + 2, editor.viewToModel2D(
+                                new Point2D.Double(location.getX() - 0.5,
+                                        location.getY() + location.getHeight() / 2)));
+                        int secondLine = keyword.length() + " example\n".length();
+                        assertEquals(2, ActionUtils.getColumnNumber(editor, secondLine + 2));
+                    } catch (javax.swing.text.BadLocationException ex) {
+                        throw new AssertionError(ex);
+                    }
+                }
+            }
+        });
+    }
+
+    @Test
+    public void floatingPointDrawingUsesActualAdvanceForTabs() {
+        BufferedImage image = new BufferedImage(200, 80, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
+            graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,
+                    RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+            Segment text = new Segment("iWi\tW".toCharArray(), 0, 5);
+            float start = 10.25f;
+            float expectedTabInput = start + (float) graphics.getFont()
+                    .getStringBounds("iWi", graphics.getFontRenderContext()).getWidth();
+            AtomicReference<Float> tabInput = new AtomicReference<>();
+            AtomicInteger tabOffset = new AtomicInteger();
+            float end = new SyntaxStyle(Color.BLUE, Font.PLAIN).drawText2D(text, start, 30.5f, graphics,
+                    (x, offset) -> {
+                        tabInput.set(x);
+                        tabOffset.set(offset);
+                        return 80.5f;
+                    }, 7);
+            assertEquals(expectedTabInput, tabInput.get(), 0.01f);
+            assertEquals(10, tabOffset.get());
+            assertEquals(80.5f + graphics.getFont().getStringBounds("W",
+                    graphics.getFontRenderContext()).getWidth(), end, 0.01);
+        } finally {
+            graphics.dispose();
+        }
+    }
+
+    @Test
+    public void selectedTextHonorsLegacySyntaxViewOverrides() throws Exception {
+        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        SyntaxDocument document = new SyntaxDocument(new JavaLexer());
+        document.insertString(0, "example", null);
+        LegacySyntaxView view = new LegacySyntaxView(document.getDefaultRootElement());
+        BufferedImage image = new BufferedImage(200, 60, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            view.drawSelectedText(graphics, 10.5f, 30.5f, 0, 7);
+            assertEquals(1, view.calls);
+        } finally {
+            graphics.dispose();
+        }
+    }
+
+    @Test
+    public void missingCaretViewIsReported() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JTextArea editor = new JTextArea("abc") {
+                @Override public Rectangle2D modelToView2D(int pos) {
+                    return null;
+                }
+            };
+            assertThrows(javax.swing.text.BadLocationException.class,
+                    () -> ActionUtils.getColumnNumber(editor, 1));
+        });
+    }
+
+    private static final class LegacySyntaxView extends SyntaxView {
+        int calls;
+
+        LegacySyntaxView(Element element) {
+            super(element, new Configuration(LegacySyntaxView.class));
+        }
+
+        @Override
+        protected int drawUnselectedText(Graphics graphics, int x, int y, int start, int end) {
+            calls++;
+            return super.drawUnselectedText(graphics, x, y, start, end);
+        }
+    }
 
     @Test
     public void currentLineShadingFollowsCaretAndThemeWithoutCoveringSelection() throws Exception {
@@ -341,11 +513,12 @@ public class EditorRenderingTest {
                     graphics.dispose();
                 }
                 for (int offset = 0; offset <= editor.getDocument().getLength(); offset++) {
-                    Rectangle caret = editor.modelToView(offset);
+                    Rectangle2D caret = editor.modelToView2D(offset);
                     assertNotNull(caret);
                     // Swing may map the exact caret edge to the following character.
                     assertEquals("offset " + offset, offset,
-                            editor.viewToModel(new java.awt.Point(caret.x - 1, caret.y + caret.height / 2)));
+                            editor.viewToModel2D(new Point2D.Double(caret.getX() - 1,
+                                    caret.getY() + caret.getHeight() / 2)));
                 }
             } catch (javax.swing.text.BadLocationException e) {
                 throw new AssertionError(e);

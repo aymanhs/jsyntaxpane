@@ -17,6 +17,8 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.geom.Rectangle2D;
 import javax.swing.text.Segment;
 import javax.swing.text.TabExpander;
 import javax.swing.text.Utilities;
@@ -131,6 +133,66 @@ public final class SyntaxStyle {
         if ((getFontStyle() & 0x8) != 0) {
             graphics.setColor(Color.RED);
             graphics.drawRect(rX, rY, rW, rH);
+        }
+        return x;
+    }
+
+    /**
+     * Draws text using floating-point coordinates.
+     * @return the x coordinate following the drawn text
+     */
+    public float drawText2D(Segment segment, float x, float y,
+            Graphics2D graphics, TabExpander e, int startOffset) {
+        graphics.setFont(graphics.getFont().deriveFont(getFontStyle()));
+        FontMetrics fontMetrics = graphics.getFontMetrics();
+        int ascent = fontMetrics.getAscent();
+        Rectangle2D rectangle = null;
+        if ((getFontStyle() & 0x10) != 0) {
+            float end = drawTabbedText(segment, x, y, graphics, e, startOffset, false);
+            rectangle = new Rectangle2D.Float(x - 1, y - ascent, end - x + 2,
+                    ascent + fontMetrics.getDescent());
+            graphics.setColor(Color.decode("#EEEEEE"));
+            graphics.fill(rectangle);
+        }
+        graphics.setColor(getColor());
+        float start = x;
+        x = drawTabbedText(segment, x, y, graphics, e, startOffset, true);
+        if ((getFontStyle() & 0x8) != 0) {
+            if (rectangle == null) {
+                rectangle = new Rectangle2D.Float(start - 1, y - ascent, x - start + 2,
+                        ascent + fontMetrics.getDescent());
+            }
+            graphics.setColor(Color.RED);
+            graphics.draw(rectangle);
+        }
+        return x;
+    }
+
+    private static float drawTabbedText(Segment segment, float x, float y,
+            Graphics2D graphics, TabExpander expander, int startOffset, boolean draw) {
+        // The public Swing drawing utility measures with toolkit metrics, which
+        // can differ from the fractional metrics of the graphics being painted.
+        int end = segment.offset + segment.count;
+        int runStart = segment.offset;
+        for (int i = segment.offset; i <= end; i++) {
+            char c = i == end ? '\n' : segment.array[i];
+            if (c != '\t' && c != '\n' && c != '\r') {
+                continue;
+            }
+            if (i > runStart) {
+                if (draw) {
+                    graphics.drawString(new String(segment.array, runStart, i - runStart), x, y);
+                }
+                x += (float) graphics.getFont().getStringBounds(segment.array, runStart, i,
+                        graphics.getFontRenderContext()).getWidth();
+            }
+            if (c == '\t') {
+                x = expander == null
+                        ? x + (float) graphics.getFont().getStringBounds(" ",
+                                graphics.getFontRenderContext()).getWidth()
+                        : expander.nextTabStop(x, startOffset + i - segment.offset);
+            }
+            runStart = i + 1;
         }
         return x;
     }

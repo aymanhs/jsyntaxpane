@@ -16,6 +16,7 @@ package jsyntaxpane;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -167,5 +168,13 @@ public class SyntaxStyles {
             Graphics graphics, TabExpander e, Token token) {
         SyntaxStyle s = getStyle(token.type());
         return s.drawText(segment, x, y, graphics, e, token.start());
+    }
+
+    /**
+     * Draws the token using floating-point coordinates.
+     */
+    public float drawText2D(Segment segment, float x, float y,
+            Graphics2D graphics, TabExpander e, Token token) {
+        return getStyle(token.type()).drawText2D(segment, x, y, graphics, e, token.start());
     }
 }

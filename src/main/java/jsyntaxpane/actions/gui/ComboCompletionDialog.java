@@ -15,9 +15,9 @@ package jsyntaxpane.actions.gui;
 
 import java.awt.Font;
 import java.awt.Point;
-import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
+import java.awt.geom.Rectangle2D;
 import java.util.List;
 import java.util.Vector;
 import java.util.logging.Level;
@@ -95,15 +95,15 @@ public class ComboCompletionDialog
         this.items = items;
         try {
             Window window = SwingUtilities.getWindowAncestor(target);
-            Rectangle rt = target.modelToView(target.getSelectionStart());
-            Point loc = new Point(rt.x, rt.y);
             setLocationRelativeTo(window);
-            // convert the location from Text Componet coordinates to
-            // Frame coordinates...
-            loc = SwingUtilities.convertPoint(target, loc, window);
-            // and then to Screen coordinates
-            SwingUtilities.convertPointToScreen(loc, window);
-            setLocation(loc);
+            Rectangle2D rt = target.modelToView2D(target.getSelectionStart());
+            if (rt != null) {
+                Point loc = SwingUtilities.convertPoint(target, rt.getBounds().getLocation(), window);
+                SwingUtilities.convertPointToScreen(loc, window);
+                setLocation(loc);
+            } else {
+                Logger.getLogger(ComboCompletionDialog.class.getName()).warning("Caret position is not available in the view");
+            }
         } catch (BadLocationException ex) {
             Logger.getLogger(ComboCompletionDialog.class.getName()).log(Level.SEVERE, null, ex);
         } finally {

@@ -15,10 +15,10 @@ package jsyntaxpane.actions;
 
 import java.awt.Component;
 import java.awt.Frame;
-import java.awt.Point;
-import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
@@ -199,8 +199,8 @@ public class ActionUtils {
 			return null;
 		}
 		Document doc = component.getDocument();
-		if (doc instanceof SyntaxDocument) {
-			return (SyntaxDocument) doc;
+		if (doc instanceof SyntaxDocument syntaxDocument) {
+			return syntaxDocument;
 		} else {
 			return null;
 		}
@@ -237,8 +237,11 @@ public class ActionUtils {
 		if(pos == 0) {
 			return 0;
 		}
-		Rectangle r = editor.modelToView(pos);
-		int start = editor.viewToModel(new Point(0, r.y));
+		Rectangle2D r = editor.modelToView2D(pos);
+		if (r == null) {
+			throw new BadLocationException("Position is not available in the view", pos);
+		}
+		int start = editor.viewToModel2D(new Point2D.Double(0, r.getY()));
 		int column = pos - start;
 		return column;
 	}
@@ -258,8 +261,8 @@ public class ActionUtils {
 		int charWidth = editor.getFontMetrics(editor.getFont()).charWidth('m');
 		int y = line * lineHeight;
 		int x = column * charWidth;
-		Point pt = new Point(x, y);
-		int pos = editor.viewToModel(pt);
+		Point2D pt = new Point2D.Double(x, y);
+		int pos = editor.viewToModel2D(pt);
 		return pos;
 	}
 

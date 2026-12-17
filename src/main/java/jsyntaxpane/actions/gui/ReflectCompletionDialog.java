@@ -15,12 +15,12 @@ package jsyntaxpane.actions.gui;
 
 import java.awt.Font;
 import java.awt.Point;
-import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.ItemEvent;
 import java.awt.event.KeyEvent;
+import java.awt.geom.Rectangle2D;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Member;
@@ -311,15 +311,15 @@ public class ReflectCompletionDialog
 		try {
 			int dot = target.getSelectionStart();
 			Window window = SwingUtilities.getWindowAncestor(target);
-			Rectangle rt = target.modelToView(dot);
-			Point loc = new Point(rt.x, rt.y);
-			// convert the location from Text Componet coordinates to
-			// Frame coordinates...
-			loc = SwingUtilities.convertPoint(target, loc, window);
-			// and then to Screen coordinates
-			SwingUtilities.convertPointToScreen(loc, window);
 			setLocationRelativeTo(window);
-			setLocation(loc);
+			Rectangle2D rt = target.modelToView2D(dot);
+			if (rt != null) {
+				Point loc = SwingUtilities.convertPoint(target, rt.getBounds().getLocation(), window);
+				SwingUtilities.convertPointToScreen(loc, window);
+				setLocation(loc);
+			} else {
+				Logger.getLogger(ReflectCompletionDialog.class.getName()).warning("Caret position is not available in the view");
+			}
 		} catch (BadLocationException ex) {
 			Logger.getLogger(ReflectCompletionDialog.class.getName()).log(Level.SEVERE, null, ex);
 		} finally {
