@@ -13,7 +13,6 @@
  */
 package jsyntaxpane.util;
 
-import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import javax.swing.JComponent;
@@ -33,13 +32,7 @@ public class SwingUtils {
 	 * @param dialog
 	 */
     public static void addEscapeListener(final EscapeListener dialog) {
-        ActionListener escListener = new ActionListener() {
-
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                dialog.escapePressed();
-            }
-        };
+        ActionListener escListener = e -> dialog.escapePressed();
 
         dialog.getRootPane().registerKeyboardAction(escListener,
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),

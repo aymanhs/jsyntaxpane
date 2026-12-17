@@ -90,9 +90,10 @@ public class TokenMarkerTest {
                 frame[0].setSize(320, 360);
                 frame[0].validate();
             });
-            flushEdt();
+            // the frame resize reaches the viewport through asynchronous component events
+            awaitOnEdt(() -> isMarked(editor[0], line.length() * 8),
+                    "The enlarged viewport must mark the newly visible occurrence");
             SwingUtilities.invokeAndWait(() -> {
-                assertTrue(isMarked(editor[0], line.length() * 8));
                 JScrollPane replacement = new JScrollPane(editor[0]);
                 frame[0].getContentPane().removeAll();
                 frame[0].add(replacement);
@@ -247,6 +248,22 @@ public class TokenMarkerTest {
             result.append(highlight.getStartOffset()).append('-').append(highlight.getEndOffset()).append(' ');
         }
         return result.toString();
+    }
+
+    /** Polls a condition on the EDT, since viewport updates are delivered asynchronously. */
+    private static void awaitOnEdt(java.util.function.BooleanSupplier condition, String message) throws Exception {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+        boolean[] met = new boolean[1];
+        while (true) {
+            SwingUtilities.invokeAndWait(() -> met[0] = condition.getAsBoolean());
+            if (met[0]) {
+                return;
+            }
+            if (System.nanoTime() > deadline) {
+                fail(message);
+            }
+            Thread.sleep(20);
+        }
     }
 
     private static void flushEdt() throws Exception {

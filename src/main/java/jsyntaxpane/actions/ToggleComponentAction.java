@@ -47,8 +47,7 @@ public class ToggleComponentAction extends DefaultSyntaxAction {
     @Override
     public void actionPerformed(ActionEvent e) {
         JTextComponent target = getTextComponent(e);
-        if (target instanceof JEditorPane) {
-            JEditorPane jEditorPane = (JEditorPane) target;
+        if (target instanceof JEditorPane jEditorPane) {
             DefaultSyntaxKit kit = (DefaultSyntaxKit) jEditorPane.getEditorKit();
             boolean status = kit.toggleComponent(jEditorPane, componentName);
             putValue(SELECTED_KEY, status);

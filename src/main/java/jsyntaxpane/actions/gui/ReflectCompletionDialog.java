@@ -16,8 +16,6 @@ package jsyntaxpane.actions.gui;
 import java.awt.Font;
 import java.awt.Point;
 import java.awt.Window;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.awt.event.ItemEvent;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
@@ -27,7 +25,6 @@ import java.lang.reflect.Member;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Vector;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -88,13 +85,7 @@ public class ReflectCompletionDialog
 		// This will allow the textfield to receive TAB keys
 		jTxtItem.setFocusTraversalKeysEnabled(false);
 		// Add action so we automatically filter on comboBox Enter Key
-		jCmbClassName.getEditor().addActionListener(new ActionListener() {
-
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				updateItems();
-			}
-		});
+		jCmbClassName.getEditor().addActionListener(e -> updateItems());
 		SwingUtils.addEscapeListener(this);
 	}
 
@@ -108,12 +99,12 @@ public class ReflectCompletionDialog
 		String result;
 		if (jLstItems.getSelectedIndex() >= 0) {
 			Object selected = jLstItems.getSelectedValue();
-			if (selected instanceof Method) {
-				result = ReflectUtils.getJavaCallString((Method) selected);
-			} else if (selected instanceof Constructor) {
-				result = ReflectUtils.getJavaCallString((Constructor) selected);
-			} else if (selected instanceof Field) {
-				result = ((Field) selected).getName();
+			if (selected instanceof Method method) {
+				result = ReflectUtils.getJavaCallString(method);
+			} else if (selected instanceof Constructor<?> constructor) {
+				result = ReflectUtils.getJavaCallString(constructor);
+			} else if (selected instanceof Field field) {
+				result = field.getName();
 			} else {
 				result = selected.toString();
 			}
@@ -125,14 +116,14 @@ public class ReflectCompletionDialog
 
 	private void refilterList() {
 		String prefix = jTxtItem.getText();
-		Vector<Member> filtered = new Vector<Member>();
+		List<Member> filtered = new ArrayList<>();
 		Object selected = jLstItems.getSelectedValue();
 		for (Member m : items) {
 			if (StringUtils.camelCaseMatch(m.getName(), prefix)) {
 				filtered.add(m);
 			}
 		}
-		jLstItems.setListData(filtered);
+		jLstItems.setListData(filtered.toArray(new Member[0]));
 		if (selected != null && filtered.contains(selected)) {
 			jLstItems.setSelectedValue(selected, true);
 		} else {
@@ -209,28 +200,18 @@ public class ReflectCompletionDialog
 
 		int i = jLstItems.getSelectedIndex();
 		switch (evt.getKeyCode()) {
-			case KeyEvent.VK_ESCAPE:
+			case KeyEvent.VK_ESCAPE -> {
 				target.setCaretPosition(target.getSelectionEnd());
 				setVisible(false);
 				return;
-			case KeyEvent.VK_DOWN:
-				i++;
-				break;
-			case KeyEvent.VK_UP:
-				i--;
-				break;
-			case KeyEvent.VK_HOME:
-				i = 0;
-				break;
-			case KeyEvent.VK_END:
-				i = jLstItems.getModel().getSize() - 1;
-				break;
-			case KeyEvent.VK_PAGE_DOWN:
-				i += jLstItems.getVisibleRowCount();
-				break;
-			case KeyEvent.VK_PAGE_UP:
-				i -= jLstItems.getVisibleRowCount();
-				break;
+			}
+			case KeyEvent.VK_DOWN -> i++;
+			case KeyEvent.VK_UP -> i--;
+			case KeyEvent.VK_HOME -> i = 0;
+			case KeyEvent.VK_END -> i = jLstItems.getModel().getSize() - 1;
+			case KeyEvent.VK_PAGE_DOWN -> i += jLstItems.getVisibleRowCount();
+			case KeyEvent.VK_PAGE_UP -> i -= jLstItems.getVisibleRowCount();
+			default -> { }
 		}
 
 		if (escapeChars.indexOf(evt.getKeyChar()) >= 0) {

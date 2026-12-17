@@ -94,7 +94,7 @@ public class Configuration implements Map<String, String> {
         // if we have a parent, then perform ${} replacements
         if (value != null) {
             Matcher m = PARENT_KEY.matcher(value);
-            StringBuffer sb = new StringBuffer();
+            StringBuilder sb = new StringBuilder();
             while (m.find()) {
                 String p_key = m.group(1);
                 String p_value = getString(p_key);

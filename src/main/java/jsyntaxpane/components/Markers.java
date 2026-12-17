@@ -58,8 +58,7 @@ public class Markers {
         Highlighter.Highlight[] hilites = hilite.getHighlights();
 
         for (int i = 0; i < hilites.length; i++) {
-            if (hilites[i].getPainter() instanceof SimpleMarker) {
-                SimpleMarker hMarker = (SimpleMarker) hilites[i].getPainter();
+            if (hilites[i].getPainter() instanceof SimpleMarker hMarker) {
                 if (marker == null || hMarker.equals(marker)) {
                     hilite.removeHighlight(hilites[i]);
                 }

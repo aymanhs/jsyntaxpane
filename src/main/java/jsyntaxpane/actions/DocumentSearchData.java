@@ -121,8 +121,7 @@ public class DocumentSearchData {
 			return null;
 		}
 		Object o = target.getDocument().getProperty(PROPERTY_KEY);
-		if (o instanceof DocumentSearchData) {
-			DocumentSearchData documentSearchData = (DocumentSearchData) o;
+		if (o instanceof DocumentSearchData documentSearchData) {
 			return documentSearchData;
 		} else {
 			DocumentSearchData newDSD = new DocumentSearchData();
@@ -178,7 +177,7 @@ public class DocumentSearchData {
 						|| matcher.end() != target.getSelectionEnd()) {
 					throw new IllegalArgumentException("Selection does not match the search pattern");
 				}
-				StringBuffer result = new StringBuffer();
+				StringBuilder result = new StringBuilder();
 				matcher.appendReplacement(result, text);
 				text = result.substring(start);
 			}

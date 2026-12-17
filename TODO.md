@@ -10,11 +10,8 @@
 
 ## Cheap cleanups
 
-- [ ] `StringBuffer` -> `StringBuilder`: `ActionUtils` (3), `DocumentSearchData`, `Configuration`.
-- [ ] `Vector` -> `ArrayList` / `DefaultListModel`: `ComboCompletionDialog`, `ReflectCompletionDialog`.
-- [ ] `Enumeration<URL>` in `JarServiceProvider` -> `cl.resources(name)` (Stream).
-- [ ] Pattern matching for the ~37 `instanceof` checks; arrow-form for the 4 `switch` statements.
-- [ ] Lambdas for the 5 remaining anonymous `Runnable` / `ActionListener` / `AbstractAction` classes.
+- [x] `StringBuffer` -> `StringBuilder`, `Vector` -> `ArrayList`, `Enumeration` -> `ClassLoader.resources()`.
+- [x] Pattern matching for `instanceof`; arrow-form `switch` in the two completion dialogs; lambdas for the anonymous `Runnable` / `ActionListener` classes (the `MouseAdapter` stays, it is a class).
 - [ ] Records for small token/config value holders; `var` and text blocks only where they aid readability.
 - [ ] Review the 9 `synchronized` uses (`SyntaxDocument`); consider `ReentrantReadWriteLock`. Benchmark first.
 

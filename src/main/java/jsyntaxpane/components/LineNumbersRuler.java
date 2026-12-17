@@ -96,8 +96,8 @@ public class LineNumbersRuler extends JPanel
 	public JScrollPane getScrollPane(JTextComponent editorPane) {
 		Container p = editorPane.getParent();
 		while (p != null) {
-			if (p instanceof JScrollPane) {
-				return (JScrollPane) p;
+			if (p instanceof JScrollPane scrollPane) {
+				return scrollPane;
 			}
 			p = p.getParent();
 		}
@@ -333,20 +333,16 @@ public class LineNumbersRuler extends JPanel
 		//  Preferred size of the component has not been updated at the time
 		//  the DocumentEvent is fired
 
-		SwingUtilities.invokeLater(new Runnable() {
+		SwingUtilities.invokeLater(() -> {
+			int preferredHeight = editor.getPreferredSize().height;
 
-			@Override
-			public void run() {
-				int preferredHeight = editor.getPreferredSize().height;
+			//  Document change has caused a change in the number of lines.
+			//  Repaint to reflect the new line numbers
 
-				//  Document change has caused a change in the number of lines.
-				//  Repaint to reflect the new line numbers
-
-				if (lastHeight != preferredHeight) {
-					setPreferredWidth(false);
-					repaint();
-					lastHeight = preferredHeight;
-				}
+			if (lastHeight != preferredHeight) {
+				setPreferredWidth(false);
+				repaint();
+				lastHeight = preferredHeight;
 			}
 		});
 	}
@@ -369,18 +365,16 @@ public class LineNumbersRuler extends JPanel
 			revalidate();
 			repaint();
 		} else if (prop.equals("document")) {
-			if (evt.getOldValue() instanceof SyntaxDocument) {
-				SyntaxDocument syntaxDocument = (SyntaxDocument) evt.getOldValue();
-				syntaxDocument.removeDocumentListener(this);
+			if (evt.getOldValue() instanceof SyntaxDocument oldDocument) {
+				oldDocument.removeDocumentListener(this);
 			}
-			if (evt.getNewValue() instanceof SyntaxDocument && status.equals(Status.INSTALLING)) {
-				SyntaxDocument syntaxDocument = (SyntaxDocument) evt.getNewValue();
-				syntaxDocument.addDocumentListener(this);
+			if (evt.getNewValue() instanceof SyntaxDocument newDocument && status.equals(Status.INSTALLING)) {
+				newDocument.addDocumentListener(this);
 				setPreferredWidth(false);
 				repaint();
 			}
-		} else if (prop.equals("font") && evt.getNewValue() instanceof Font) {
-            setFont((Font) evt.getNewValue());
+		} else if (prop.equals("font") && evt.getNewValue() instanceof Font font) {
+            setFont(font);
 			setPreferredWidth(true);
 		}
         // TODO - theoretically also track "insets"

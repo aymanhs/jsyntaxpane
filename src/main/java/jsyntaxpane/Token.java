@@ -58,14 +58,10 @@ public record Token(TokenType type, int start, int length, byte pairValue)
 
     @Override
     public boolean equals(Object obj) {
-		if (obj instanceof Token) {
-            Token token = (Token) obj;
-            return ((this.start == token.start) &&
-                    (this.length == token.length) &&
-                    (this.type.equals(token.type)));
-        } else {
-            return false;
-        }
+		return obj instanceof Token token
+                && this.start == token.start
+                && this.length == token.length
+                && this.type.equals(token.type);
     }
 
     @Override

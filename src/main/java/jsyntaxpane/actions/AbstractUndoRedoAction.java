@@ -47,8 +47,8 @@ public abstract class AbstractUndoRedoAction extends DefaultSyntaxAction {
             // if (e.getPropertyName().equals("document")) {
                 removeDocument();
                 Object newDoc = e.getNewValue();
-                if (newDoc instanceof SyntaxDocument) {
-                    setDocument((SyntaxDocument) newDoc);
+                if (newDoc instanceof SyntaxDocument syntaxDoc) {
+                    setDocument(syntaxDoc);
                     // editor.removePropertyChangeListener("document", docListener);
                 }
 //            } else {

@@ -115,6 +115,6 @@ public class ScriptAction extends DefaultSyntaxAction {
 
 	static {
 		engine = new ScriptEngineManager().getEngineByExtension("js");
-		invocable = engine instanceof Invocable ? (Invocable) engine : null;
+		invocable = engine instanceof Invocable inv ? inv : null;
 	}
 }

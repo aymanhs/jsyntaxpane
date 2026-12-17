@@ -18,8 +18,8 @@ import java.awt.Point;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Vector;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -119,14 +119,14 @@ public class ComboCompletionDialog
 
     private void refilterList() {
         String prefix = jTxtItem.getText();
-        Vector<String> filtered = new Vector<String>();
+        List<String> filtered = new ArrayList<>();
         Object selected = jLstItems.getSelectedValue();
         for (String s : items) {
             if (StringUtils.camelCaseMatch(s, prefix)) {
                 filtered.add(s);
             }
         }
-        jLstItems.setListData(filtered);
+        jLstItems.setListData(filtered.toArray(new String[0]));
         if (selected != null && filtered.contains(selected)) {
             jLstItems.setSelectedValue(selected, true);
         } else {
@@ -188,25 +188,27 @@ public class ComboCompletionDialog
 
         int i = jLstItems.getSelectedIndex();
         switch (evt.getKeyCode()) {
-            case KeyEvent.VK_ESCAPE:
+            case KeyEvent.VK_ESCAPE -> {
                 result = jTxtItem.getText();
                 target.replaceSelection(result);
                 setVisible(false);
                 return;
-            case KeyEvent.VK_DOWN:
+            }
+            case KeyEvent.VK_DOWN -> {
                 if (i < jLstItems.getModel().getSize() - 1) {
                     i++;
                 }
                 jLstItems.setSelectedIndex(i);
                 jLstItems.ensureIndexIsVisible(i);
-                break;
-            case KeyEvent.VK_UP:
+            }
+            case KeyEvent.VK_UP -> {
                 if (i > 0) {
                     i--;
                 }
                 jLstItems.setSelectedIndex(i);
                 jLstItems.ensureIndexIsVisible(i);
-                break;
+            }
+            default -> { }
         }
 
         if (escapeChars.indexOf(evt.getKeyChar()) >= 0) {

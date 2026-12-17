@@ -22,7 +22,6 @@ import java.net.URL;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -60,9 +59,7 @@ public class JarServiceProvider {
 		ArrayList<Object> l = new ArrayList<Object>();
 		ClassLoader cl = getClassLoader();
 		String serviceFile = SERVICES_ROOT + cls.getName();
-		Enumeration<URL> e = cl.getResources(serviceFile);
-		while (e.hasMoreElements()) {
-			URL u = e.nextElement();
+		for (URL u : cl.resources(serviceFile).toList()) {
 			InputStream is = u.openStream();
 			BufferedReader br = null;
 			try {

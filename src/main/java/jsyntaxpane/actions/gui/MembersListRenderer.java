@@ -34,14 +34,11 @@ class MembersListRenderer extends DefaultListCellRenderer {
     public Component getListCellRendererComponent(final JList list, Object value, final int index,
             final boolean isSelected, boolean cellHasFocus) {
         Color back = (index % 2 == 1) ? list.getBackground() : evensColor;
-        if (value instanceof Method) {
-            final Method method = (Method) value;
+        if (value instanceof Method method) {
             return new MethodCell(list, isSelected, back, method, dlg.getTheClass());
-        } else if (value instanceof Field) {
-            Field field = (Field) value;
+        } else if (value instanceof Field field) {
             return new FieldCell(list, isSelected, back, field, dlg.getTheClass());
-        } else if (value instanceof Constructor) {
-            Constructor cons = (Constructor) value;
+        } else if (value instanceof Constructor<?> cons) {
             return new ConstructorCell(list, isSelected, back, cons, dlg.getTheClass());
         } else {
             Component comp = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);

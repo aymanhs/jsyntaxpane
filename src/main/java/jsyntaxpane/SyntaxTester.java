@@ -337,8 +337,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 			// Recreate the Toolbar
 			jToolBar1.removeAll();
 			EditorKit kit = jEdtTest.getEditorKit();
-			if (kit instanceof DefaultSyntaxKit) {
-				DefaultSyntaxKit defaultSyntaxKit = (DefaultSyntaxKit) kit;
+			if (kit instanceof DefaultSyntaxKit defaultSyntaxKit) {
 				defaultSyntaxKit.addToolBarActions(jEdtTest, jToolBar1);
 			}
 			jToolBar1.add(jButtonLoadFile);
@@ -426,18 +425,14 @@ public class SyntaxTester extends javax.swing.JFrame {
 	 */
 	public static void main(String args[]) {
 
-		java.awt.EventQueue.invokeLater(new Runnable() {
-
-			@Override
-			public void run() {
-				try {
-					configureLookAndFeel();
-					DefaultSyntaxKit.initKit();
-					new SyntaxTester().setVisible(true);
-				} catch (Exception e) {
-					LOG.log(Level.SEVERE, "Cannot start SyntaxTester", e);
-					System.exit(2);
-				}
+		java.awt.EventQueue.invokeLater(() -> {
+			try {
+				configureLookAndFeel();
+				DefaultSyntaxKit.initKit();
+				new SyntaxTester().setVisible(true);
+			} catch (Exception e) {
+				LOG.log(Level.SEVERE, "Cannot start SyntaxTester", e);
+				System.exit(2);
 			}
 		});
 	}

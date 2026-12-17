@@ -64,9 +64,7 @@ public class CompoundUndoManager extends UndoManager {
             updateDirty();
 			return;
 		}
-    if (e.getEdit() instanceof DefaultDocumentEvent) {
-      // Java 6 to 8
-      AbstractDocument.DefaultDocumentEvent docEvt = (DefaultDocumentEvent) e.getEdit();
+    if (e.getEdit() instanceof DefaultDocumentEvent docEvt) {
 
       int editLine = doc.getLineNumberAt(docEvt.getOffset());
 

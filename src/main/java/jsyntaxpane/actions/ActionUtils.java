@@ -30,7 +30,6 @@ import javax.swing.MutableComboBoxModel;
 import javax.swing.SwingUtilities;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
-import javax.swing.text.EditorKit;
 import javax.swing.text.Element;
 import javax.swing.text.JTextComponent;
 import javax.swing.text.PlainDocument;
@@ -129,8 +128,7 @@ public class ActionUtils {
 	public static String getLineAt(JTextComponent target, int pos) {
 		String line = null;
 		Document doc = target.getDocument();
-		if (doc instanceof PlainDocument) {
-			PlainDocument pDoc = (PlainDocument) doc;
+		if (doc instanceof PlainDocument pDoc) {
 			int start = pDoc.getParagraphElement(pos).getStartOffset();
 			int end = pDoc.getParagraphElement(pos).getEndOffset();
 			try {
@@ -151,10 +149,7 @@ public class ActionUtils {
 	 */
 	public static Frame getFrameFor(Component comp) {
 		Window w = SwingUtilities.getWindowAncestor(comp);
-		if (w != null && w instanceof Frame) {
-            return (Frame) w;
-		}
-		return null;
+		return w instanceof Frame frame ? frame : null;
 	}
 
 	/**
@@ -331,7 +326,7 @@ public class ActionUtils {
 		if (repeat == 0 || source == null || source.length() == 0) {
 			return "";
 		}
-		StringBuffer buffer = new StringBuffer();
+		StringBuilder buffer = new StringBuilder();
 		for (int i = 0; i < repeat; i++) {
 			buffer.append(source);
 		}
@@ -470,7 +465,7 @@ public class ActionUtils {
 		String thisIndent = getIndent(getLineAt(target, target.getSelectionStart()));
 		String[] selLines = getSelectedLines(target);
 		int selStart = -1, selEnd = -1;
-		StringBuffer sb = new StringBuffer();
+		StringBuilder sb = new StringBuilder();
 		for (String tLine : templateLines) {
 			int selNdx = tLine.indexOf("#{selection}");
 			if (selNdx >= 0) {
@@ -518,7 +513,7 @@ public class ActionUtils {
 	public static void insertSimpleTemplate(JTextComponent target, String template) {
 		String selected = target.getSelectedText();
 		selected = (selected == null) ? "" : selected;
-		StringBuffer sb = new StringBuffer(template.length());
+		StringBuilder sb = new StringBuilder(template.length());
 		Matcher pm = PTAGS_PATTERN.matcher(template.replace(TEMPLATE_SELECTION, selected));
 		int selStart = -1, selEnd = -1;
 		int lineStart = 0;
@@ -620,12 +615,9 @@ public class ActionUtils {
 	 */
 	public static DefaultSyntaxKit getSyntaxKit(JTextComponent target) {
 		DefaultSyntaxKit kit = null;
-		if (target instanceof JEditorPane) {
-			JEditorPane jEditorPane = (JEditorPane) target;
-			EditorKit k = jEditorPane.getEditorKit();
-			if (k instanceof DefaultSyntaxKit) {
-				 kit = (DefaultSyntaxKit) k;
-			}
+		if (target instanceof JEditorPane jEditorPane
+				&& jEditorPane.getEditorKit() instanceof DefaultSyntaxKit k) {
+			kit = k;
 		}
 		return kit;
 	}

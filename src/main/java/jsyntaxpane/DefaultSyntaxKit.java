@@ -255,11 +255,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 				stack = sub;
 			} else if (menuString.startsWith("<")) {
 				Container parent = stack == null ? null : stack.getParent();
-				if (parent instanceof JMenu) {
-                    stack = (JMenu) parent;
-				} else {
-					stack = null;
-				}
+				stack = parent instanceof JMenu menu ? menu : null;
 			} else {
 				Action action = editorPane.getActionMap().get(menuString);
 				if (action != null) {
@@ -377,8 +373,8 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
         ActionMap m = editorPane.getActionMap();
         for (Object key : editorPane.getActionMap().keys()) {
             Action a = m.get(key);
-            if (a instanceof SyntaxAction) {
-                ((SyntaxAction) a).deinstall(editorPane);
+            if (a instanceof SyntaxAction syntaxAction) {
+                syntaxAction.deinstall(editorPane);
             }
         }
         m.clear();
