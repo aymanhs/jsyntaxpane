@@ -12,6 +12,7 @@ import jsyntaxpane.lexers.KotlinLexer;
 import jsyntaxpane.lexers.MarkdownLexer;
 import jsyntaxpane.lexers.RustLexer;
 import jsyntaxpane.lexers.TypeScriptLexer;
+import jsyntaxpane.lexers.TomlLexer;
 import jsyntaxpane.lexers.YamlLexer;
 import jsyntaxpane.syntaxkits.JsonSyntaxKit;
 import jsyntaxpane.syntaxkits.TypeScriptSyntaxKit;
@@ -257,6 +258,37 @@ public class NewLanguagesTest {
     }
 
     @Test
+    public void tomlHighlightsTablesKeysValuesAndMultilineStrings() {
+        String text = "# top\ntitle = \"TOML # Example\"\n[owner.info]\nname = 'Tom'\ndob = 1979-05-27T07:32:00-08:00\n"
+                + "[[products]]\nsku = 738_594\nhex = 0xDEAD\nratio = -3.14e+2\non = true\n"
+                + "a.\"b c\".d = [1, 2]\npoint = { x = 1 }\n"
+                + "text = \"\"\"\nline # one\n\"quoted\" \\\\\n\"\"\"\nraw = \'\'\'\nC:\\dir # x\n\'\'\'\nafter = 1\n";
+        List<Token> tokens = lex(new TomlLexer(), text);
+        assertToken(tokens, text, "# top", TokenType.COMMENT);
+        assertToken(tokens, text, "title", TokenType.TYPE);
+        assertToken(tokens, text, "\"TOML # Example\"", TokenType.STRING);
+        assertToken(tokens, text, "[owner.info]", TokenType.TYPE2);
+        assertToken(tokens, text, "'Tom'", TokenType.STRING);
+        assertToken(tokens, text, "1979-05-27T07:32:00-08:00", TokenType.NUMBER);
+        assertToken(tokens, text, "[[products]]", TokenType.TYPE2);
+        assertToken(tokens, text, "738_594", TokenType.NUMBER);
+        assertToken(tokens, text, "0xDEAD", TokenType.NUMBER);
+        assertToken(tokens, text, "-3.14e+2", TokenType.NUMBER);
+        assertToken(tokens, text, "true", TokenType.KEYWORD);
+        assertToken(tokens, text, "a.\"b c\".d", TokenType.TYPE);
+        assertToken(tokens, text, "\"\"\"\nline # one\n\"quoted\" \\\\\n\"\"\"", TokenType.STRING);
+        assertToken(tokens, text, "\'\'\'\nC:\\dir # x\n\'\'\'", TokenType.STRING);
+        assertToken(tokens, text, "after", TokenType.TYPE);
+    }
+
+    @Test
+    public void tomlArraysOfArraysAreNotTables() {
+        String text = "k = [\n  [1, 2],\n  [\"a\", \"b\"],\n]\n";
+        List<Token> tokens = lex(new TomlLexer(), text);
+        assertTrue(tokens.stream().noneMatch(t -> t.type() == TokenType.TYPE2));
+    }
+
+    @Test
     public void yamlResetsIndentationWhenReusingLexer() {
         YamlLexer lexer = new YamlLexer();
         lex(lexer, "    previous: value");
@@ -331,7 +363,7 @@ public class NewLanguagesTest {
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
             for (String type : List.of("text/go", "text/markdown", "text/yaml", "text/rust", "text/kotlin",
-                    "text/json", "text/typescript")) {
+                    "text/json", "text/typescript", "text/toml")) {
                 JEditorPane editor = new JEditorPane();
                 editor.setContentType(type);
                 assertEquals(type, editor.getContentType());
@@ -341,6 +373,7 @@ public class NewLanguagesTest {
                     case "text/markdown" -> "# Heading";
                     case "text/rust" -> "fn main() {}";
                     case "text/kotlin" -> "fun main() {}";
+                    case "text/toml" -> "key = 1";
                     case "text/json" -> "{\"key\": true}";
                     case "text/typescript" -> "const value: number = 1";
                     default -> "key: true";

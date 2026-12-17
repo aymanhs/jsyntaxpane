@@ -24,7 +24,7 @@ public class IncrementalLexingTest {
         "1.5e3", "`", "\"\"\"", "\u00e9", "#", "$", "/**", " * ", "x = y;\n", "if (a) {\n", "}\n", "\"str\"", "'c'",
         "/*---", "/***/", "/**/", "${", "`${a}`", "\\`", "R\"x(", ")x\"", "#include <a>\n", "=>", "/ab+/g",
         "SELECT * FROM t;\n", "-- c\n", "val ", "def ", "%%\n", "%state ", "<<EOF>>", "~", "\"\"\"\n",
-        "'''", "--[[", "]]", "--[==[", "]==]", "[[", "=begin\n", "=end\n", "<<EOF\n", "EOF\n", "$(", "`", "echo ", "rem ", "@echo off\n", "%x%", ";; c\n", "#_", "{\"a\": 1}", "\"k\" :", "match x:\n", "if ", "fi\n", "do ", "done\n", "end\n", "def f():\n", "r\"", ":sym", "!c!", "r#\"", "\"#", "fn ", "(:", ":)", "map ", "\"\"\"\n", "$x", "${a}", "/* /* ", "*/ */", "let ", "<a>", "</a>", "<b x=\"1\"", "/>", "<!--", "-->", "<![CDATA[", "]]>", "<?xml ", "?>", "<!doctype html>", "&amp;", "&#12;", "<div class=\"c\">", "</div>", "<p ", "key=value\n", "key : v \\\n", "# c\n", "! c\n", "  indent: 1\n", "- item\n", "a: |\n", "  text\n", "```\n", "~~~", "# h\n", "> q\n", "* li ", "**b**", "`c`", "[l](u)", "<!-- ", " --> ", "x / 2 / y", "/re/g", ") / 2", "`${", "}`", "type T = ",
+        "'''", "--[[", "]]", "--[==[", "]==]", "[[", "=begin\n", "=end\n", "<<EOF\n", "EOF\n", "$(", "`", "echo ", "rem ", "@echo off\n", "%x%", ";; c\n", "#_", "{\"a\": 1}", "\"k\" :", "match x:\n", "if ", "fi\n", "do ", "done\n", "end\n", "def f():\n", "r\"", ":sym", "!c!", "r#\"", "\"#", "fn ", "(:", ":)", "map ", "\"\"\"\n", "$x", "${a}", "/* /* ", "*/ */", "let ", "<a>", "</a>", "<b x=\"1\"", "/>", "<!--", "-->", "<![CDATA[", "]]>", "<?xml ", "?>", "<!doctype html>", "&amp;", "&#12;", "<div class=\"c\">", "</div>", "<p ", "key=value\n", "key : v \\\n", "# c\n", "! c\n", "  indent: 1\n", "- item\n", "a: |\n", "  text\n", "```\n", "~~~", "# h\n", "> q\n", "* li ", "**b**", "`c`", "[l](u)", "<!-- ", " --> ", "x / 2 / y", "/re/g", ") / 2", "`${", "}`", "type T = ", "[a.b]\n", "[[t]]\n", "k = ", "\"\"\"", "'''", "1979-05-27", "07:32:00", "0xFF", "inf", "{ a = 1 }", "a.b.c = 1\n",
     };
 
     @Test
@@ -124,6 +124,7 @@ public class IncrementalLexingTest {
         return switch (name) {
             case "Yaml" -> "a: 1\nlist:\n  - x: |\n      block\n      more\n    y: 'q'\n# c\nb: >-\n  folded\nc: [1, 2]\n";
             case "Markdown" -> "# Title\n\n> quote\n- item **bold** `code`\n\n```java\nint a;\n```\n<!-- c\n -->\n[l](u)\n";
+            case "Toml" -> "# c\n[a.b]\nk = \"v\"\nm = \"\"\"\nx\n\"\"\"\n[[t]]\nd = 1979-05-27\narr = [[1], [2]]\n";
             case "Properties" -> "# c\nkey=value\nlong = a \\\n  b\n! x\nk2 : v\n";
             case "TypeScript" -> "const a = 1 / 2 / 3;\nlet r = /ab+/g;\nlet s = `x${a + `y${b}`}z`;\nfunction f(x) { return x / 2; }\n";
             default -> "";

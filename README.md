@@ -127,7 +127,7 @@ configuration files use UTF-8.
 ## Using JSyntaxPane
 
 JSyntaxPane provides Swing editor kits for several formats, including Java,
-JavaScript, TypeScript, JSON, Python, Go, Rust, Kotlin, Markdown, YAML, C, C++,
+JavaScript, TypeScript, JSON, Python, Go, Rust, Kotlin, Markdown, YAML, TOML, C, C++,
 XML, SQL, Ruby, Scala, Bash, and others. The full list of content types in this version is in
 [`kitsfortypes.properties`](src/main/resources/META-INF/services/jsyntaxpane/kitsfortypes.properties).
 Java highlighting recognizes text blocks, modern numeric literals, and some
