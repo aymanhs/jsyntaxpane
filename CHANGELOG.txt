@@ -1,5 +1,7 @@
 Unreleased (2.0.0-SNAPSHOT)
     * Require Java 21 or later
+    * Limit repeated-token highlighting to the visible editor area
+    * Use indexed token lookup for neighboring tokens and bracket matching
     * Add Go, Markdown and YAML syntax highlighting
     * Add Rust and Kotlin syntax highlighting
     * Add dedicated JSON and TypeScript syntax highlighting

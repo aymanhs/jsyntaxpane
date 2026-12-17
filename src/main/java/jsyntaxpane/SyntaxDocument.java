@@ -276,11 +276,10 @@ public class SyntaxDocument extends PlainDocument {
 	}
 
 	/**
-	 * Returns the token following the current token, or null
-	 * <b>This is an expensive operation, so do not use it to update the gui</b>
+	 * Returns the token following the current token, or null.
 	 */
 	public Token getNextToken(Token tok) {
-		int n = tokens.indexOf(tok);
+		int n = indexOfToken(tok);
 		if ((n >= 0) && (n < (tokens.size() - 1))) {
 			return tokens.get(n + 1);
 		} else {
@@ -289,16 +288,38 @@ public class SyntaxDocument extends PlainDocument {
 	}
 
 	/**
-	 * Returns the token prior to the given token, or null
-	 * <b>This is an expensive operation, so do not use it to update the gui</b>
+	 * Returns the token prior to the given token, or null.
 	 */
 	public Token getPrevToken(Token tok) {
-		int n = tokens.indexOf(tok);
+		int n = indexOfToken(tok);
 		if ((n > 0) && (!tokens.isEmpty())) {
 			return tokens.get(n - 1);
 		} else {
 			return null;
 		}
+	}
+
+	private int indexOfToken(Token token) {
+		if (token == null || tokens == null) {
+			return -1;
+		}
+		int low = 0;
+		int high = tokens.size();
+		while (low < high) {
+			int mid = low + (high - low) / 2;
+			if (tokens.get(mid).start() < token.start()) {
+				low = mid + 1;
+			} else {
+				high = mid;
+			}
+		}
+		while (low < tokens.size() && tokens.get(low).start() == token.start()) {
+			if (tokens.get(low).equals(token)) {
+				return low;
+			}
+			low++;
+		}
+		return -1;
 	}
 
 	/**
@@ -316,7 +337,10 @@ public class SyntaxDocument extends PlainDocument {
 			return null;
 		}
 		Token p = null;
-		int ndx = tokens.indexOf(t);
+		int ndx = indexOfToken(t);
+		if (ndx < 0) {
+			return null;
+		}
 		// w will be similar to a stack. The openners weght is added to it
 		// and the closers are subtracted from it (closers are already negative)
 		int w = t.pairValue();

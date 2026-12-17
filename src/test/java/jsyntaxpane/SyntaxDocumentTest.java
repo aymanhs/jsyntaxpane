@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.List;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import jsyntaxpane.actions.ActionUtils;
@@ -19,6 +20,32 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class SyntaxDocumentTest {
+
+    @Test
+    public void tokenNeighborsAndPairsHandleEquivalentAndAbsentTokens() throws Exception {
+        SyntaxDocument doc = document(new JavaLexer(), "a (b)");
+        Token opening = doc.getTokenAt(2);
+        Token equivalent = new Token(opening.type(), opening.start(), opening.length(), (byte) 0);
+        assertEquals(doc.getTokenAt(3), doc.getNextToken(equivalent));
+        assertEquals(doc.getTokenAt(0), doc.getPrevToken(equivalent));
+        assertNull(doc.getNextToken(null));
+        assertNull(doc.getPrevToken(new Token(TokenType.IDENTIFIER, 100, 1)));
+        assertEquals(doc.getTokenAt(4), doc.getPairFor(opening));
+
+        SyntaxDocument unmatched = document(new JavaLexer(), ")");
+        assertNull(unmatched.getPairFor(new Token(TokenType.OPERATOR, 100, 1, (byte) 1)));
+    }
+
+    @Test
+    public void tokenLookupUsesFirstEqualTokenAtSameStart() {
+        SyntaxDocument doc = new SyntaxDocument(null);
+        Token first = new Token(TokenType.TYPE, 0, 3);
+        Token duplicate = new Token(TokenType.TYPE, 0, 3, (byte) 1);
+        Token sameStart = new Token(TokenType.IDENTIFIER, 0, 1);
+        doc.tokens = List.of(sameStart, first, duplicate);
+        assertSame(duplicate, doc.getNextToken(first));
+        assertSame(sameStart, doc.getPrevToken(duplicate));
+    }
 
     @Test
     public void tokenEqualityAndOrderingIgnorePairValue() {

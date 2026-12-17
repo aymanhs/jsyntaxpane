@@ -115,6 +115,9 @@ XML, SQL, Ruby, Scala, Bash, and others. The full list of content types in this 
 Java highlighting recognizes text blocks, modern numeric literals, and some
 contextual keywords; it is not a full Java parser.
 The other highlighters likewise cover common syntax, not every language construct.
+When occurrence highlighting is enabled, it marks matching tokens in the
+visible editor area and updates as that area changes. Editing still reparses the
+entire document; viewport highlighting does not provide incremental lexing.
 JavaScript and TypeScript template literals are highlighted as single strings;
 Python and Scala interpolated strings use simpler lexical rules and complex
 expressions may not be recognized. JavaScript regex literals are not separately
