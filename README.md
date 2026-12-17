@@ -109,16 +109,17 @@ configuration files use UTF-8.
 ## Using JSyntaxPane
 
 JSyntaxPane provides Swing editor kits for several formats, including Java,
-JavaScript, Python, Go, Markdown, YAML, C, C++, XML, SQL, Ruby, Scala, Bash,
-and others. The full list of content types in this version is in
+JavaScript, Python, Go, Rust, Kotlin, Markdown, YAML, C, C++, XML, SQL, Ruby,
+Scala, Bash, and others. The full list of content types in this version is in
 [`kitsfortypes.properties`](src/main/resources/META-INF/services/jsyntaxpane/kitsfortypes.properties).
 Java highlighting recognizes text blocks, modern numeric literals, and some
 contextual keywords; it is not a full Java parser.
-Go, Markdown and YAML highlighting likewise covers common syntax, not every
-language construct. Markdown fenced blocks are highlighted as text rather than
-lexed as their embedded language; YAML block scalars use an indentation heuristic.
+Go, Rust, Kotlin, Markdown and YAML highlighting likewise covers common syntax,
+not every language construct. String interpolation is not separately highlighted.
+Markdown fenced blocks are highlighted as text rather than lexed as their
+embedded language; YAML block scalars use an indentation heuristic.
 
-Planned language support: Rust, Kotlin, TypeScript, Dockerfile, and TOML.
+Planned language support: TypeScript, Dockerfile, and TOML.
 JSON currently uses the JavaScript kit; dedicated JSON support is also planned.
 
 In 2.0, `Token` is a record: replace field access such as `token.start` with

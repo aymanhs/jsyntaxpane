@@ -7,7 +7,9 @@ import javax.swing.JEditorPane;
 import javax.swing.SwingUtilities;
 import javax.swing.text.Segment;
 import jsyntaxpane.lexers.GoLexer;
+import jsyntaxpane.lexers.KotlinLexer;
 import jsyntaxpane.lexers.MarkdownLexer;
+import jsyntaxpane.lexers.RustLexer;
 import jsyntaxpane.lexers.YamlLexer;
 import org.junit.Assume;
 import org.junit.Test;
@@ -30,6 +32,99 @@ public class NewLanguagesTest {
         assertToken(tokens, text, "/* multi\nline */", TokenType.COMMENT);
         assertEquals(3, tokenAt(tokens, text.indexOf('{')).pairValue());
         assertEquals(-3, tokenAt(tokens, text.lastIndexOf('}')).pairValue());
+    }
+
+    @Test
+    public void rustHighlightsLifetimesRawStringsAndNestedComments() {
+        String text = "fn borrow<'a>(s: &'a str) {\n"
+                + "let ch = 'x'; let n = 0xff_u8; let range = 0..=4;\n"
+                + "let raw = r##\"first \"# still raw\"##;\n"
+                + "/* outer /* nested */ still comment */\nlet done = true;\n}";
+        List<Token> tokens = lex(new RustLexer(), text);
+        assertToken(tokens, text, "fn", TokenType.KEYWORD);
+        assertToken(tokens, text, "'a", TokenType.TYPE2);
+        assertToken(tokens, text, "'x'", TokenType.STRING);
+        assertToken(tokens, text, "0xff_u8", TokenType.NUMBER);
+        assertToken(tokens, text, "..=", TokenType.OPERATOR);
+        assertToken(tokens, text, "r##\"first \"# still raw\"##", TokenType.STRING);
+        assertToken(tokens, text, "/* outer /* nested */ still comment */", TokenType.COMMENT);
+        assertToken(tokens, text, "done", TokenType.IDENTIFIER);
+        assertEquals(3, tokenAt(tokens, text.indexOf('{')).pairValue());
+        assertEquals(-3, tokenAt(tokens, text.lastIndexOf('}')).pairValue());
+    }
+
+    @Test
+    public void kotlinHighlightsRawStringsNestedCommentsAndOperators() {
+        String text = "import kotlin.math.PI\n@Test\nfun example(name: String) {\n"
+                + "val greeting = \"Hello $name\"\n"
+                + "val message = \"Value: ${lookup(\"key\", item /* } */)} done\"\n"
+                + "val count = 1_000uL\n"
+                + "val block = \"\"\"first\n// not a comment\n\"\"\"\n"
+                + "/* outer /* nested */ still comment */\n"
+                + "val result = name?.length ?: 0\nval range = 0..<10\n}";
+        List<Token> tokens = lex(new KotlinLexer(), text);
+        assertToken(tokens, text, "import", TokenType.KEYWORD);
+        assertToken(tokens, text, "@Test", TokenType.TYPE2);
+        assertToken(tokens, text, "fun", TokenType.KEYWORD);
+        assertToken(tokens, text, "String", TokenType.TYPE);
+        assertToken(tokens, text, "\"Hello $name\"", TokenType.STRING);
+        assertToken(tokens, text, "\"Value: ${lookup(\"key\", item /* } */)} done\"", TokenType.STRING);
+        assertToken(tokens, text, "1_000uL", TokenType.NUMBER);
+        assertToken(tokens, text, "\"\"\"first\n// not a comment\n\"\"\"", TokenType.STRING);
+        assertToken(tokens, text, "/* outer /* nested */ still comment */", TokenType.COMMENT);
+        assertToken(tokens, text, "?.", TokenType.OPERATOR);
+        assertToken(tokens, text, "?:", TokenType.OPERATOR);
+        assertToken(tokens, text, "..<", TokenType.OPERATOR);
+        assertEquals(3, tokenAt(tokens, text.indexOf('{')).pairValue());
+        assertEquals(-3, tokenAt(tokens, text.lastIndexOf('}')).pairValue());
+    }
+
+    @Test
+    public void rustAndKotlinRecoverFromUnfinishedMultilineInput() throws Exception {
+        for (Lexer lexer : List.of(new RustLexer(), new KotlinLexer())) {
+            boolean rust = lexer instanceof RustLexer;
+            String opening = rust ? "r##\"" : "\"\"\"";
+            String closing = rust ? "\"##" : "\"\"\"";
+            String keyword = rust ? "let" : "val";
+            String text = opening + "text" + closing + "\n" + keyword + " after = 1";
+            SyntaxDocument document = new SyntaxDocument(lexer);
+            document.insertString(0, text, null);
+            int position = text.indexOf(closing, opening.length());
+            document.remove(position, closing.length());
+            assertEquals(TokenType.STRING, document.getTokenAt(text.indexOf(keyword) - closing.length()).type());
+            document.insertString(position, closing, null);
+            assertEquals(TokenType.KEYWORD, document.getTokenAt(text.indexOf(keyword)).type());
+
+            lex(lexer, "/* outer /* incomplete");
+            String next = keyword + " value = 1";
+            assertToken(lex(lexer, next), next, keyword, TokenType.KEYWORD);
+        }
+    }
+
+    @Test
+    public void rustRawStringsLeaveExtraClosingHashesOutsideTheToken() {
+        String text = "let raw = r#\"text\"###; let done = true;";
+        List<Token> tokens = lex(new RustLexer(), text);
+        assertToken(tokens, text, "r#\"text\"#", TokenType.STRING);
+        assertEquals(TokenType.OPERATOR, tokenAt(tokens, text.indexOf("###") + 1).type());
+        assertToken(tokens, text, "done", TokenType.IDENTIFIER);
+    }
+
+    @Test
+    public void rustAndKotlinSupportOffsetSegments() {
+        for (Lexer lexer : List.of(new RustLexer(), new KotlinLexer())) {
+            String text = lexer instanceof RustLexer ? "fn main() {}" : "fun main() {}";
+            char[] chars = ("xx" + text + "yy").toCharArray();
+            List<Token> tokens = new ArrayList<>();
+            lexer.parse(new Segment(chars, 2, text.length()), 7, tokens);
+            assertEquals(7, tokens.get(0).start());
+            int previousEnd = 7;
+            for (Token token : tokens) {
+                assertTrue(token.start() >= previousEnd);
+                assertTrue(token.end() <= 7 + text.length());
+                previousEnd = token.end();
+            }
+        }
     }
 
     @Test
@@ -135,13 +230,18 @@ public class NewLanguagesTest {
         Assume.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
-            for (String type : List.of("text/go", "text/markdown", "text/yaml")) {
+            for (String type : List.of("text/go", "text/markdown", "text/yaml", "text/rust", "text/kotlin")) {
                 JEditorPane editor = new JEditorPane();
                 editor.setContentType(type);
                 assertEquals(type, editor.getContentType());
                 assertTrue(editor.getDocument() instanceof SyntaxDocument);
-                editor.setText(type.equals("text/go") ? "package main" :
-                        type.equals("text/markdown") ? "# Heading" : "key: true");
+                editor.setText(switch (type) {
+                    case "text/go" -> "package main";
+                    case "text/markdown" -> "# Heading";
+                    case "text/rust" -> "fn main() {}";
+                    case "text/kotlin" -> "fun main() {}";
+                    default -> "key: true";
+                });
                 assertNotNull(((SyntaxDocument) editor.getDocument()).getTokenAt(0));
             }
         });
