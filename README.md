@@ -56,6 +56,9 @@ type offers it on Ctrl+Space (and after `.` in Java). Keywords, snippets
 (with tab-stops) and Java member completion for the bundled languages are
 registered by `initKit()`; replace or extend them with `CompletionProviders`.
 
+Snippets and abbreviations (`psvm`, `fori`, ...) use `#{p:default}` tab-stops and expand with Tab, F8 or the
+popup. Everything is documented, with copy-paste examples, in the **[guide](docs/GUIDE.md)**.
+
 For a folder-and-tabs editor, use the ready-made component:
 
 ```java
@@ -63,7 +66,8 @@ frame.add(new jsyntaxpane.workspace.Workspace(Path.of("/my/project")));
 ```
 
 A file tree on the left, a tab per open file on the right (close button, `*`
-on changed files, Ctrl+S to save). Try it with
+on changed files, Ctrl+S to save), a clickable status bar per tab, Quick Open (Ctrl+P), Find in Files
+(Ctrl+Shift+F), reload of files changed on disk. Try it with
 `java -cp jsyntaxpane.jar jsyntaxpane.workspace.WorkspaceDemo [folder]`.
 
 ## What you get
@@ -107,11 +111,17 @@ is lexed again, for every bundled lexer. See [Writing your own lexer](#writing-y
 | Toggle comment | Ctrl+/ |
 | Delete line / duplicate line up, down | Ctrl+E / Ctrl+Shift+Up, Down |
 | Jump to matching bracket | Ctrl+[ |
-| Complete word / show abbreviations | Ctrl+K / F8 |
+| Complete / complete word / show abbreviations | Ctrl+Space / Ctrl+K / F8 |
+| Move lines up, down / join lines | Alt+Up, Alt+Down / Ctrl+J |
+| Add missing `;` (C-like languages) | Ctrl+; |
+| Show all key bindings | F1 |
 | Toggle line numbers | Ctrl+F2 |
 | Undo / redo | Ctrl+Z / Ctrl+Y |
 | Zoom in / out / reset | Ctrl+= / Ctrl+- / Ctrl+0, or Ctrl+wheel |
 | Add caret / block select | Alt+click / Alt+drag (Esc returns to one caret) |
+
+Sort lines, trim trailing whitespace, tabs/spaces conversion and final newline are in the right-click menu
+("Lines and Whitespace"). More in the [guide](docs/GUIDE.md#actions-and-keys).
 
 (On macOS the menu shortcut key replaces Ctrl.)
 
