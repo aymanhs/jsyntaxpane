@@ -457,6 +457,19 @@ public class ActionUtils {
 	 * @param target JEditorCOmponent to be affected
 	 * @param templateLines template split as a String array of lines.
 	 */
+	/**
+	 * Replaces the selection with the template, expanding {@code #{selection}} and {@code #{p:default}}
+	 * placeholders; multi-line templates are indented to match the caret line. Used for abbreviations.
+	 */
+	public static void insertTemplate(JTextComponent target, String template) {
+		String[] lines = template.split("\n");
+		if (lines.length > 1) {
+			insertLinesTemplate(target, lines);
+		} else {
+			insertSimpleTemplate(target, template);
+		}
+	}
+
 	public static void insertLinesTemplate(JTextComponent target, String[] templateLines) {
 		// get some stuff we'll need:
 		String thisIndent = getIndent(getLineAt(target, target.getSelectionStart()));
@@ -639,4 +652,32 @@ public class ActionUtils {
 	 */
 	public static final Pattern PTAGS_PATTERN = Pattern.compile("\\#\\{p:([^}]*)\\}");
 	public static final String TEMPLATE_SELECTION = "#{selection}";
+
+	/**
+	 * Readable text for a key stroke, e.g. {@code Ctrl+Shift+Down} or {@code typed >}.
+	 */
+	public static String keyStrokeText(javax.swing.KeyStroke ks) {
+		if (ks.getKeyEventType() == KeyEvent.KEY_TYPED) {
+			return "typed " + ks.getKeyChar();
+		}
+		String mods = java.awt.event.InputEvent.getModifiersExText(ks.getModifiers());
+		String key = KeyEvent.getKeyText(ks.getKeyCode());
+		return mods.isEmpty() ? key : mods + "+" + key;
+	}
+
+	/**
+	 * The tooltip for an action: its description (or name), followed by its accelerator key if it has one.
+	 */
+	public static String tooltipWithKey(Action action) {
+		Object tip = action.getValue(Action.SHORT_DESCRIPTION);
+		if (tip == null) {
+			tip = action.getValue(Action.NAME);
+		}
+		String text = tip == null ? "" : tip.toString();
+		Object key = action.getValue(Action.ACCELERATOR_KEY);
+		if (key instanceof javax.swing.KeyStroke ks) {
+			text += " (" + keyStrokeText(ks) + ")";
+		}
+		return text;
+	}
 }

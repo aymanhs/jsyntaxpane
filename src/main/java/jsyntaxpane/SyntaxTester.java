@@ -56,6 +56,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 	private javax.swing.JToggleButton useTabsToggle;
 	private javax.swing.JToggleButton wrapToggle;
 	private javax.swing.JToggleButton rainbowToggle;
+	private JButton keysButton;
 	private CaretMonitor caretMonitor;
 
 	/** Creates new form Tester */
@@ -70,6 +71,14 @@ public class SyntaxTester extends javax.swing.JFrame {
 		darkToggle.addActionListener(new java.awt.event.ActionListener() {
 			public void actionPerformed(java.awt.event.ActionEvent evt) {
 				setDarkMode(darkToggle.isSelected());
+			}
+		});
+		keysButton = new JButton("Keys");
+		keysButton.setFocusable(false);
+		keysButton.addActionListener(e -> {
+			javax.swing.Action keys = jEdtTest.getActionMap().get("show-keys");
+			if (keys != null) {
+				keys.actionPerformed(new java.awt.event.ActionEvent(jEdtTest, 0, "show-keys"));
 			}
 		});
 		wrapToggle = new javax.swing.JToggleButton("Wrap");
@@ -181,6 +190,20 @@ public class SyntaxTester extends javax.swing.JFrame {
 		toolbars.add(jToolBar1, java.awt.BorderLayout.NORTH);
 		toolbars.add(bookmarkToolbar, java.awt.BorderLayout.SOUTH);
 		getContentPane().add(toolbars, java.awt.BorderLayout.NORTH);
+	}
+
+	/** Appends each toolbar control's hotkey to its tooltip (the keys come from the current kit's config). */
+	private void updateHotkeyHints() {
+		hint(keysButton, "show-keys", "List all key bindings");
+		hint(wrapToggle, "toggle-word-wrap", "Toggle word wrap");
+		jButtonLoadFile.setToolTipText("Load a file (Alt+" + (char) jButtonLoadFile.getMnemonic() + ")");
+	}
+
+	private void hint(javax.swing.AbstractButton button, String actionName, String text) {
+		javax.swing.Action action = jEdtTest.getActionMap().get(actionName);
+		String key = action != null && action.getValue(javax.swing.Action.ACCELERATOR_KEY) instanceof javax.swing.KeyStroke ks
+			? " (" + jsyntaxpane.actions.ActionUtils.keyStrokeText(ks) + ")" : "";
+		button.setToolTipText(text + key);
 	}
 
 	private void updateBookmarkButtons() {
@@ -368,6 +391,8 @@ public class SyntaxTester extends javax.swing.JFrame {
 			jToolBar1.add(useTabsToggle);
 			jToolBar1.add(wrapToggle);
 			jToolBar1.add(rainbowToggle);
+			jToolBar1.add(keysButton);
+			updateHotkeyHints();
 			jToolBar1.validate();
 			try {
 				// setText should not be called (read the JavaDocs).  Better use the read
@@ -454,6 +479,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 			try {
 				configureLookAndFeel();
 				DefaultSyntaxKit.initKit();
+				jsyntaxpane.completion.ExampleCompletions.registerAll();
 				new SyntaxTester().setVisible(true);
 			} catch (Exception e) {
 				LOG.log(Level.SEVERE, "Cannot start SyntaxTester", e);

@@ -29,9 +29,7 @@ import jsyntaxpane.Token;
  * selected, the lines spanning the selection are indented by one level.
  *
  * Since this is also used as an abbreviation completion action,
- * Abbreviiations are processed by this event.
- *
- * FIXME:  Move the abbreviation expansion to an ActionUtils proc
+ * Abbreviations are processed by this event (expansion is {@link ActionUtils#insertTemplate}).
  * @author Ayman Al-Sairafi
  * 
  */
@@ -71,12 +69,7 @@ public class IndentAction extends DefaultSyntaxAction {
 				if (abbrvs.containsKey(abbr)) {
 					target.select(abbrToken.start(), abbrToken.end());
 					abbr = abbrvs.get(abbr);
-					String[] abbrLines = abbr.split("\n");
-					if (abbrLines.length > 1) {
-						ActionUtils.insertLinesTemplate(target, abbrLines);
-					} else {
-						ActionUtils.insertSimpleTemplate(target, abbr);
-					}
+					ActionUtils.insertTemplate(target, abbr);
 				} else {
 					target.replaceSelection(indent);
 				}

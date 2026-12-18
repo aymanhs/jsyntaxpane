@@ -1,3 +1,11 @@
+Version 2.1.0
+    * Add Show Key Bindings (F1, ShowKeysAction/ShowKeysDialog) listing every key the kit binds; toolbar button tooltips now include the action's hotkey (ActionUtils.tooltipWithKey); SyntaxTester gets a Keys button and hotkey hints
+    * Rework completion: pluggable CompletionProvider (text in, Completions out), registered once per content type with CompletionProviders.register or in the kit config (Completion.Providers); one shared popup (CompletionAction / CompletionDialog)
+    * Abbreviations (Tab, F8) are served by any registered provider that also implements AbbreviationProvider (AbbreviationCompletionProvider); they now also appear in the completion popup. Fixes abbreviations being shared between kits
+    * Word completion (Ctrl+K) stays in core as WordCompletionProvider; language providers are examples in jsyntaxpane.completion (KeywordCompletionProvider, JavaReflectionCompletionProvider, JavaAbbreviationProvider, registered by ExampleCompletions.registerAll, which SyntaxTester calls). The Java kit no longer registers any itself
+    * Remove the Java and Groovy abbreviations.properties files (now JavaAbbreviationProvider)
+    * Remove ComboCompletionAction, ReflectCompletionAction, MapCompletionAction, DefaultSyntaxKit.addAbbreviation/getAbbreviation (static) and the combo-completion / reflect config keys; use Completion.Providers and ActionUtils.insertTemplate
+
 Version 2.0.1
     * Add optional word wrap (WordWrap, DefaultSyntaxKit.setWordWrap, Alt+Z in the Java kit); line numbers and column display follow wrapped rows
     * Add rainbow brackets, on by default (RainbowBrackets = false disables; DefaultSyntaxKit.setRainbowBrackets toggles per editor) colored by nesting depth

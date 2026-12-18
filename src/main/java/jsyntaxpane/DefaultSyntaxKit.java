@@ -60,6 +60,7 @@ import javax.swing.text.JTextComponent;
 import javax.swing.text.View;
 import javax.swing.text.ViewFactory;
 
+import jsyntaxpane.actions.ActionUtils;
 import jsyntaxpane.actions.DefaultSyntaxAction;
 import jsyntaxpane.actions.SyntaxAction;
 import jsyntaxpane.components.MultiCaretSupport;
@@ -96,7 +97,6 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	private static Font DEFAULT_FONT;
 	private static Set<String> CONTENT_TYPES = new HashSet<String>();
 	private static Boolean initialized = false;
-	private static Map<String, String> abbreviations;
 	private static String MENU_MASK_STRING = "control ";
 	private final Lexer lexer;
 	private static final Logger LOG = Logger.getLogger(DefaultSyntaxKit.class.getName());
@@ -310,6 +310,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 				Action action = editorPane.getActionMap().get(menuString);
 				if (action != null && action.getValue(Action.SMALL_ICON) != null) {
 					JButton b = toolbar.add(action);
+					b.setToolTipText(ActionUtils.tooltipWithKey(action));
 					b.setRolloverEnabled(btnRolloverEnabled);
 					b.setBorderPainted(btnBorderPainted);
 					b.setOpaque(btnOpaque);
@@ -704,34 +705,17 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 			Configuration mine = new Configuration(kit, defaults);
 			loadConfig(mine, kit);
 			CONFIGS.put(kit, mine);
+			CompletionProviders.registerFromConfig(contentTypeOf(kit), mine);
 			return mine;
 		}
 	}
 
+	/**
+	 * Abbreviations for this kit's content type, from the registered providers that implement
+	 * {@link AbbreviationProvider}.
+	 */
 	public Map<String, String> getAbbreviations() {
-		// if we have not loaded the abbreviations, then load them now:
-		if (abbreviations == null) {
-			String cl = this.getClass().getName().replace('.', '/').toLowerCase();
-			abbreviations = JarServiceProvider.readStringsMap(cl + "/abbreviations.properties");
-		}
-		return abbreviations;
-	}
-
-	/**
-	 * Adds an abbreviation to this kit's abbreviations.
-	 */
-	public static void addAbbreviation(String abbr, String template) {
-		if (abbreviations == null) {
-			abbreviations = new HashMap<String, String>();
-		}
-		abbreviations.put(abbr, template);
-	}
-
-	/**
-	 * Gets the template for the given abbreviation
-	 */
-	public static String getAbbreviation(String abbr) {
-		return abbreviations == null ? null : abbreviations.get(abbr);
+		return CompletionProviders.abbreviations(getContentType());
 	}
 
 	private static void loadConfig(Configuration conf, Class<? extends EditorKit> kit) {
@@ -747,6 +731,10 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 
 	@Override
 	public String getContentType() {
-		return "text/" + this.getClass().getSimpleName().replace("SyntaxKit", "").toLowerCase();
+		return contentTypeOf(getClass());
+	}
+
+	private static String contentTypeOf(Class<?> kit) {
+		return "text/" + kit.getSimpleName().replace("SyntaxKit", "").toLowerCase();
 	}
 }

@@ -20,6 +20,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
 import javax.swing.AbstractAction;
+import javax.swing.Action;
 import javax.swing.JEditorPane;
 import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
@@ -55,9 +56,9 @@ public final class ZoomSupport implements MouseWheelListener {
         }
         ZoomSupport zoom = new ZoomSupport(pane, config);
         pane.addMouseWheelListener(zoom);
-        bind(pane, "zoom-in", new int[] {KeyEvent.VK_EQUALS, KeyEvent.VK_PLUS, KeyEvent.VK_ADD}, zoom, 1);
-        bind(pane, "zoom-out", new int[] {KeyEvent.VK_MINUS, KeyEvent.VK_SUBTRACT}, zoom, -1);
-        bind(pane, "zoom-reset", new int[] {KeyEvent.VK_0, KeyEvent.VK_NUMPAD0}, zoom, 0);
+        bind(pane, "zoom-in", "Zoom in", new int[] {KeyEvent.VK_EQUALS, KeyEvent.VK_PLUS, KeyEvent.VK_ADD}, zoom, 1);
+        bind(pane, "zoom-out", "Zoom out", new int[] {KeyEvent.VK_MINUS, KeyEvent.VK_SUBTRACT}, zoom, -1);
+        bind(pane, "zoom-reset", "Reset zoom", new int[] {KeyEvent.VK_0, KeyEvent.VK_NUMPAD0}, zoom, 0);
     }
 
     /** Removes the wheel listener; the key bindings go away with the kit's input map. */
@@ -69,13 +70,15 @@ public final class ZoomSupport implements MouseWheelListener {
         }
     }
 
-    private static void bind(JEditorPane pane, String name, int[] keys, ZoomSupport zoom, int direction) {
-        pane.getActionMap().put(name, new AbstractAction() {
+    private static void bind(JEditorPane pane, String name, String description, int[] keys, ZoomSupport zoom, int direction) {
+        AbstractAction action = new AbstractAction(description) {
             @Override
             public void actionPerformed(ActionEvent e) {
                 zoom.zoom(direction);
             }
-        });
+        };
+        action.putValue(Action.SHORT_DESCRIPTION, description);
+        pane.getActionMap().put(name, action);
         for (int key : keys) {
             pane.getInputMap().put(KeyStroke.getKeyStroke(key, zoom.menuMask), name);
         }

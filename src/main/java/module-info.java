@@ -8,6 +8,7 @@ open module io.github.aymanhs.jsyntaxpane {
     exports jsyntaxpane;
     exports jsyntaxpane.actions;
     exports jsyntaxpane.actions.gui;
+    exports jsyntaxpane.completion;
     exports jsyntaxpane.components;
     exports jsyntaxpane.lexers;
     exports jsyntaxpane.syntaxkits;

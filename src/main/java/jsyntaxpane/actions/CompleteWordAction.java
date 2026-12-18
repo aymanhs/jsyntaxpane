@@ -13,90 +13,34 @@
  */
 package jsyntaxpane.actions;
 
-import java.awt.event.ActionEvent;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import javax.swing.text.JTextComponent;
-import jsyntaxpane.SyntaxDocument;
-import jsyntaxpane.Token;
-import jsyntaxpane.actions.gui.ComboCompletionDialog;
-import jsyntaxpane.util.StringUtils;
+import jsyntaxpane.CompletionProvider;
+import jsyntaxpane.WordCompletionProvider;
 
 /**
- * This action will try to complete the word at the cursor by
- * looking for a matching word in this document that starts with
- * the same letters.
+ * Completes the word at the caret from the other words in this document (the vim Ctrl-N idea). It is language
+ * agnostic and ignores the registry: it is a {@link CompletionAction} with a fixed
+ * {@link WordCompletionProvider}.
  *
- * This makes use of the SyntaxDocument.getWordAt, which requires
- * a Regexp Pattern.  The Pattern should match any word regardless of
- * the Tokens.
- *
- * This Regexp is configurable with {@code ACTION_NAME.WordsRegexp}.
- * The default Regexp is \w+ (any word char)
+ * The word pattern is configurable with {@code ACTION_NAME.WordsRegexp}; the default is {@code \w+}.
  *
  * @author Ayman Al-Sairafi
  */
-public class CompleteWordAction extends DefaultSyntaxAction {
+public class CompleteWordAction extends CompletionAction {
+
+    private final WordCompletionProvider words = new WordCompletionProvider();
 
     public CompleteWordAction() {
         super("COMPLETE_WORD");
     }
 
     @Override
-    public void actionPerformed(JTextComponent target, SyntaxDocument sdoc,
-            int dot, ActionEvent e) {
-        Token current = sdoc.getWordAt(dot, wordsPattern);
-        if (current == null) {
-            return;
-        }
-        String cw = current.getString(sdoc);
-        target.select(current.start(), current.end());
-
-        sdoc.readLock();
-        List<String> matches = new ArrayList<String>();
-        Matcher m = sdoc.getMatcher(wordsPattern, 0, current.start());
-        addWords(m, cw, matches);
-        m = sdoc.getMatcher(wordsPattern, current.end(), sdoc.getLength() - current.end());
-        addWords(m, cw, matches);
-        sdoc.readUnlock();
-        if (matches.size() == 0) {
-            return;
-        }
-        if (matches.size() == 1) {
-            target.replaceSelection(matches.get(0));
-            return;
-        }
-        if (dlg == null) {
-            dlg = new ComboCompletionDialog(target);
-        }
-        dlg.displayFor(cw, matches);
+    protected List<CompletionProvider> providersFor(JTextComponent target) {
+        return List.of(words);
     }
 
     public void setWordsRegexp(String value) {
-        wordsPattern = Pattern.compile(value);
-
+        words.setWordsRegexp(value);
     }
-
-    /**
-     * Add words from the matcher m that match the word abbr to matches
-     * List
-     * @param m matcher instance, could be null, to iterate through
-     * @param abbr abbriviated word
-     * @param matches List of matches
-     */
-    private void addWords(Matcher m, String abbr, List<String> matches) {
-        while (m != null && m.find()) {
-            String word = m.group();
-            if (StringUtils.camelCaseMatch(word, abbr)) {
-                if (!matches.contains(word)) {
-                    matches.add(word);
-                }
-            }
-        }
-    }
-    private ComboCompletionDialog dlg;
-    private Pattern wordsPattern = DEFAULT_WORDS_REGEXP;
-    private static final Pattern DEFAULT_WORDS_REGEXP = Pattern.compile("\\w+");
 }

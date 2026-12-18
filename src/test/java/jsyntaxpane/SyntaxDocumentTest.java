@@ -9,7 +9,6 @@ import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import jsyntaxpane.actions.ActionUtils;
 import jsyntaxpane.actions.JumpToPairAction;
-import jsyntaxpane.actions.MapCompletionAction;
 import jsyntaxpane.actions.XmlTagCompleteAction;
 import jsyntaxpane.lexers.JavaLexer;
 import jsyntaxpane.lexers.PythonLexer;
@@ -117,9 +116,8 @@ public class SyntaxDocumentTest {
             editor.setDocument(java);
             editor.setText("re");
             editor.setCaretPosition(2);
-            MapCompletionAction completion = new MapCompletionAction();
-            completion.setCompletionsFile("jsyntaxpane/syntaxkits/javasyntaxkit/abbreviations");
-            completion.actionPerformed(editor, java, 2, null);
+            editor.select(0, 2);
+            ActionUtils.insertTemplate(editor, "return");
             assertEquals("return", editor.getText());
 
             editor.setText("( ) ");
