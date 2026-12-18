@@ -15,7 +15,18 @@ package jsyntaxpane.workspace;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.FlowLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.ButtonGroup;
+import javax.swing.JPopupMenu;
+import javax.swing.JRadioButtonMenuItem;
+import javax.swing.text.PlainDocument;
+import jsyntaxpane.DefaultSyntaxKit;
+import jsyntaxpane.SyntaxDocument;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JEditorPane;
@@ -55,7 +66,103 @@ public final class TabStatusBar extends JPanel {
         Color line = UIManager.getColor("Separator.foreground");
         setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, line != null ? line : Color.GRAY));
         tab.editor.addCaretListener(e -> update());
+        clickable(position, "Go to line (Ctrl+G)", this::gotoLine);
+        clickable(indent, "Change indentation", () -> indentMenu().show(indent, 0, -indentMenu().getPreferredSize().height));
+        clickable(language, "Change the language of this file", () -> {
+            JPopupMenu m = languageMenu();
+            m.show(language, 0, -m.getPreferredSize().height);
+        });
+        clickable(eol, "Change the line endings the file is saved with", () -> {
+            JPopupMenu m = eolMenu();
+            m.show(eol, 0, -m.getPreferredSize().height);
+        });
         update();
+    }
+
+    private static void clickable(JLabel label, String tip, Runnable action) {
+        label.setToolTipText(tip);
+        label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        label.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                action.run();
+            }
+        });
+    }
+
+    private void gotoLine() {
+        javax.swing.Action goTo = tab.editor.getActionMap().get("goto-line");
+        if (goTo != null) {
+            goTo.actionPerformed(new java.awt.event.ActionEvent(tab.editor, 0, "goto-line"));
+        }
+    }
+
+    private JPopupMenu eolMenu() {
+        JPopupMenu menu = new JPopupMenu();
+        ButtonGroup group = new ButtonGroup();
+        String[][] choices = {{"LF (Unix)", "\n"}, {"CRLF (Windows)", "\r\n"}, {"CR (old Mac)", "\r"}};
+        for (String[] c : choices) {
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(c[0], tab.lineEnding().equals(c[1]));
+            item.addActionListener(e -> tab.setLineEnding(c[1]));
+            group.add(item);
+            menu.add(item);
+        }
+        return menu;
+    }
+
+    private JPopupMenu indentMenu() {
+        JPopupMenu menu = new JPopupMenu();
+        boolean tabs = ActionUtils.usesTabs(tab.editor);
+        ButtonGroup kind = new ButtonGroup();
+        JRadioButtonMenuItem spaces = new JRadioButtonMenuItem("Indent with spaces", !tabs);
+        JRadioButtonMenuItem tabItem = new JRadioButtonMenuItem("Indent with tabs", tabs);
+        spaces.addActionListener(e -> useTabs(false));
+        tabItem.addActionListener(e -> useTabs(true));
+        kind.add(spaces);
+        kind.add(tabItem);
+        menu.add(spaces);
+        menu.add(tabItem);
+        menu.addSeparator();
+        ButtonGroup sizes = new ButtonGroup();
+        for (int n : new int[] {2, 4, 8}) {
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem("Tab size " + n, ActionUtils.getTabSize(tab.editor) == n);
+            item.addActionListener(e -> {
+                tab.editor.getDocument().putProperty(PlainDocument.tabSizeAttribute, n);
+                tab.editor.revalidate();
+                tab.editor.repaint();
+                update();
+            });
+            sizes.add(item);
+            menu.add(item);
+        }
+        return menu;
+    }
+
+    private void useTabs(boolean value) {
+        tab.editor.getDocument().putProperty(SyntaxDocument.USE_TABS_PROPERTY, value);
+        update();
+    }
+
+    private JPopupMenu languageMenu() {
+        JPopupMenu menu = new JPopupMenu();
+        List<String> types = new ArrayList<>(List.of(DefaultSyntaxKit.getContentTypes()));
+        types.sort((a, b) -> ContentTypes.displayName(a).compareToIgnoreCase(ContentTypes.displayName(b)));
+        java.awt.GridLayout columns = new java.awt.GridLayout(0, 3);
+        javax.swing.JPanel grid = new javax.swing.JPanel(columns);
+        grid.setOpaque(false);
+        ButtonGroup group = new ButtonGroup();
+        for (String type : types) {
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(ContentTypes.displayName(type),
+                    type.equals(tab.editor.getContentType()));
+            item.addActionListener(e -> {
+                menu.setVisible(false);
+                tab.setContentType(type);
+            });
+            group.add(item);
+            grid.add(item);
+        }
+        menu.add(grid);
+        return menu;
     }
 
     /** Adds a component after the position and selection. */

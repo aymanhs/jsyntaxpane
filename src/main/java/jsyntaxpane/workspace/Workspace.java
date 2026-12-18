@@ -104,6 +104,8 @@ public class Workspace extends JPanel {
     private final Map<Path, EditorTab> open = new LinkedHashMap<>();
     private final Set<String> ignored = new HashSet<>(DEFAULT_IGNORED);
     private boolean statusBars = true;
+    private boolean dark;
+    private final WorkspaceSearch search = new WorkspaceSearch(this);
     private long maxFileSize = 5L * 1024 * 1024;
     private Path root;
     private FileNode rootNode;
@@ -127,6 +129,19 @@ public class Workspace extends JPanel {
             if (t != null) {
                 closeTab(t, false);
             }
+        }
+    };
+
+    private final Action quickOpenAction = new AbstractAction("Quick Open...") {
+        @Override
+        public void actionPerformed(ActionEvent e) {
+            showQuickOpen();
+        }
+    };
+    private final Action findInFilesAction = new AbstractAction("Find in Files...") {
+        @Override
+        public void actionPerformed(ActionEvent e) {
+            showFindInFiles();
         }
     };
 
@@ -203,18 +218,42 @@ public class Workspace extends JPanel {
             }
         });
 
-        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(tree), tabs);
+        JPanel right = new JPanel(new BorderLayout());
+        right.add(tabs, BorderLayout.CENTER);
+        right.add(search.resultsPanel(), BorderLayout.SOUTH);
+        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(tree), right);
         split.setDividerLocation(260);
         split.setContinuousLayout(true);
         add(split, BorderLayout.CENTER);
+
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+                java.awt.Window w = SwingUtilities.getWindowAncestor(this);
+                if (w != null && !java.util.Arrays.stream(w.getWindowFocusListeners()).anyMatch(l -> l instanceof DiskWatcher)) {
+                    w.addWindowFocusListener(new DiskWatcher());
+                }
+            }
+        });
 
         int mask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_S, mask), saveAction);
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_S, mask | KeyEvent.SHIFT_DOWN_MASK), saveAllAction);
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_F4, mask), closeTabAction);
+        bind(KeyStroke.getKeyStroke(KeyEvent.VK_P, mask), quickOpenAction);
+        bind(KeyStroke.getKeyStroke(KeyEvent.VK_F, mask | KeyEvent.SHIFT_DOWN_MASK), findInFilesAction);
+        quickOpenAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_P, mask));
+        findInFilesAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_F, mask | KeyEvent.SHIFT_DOWN_MASK));
         saveAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_S, mask));
         saveAllAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_S, mask | KeyEvent.SHIFT_DOWN_MASK));
         closeTabAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_F4, mask));
+    }
+
+    /** Checks the open files when the window comes back into focus. */
+    private final class DiskWatcher extends java.awt.event.WindowAdapter {
+        @Override
+        public void windowGainedFocus(java.awt.event.WindowEvent e) {
+            SwingUtilities.invokeLater(Workspace.this::checkExternalChanges);
+        }
     }
 
     public Workspace(Path root) {
@@ -358,8 +397,10 @@ public class Workspace extends JPanel {
         Path key = file.toAbsolutePath().normalize();
         EditorTab tab = open.get(key);
         if (tab == null) {
-            tab = new EditorTab(key, ContentTypes.forFile(key), maxFileSize);
+            tab = new EditorTab(key, ContentTypes.forFile(key), maxFileSize, dark);
             tab.status.setVisible(statusBars);
+            EditorTab created = tab;
+            tab.documentReplaced = () -> listeners.forEach(l -> l.editorReplaced(this, key, created.editor));
             open.put(key, tab);
             tabs.addTab(null, tab.view);
             int index = tabs.indexOfComponent(tab.view);
@@ -435,6 +476,99 @@ public class Workspace extends JPanel {
     public TabStatusBar getStatusBar(Path file) {
         EditorTab t = open.get(file.toAbsolutePath().normalize());
         return t == null ? null : t.status;
+    }
+
+    private boolean checking;
+
+    /**
+     * Looks for open files that changed on disk: unmodified ones are reloaded, modified ones ask whether to
+     * reload. Called when the window gets the focus again and when a tab is selected; call it yourself if
+     * you know files changed.
+     */
+    public void checkExternalChanges() {
+        if (checking) {
+            return;
+        }
+        checking = true;
+        try {
+            for (EditorTab t : List.copyOf(open.values())) {
+                if (!open.containsValue(t) || !t.changedOnDisk()) {
+                    continue;
+                }
+                try {
+                    if (t.isModified()) {
+                        int r = JOptionPane.showConfirmDialog(this, t.name() + " changed on disk, and you have unsaved "
+                                + "changes.\nReload it and lose them?", "File changed", JOptionPane.YES_NO_OPTION,
+                                JOptionPane.WARNING_MESSAGE);
+                        if (r == JOptionPane.YES_OPTION) {
+                            t.reload(maxFileSize);
+                        } else {
+                            t.ignoreDiskChange();
+                        }
+                    } else {
+                        t.reload(maxFileSize);
+                    }
+                } catch (IOException ex) {
+                    t.ignoreDiskChange();
+                    JOptionPane.showMessageDialog(this, ex.getMessage(), "Cannot reload file", JOptionPane.WARNING_MESSAGE);
+                }
+            }
+        } finally {
+            checking = false;
+        }
+    }
+
+    /** Dark or light editors, for the open files and the ones opened later. */
+    public void setDark(boolean value) {
+        dark = value;
+        open.values().forEach(t -> t.setDark(value));
+    }
+
+    public boolean isDark() {
+        return dark;
+    }
+
+    /** Ctrl+P: type part of a file name, pick, Enter. */
+    public void showQuickOpen() {
+        search.quickOpen();
+    }
+
+    /** Ctrl+Shift+F: asks for text (prefilled from the selection) and lists the matches below the tabs. */
+    public void showFindInFiles() {
+        search.prompt();
+    }
+
+    /**
+     * Searches the files under the root (honoring {@link #setIgnored}; skipping binary, non-UTF-8 and large files;
+     * unsaved text of open files is used) and shows the hits in the results list.
+     */
+    public void findInFiles(String text, boolean regex, boolean ignoreCase) {
+        search.run(text, regex, ignoreCase);
+    }
+
+    public Action getQuickOpenAction() {
+        return quickOpenAction;
+    }
+
+    public Action getFindInFilesAction() {
+        return findInFilesAction;
+    }
+
+    /** The hits listed so far by {@link #findInFiles}. */
+    public List<SearchHit> searchHits() {
+        return search.hits();
+    }
+
+    long maxFileSize() {
+        return maxFileSize;
+    }
+
+    Set<String> ignoredNames() {
+        return ignored;
+    }
+
+    Map<Path, EditorTab> openTabs() {
+        return open;
     }
 
     /** Shows or hides the status bars of all tabs, present and future (shown by default). */

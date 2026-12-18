@@ -23,6 +23,13 @@ public interface WorkspaceListener {
     default void fileOpened(Workspace workspace, Path file, JEditorPane editor) {
     }
 
+    /**
+     * The editor got a new document (the language was changed, or the dark mode was switched): re-apply anything
+     * you set on the old one, such as word wrap or the indentation preference.
+     */
+    default void editorReplaced(Workspace workspace, Path file, JEditorPane editor) {
+    }
+
     default void fileSaved(Workspace workspace, Path file) {
     }
 

@@ -13,20 +13,22 @@
  */
 package jsyntaxpane.workspace;
 
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.beans.PropertyChangeEvent;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.swing.JEditorPane;
-import java.awt.BorderLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.Document;
+import javax.swing.text.EditorKit;
 import jsyntaxpane.SyntaxDocument;
 
 /** One open file: its editor, its line ending, and whether it has unsaved changes. */
@@ -38,63 +40,165 @@ final class EditorTab {
     /** What goes in the tab: the editor over its status bar. */
     final JPanel view = new JPanel(new BorderLayout());
     TabStatusBar status;
-    private final String eol;
-    private final boolean bom;
+    /** Called when the editor gets a new document (language or dark mode changed). */
+    Runnable documentReplaced = () -> { };
+    private String eol;
+    private boolean bom;
+    private long stamp;
+    private long size;
     private boolean modified;
     private JLabel titleLabel;
+    private final DocumentListener changes = new DocumentListener() {
+        @Override public void insertUpdate(DocumentEvent e) { setModified(true); }
+        @Override public void removeUpdate(DocumentEvent e) { setModified(true); }
+        @Override public void changedUpdate(DocumentEvent e) { }
+    };
 
     /** Reads the file into a new editor of the given content type. */
-    EditorTab(Path path, String contentType, long maxSize) throws IOException {
+    EditorTab(Path path, String contentType, long maxSize, boolean dark) throws IOException {
         this.path = path;
-        long size = Files.size(path);
-        if (size > maxSize) {
-            throw new IOException(path.getFileName() + " is too large to edit here (" + size / 1024 / 1024 + " MB)");
-        }
-        byte[] bytes = Files.readAllBytes(path);
-        for (int i = 0; i < Math.min(bytes.length, 8000); i++) {
-            if (bytes[i] == 0) {
-                throw new IOException(path.getFileName() + " is a binary file");
-            }
-        }
-        String text;
-        try {
-            text = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
-        } catch (CharacterCodingException ex) {
-            throw new IOException(path.getFileName() + " is not a UTF-8 text file");
-        }
+        String text = decode(TextFiles.read(path, maxSize));
+        remember();
+
+        applyColors(dark);
+        // the scroll pane exists already, so the kit can add the line numbers to it
+        editor.setContentType(contentType);
+        editor.setText(text);
+        editor.setCaretPosition(0);
+        clearUndos();
+        status = new TabStatusBar(this);
+        view.add(scroll, BorderLayout.CENTER);
+        view.add(status, BorderLayout.SOUTH);
+        editor.getDocument().addDocumentListener(changes);
+        editor.addPropertyChangeListener("document", this::documentSwapped);
+    }
+
+    /** Strips the BOM, notes the line ending, and returns the text with \n line ends. */
+    private String decode(String text) {
         bom = text.startsWith("\uFEFF");
         if (bom) {
             text = text.substring(1);
         }
         eol = text.contains("\r\n") ? "\r\n" : text.contains("\r") && !text.contains("\n") ? "\r" : "\n";
-        text = text.replace("\r\n", "\n").replace('\r', '\n');
+        return text.replace("\r\n", "\n").replace('\r', '\n');
+    }
 
-        // the scroll pane first, so the kit can add the line numbers to it
-        editor.setContentType(contentType);
+    private void remember() {
+        try {
+            stamp = Files.getLastModifiedTime(path).toMillis();
+            size = Files.size(path);
+        } catch (IOException ex) {
+            stamp = 0;
+            size = -1;
+        }
+    }
+
+    /** True if the file on disk is not what we last read or wrote (a deleted file does not count). */
+    boolean changedOnDisk() {
+        try {
+            return Files.getLastModifiedTime(path).toMillis() != stamp || Files.size(path) != size;
+        } catch (IOException ex) {
+            return false;
+        }
+    }
+
+    /** Replaces the text with what is on disk; the tab is unmodified afterwards. */
+    void reload(long maxSize) throws IOException {
+        String text = decode(TextFiles.read(path, maxSize));
+        remember();
+        int caret = editor.getCaretPosition();
         editor.setText(text);
-        editor.setCaretPosition(0);
+        restore(caret, false);
+    }
+
+    /** Keeps our text but accepts the disk version as seen, so we ask no more until it changes again. */
+    void ignoreDiskChange() {
+        remember();
+    }
+
+    private void documentSwapped(PropertyChangeEvent e) {
+        if (e.getOldValue() instanceof Document old) {
+            old.removeDocumentListener(changes);
+        }
+        if (e.getNewValue() instanceof Document doc) {
+            doc.addDocumentListener(changes);
+        }
+        status.update();
+        documentReplaced.run();
+    }
+
+    private void applyColors(boolean dark) {
+        if (dark) {
+            editor.setBackground(new Color(0x1e1e1e));
+            editor.setForeground(new Color(0xd4d4d4));
+        } else {
+            editor.setBackground(UIManager.getColor("EditorPane.background"));
+            editor.setForeground(UIManager.getColor("EditorPane.foreground"));
+        }
+    }
+
+    private void clearUndos() {
         if (editor.getDocument() instanceof SyntaxDocument sdoc) {
             sdoc.clearUndos();      // Ctrl+Z must not undo the load
         }
-        status = new TabStatusBar(this);
-        view.add(scroll, BorderLayout.CENTER);
-        view.add(status, BorderLayout.SOUTH);
-        editor.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { changed(); }
-            @Override public void removeUpdate(DocumentEvent e) { changed(); }
-            @Override public void changedUpdate(DocumentEvent e) { }
-        });
+    }
+
+    /** Dark or light editor colors; the kit derives its palette from them, so the document is rebuilt. */
+    void setDark(boolean dark) {
+        applyColors(dark);
+        String text = editor.getText();
+        int caret = editor.getCaretPosition();
+        boolean was = modified;
+        EditorKit kit = editor.getEditorKit();
+        editor.setEditorKit(kit);
+        try {
+            Document doc = kit.createDefaultDocument();
+            doc.insertString(0, text, null);
+            editor.setDocument(doc);
+        } catch (BadLocationException ex) {
+            throw new IllegalStateException(ex);
+        }
+        restore(caret, was);
+    }
+
+    /** Highlights the file as another language, keeping its text. */
+    void setContentType(String type) {
+        if (type.equals(editor.getContentType())) {
+            return;
+        }
+        String text = editor.getText();
+        int caret = editor.getCaretPosition();
+        boolean was = modified;
+        editor.setContentType(type);
+        editor.setText(text);
+        restore(caret, was);
+    }
+
+    private void restore(int caret, boolean wasModified) {
+        editor.setCaretPosition(Math.min(caret, editor.getDocument().getLength()));
+        clearUndos();
+        setModified(wasModified);
+        status.update();
     }
 
     void save() throws IOException {
         String text = editor.getText().replace("\r\n", "\n").replace("\n", eol);
         Files.writeString(path, bom ? "\uFEFF" + text : text);
+        remember();
         setModified(false);
     }
 
     String lineEnding() {
         return eol;
+    }
+
+    /** Line ending used when saving: "\n", "\r\n" or "\r"; counts as a change. */
+    void setLineEnding(String value) {
+        if (!value.equals(eol)) {
+            eol = value;
+            setModified(true);
+            status.update();
+        }
     }
 
     String encodingName() {
@@ -117,10 +221,6 @@ final class EditorTab {
     void setTitleLabel(JLabel label) {
         titleLabel = label;
         label.setText(title());
-    }
-
-    private void changed() {
-        setModified(true);
     }
 
     private void setModified(boolean value) {

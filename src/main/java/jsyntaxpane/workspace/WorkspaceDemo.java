@@ -25,6 +25,12 @@ import javax.swing.JFrame;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
+import javax.swing.JToggleButton;
+import javax.swing.JToolBar;
+import javax.swing.Action;
+import javax.swing.JButton;
+import javax.swing.JEditorPane;
+import jsyntaxpane.SyntaxDocument;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -41,11 +47,7 @@ public final class WorkspaceDemo {
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            try {
-                UIManager.setLookAndFeel("com.formdev.flatlaf.FlatLightLaf");   // if it is on the class path
-            } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException | LinkageError ex) {
-                // the default look and feel
-            }
+            setLookAndFeel(false);
             DefaultSyntaxKit.initKit();
             Path folder = Path.of(args.length > 0 ? args[0] : ".");
             if (!Files.isDirectory(folder)) {
@@ -66,17 +68,62 @@ public final class WorkspaceDemo {
                     }
                 }
             });
+            JToggleButton dark = toggle("Dark", "Dark editors");
+            JToggleButton wrap = toggle("Wrap", "Word wrap");
+            JToggleButton rainbow = toggle("Rainbow", "Rainbow brackets");
+            JToggleButton tabs = toggle("Tabs", "Indent with tabs instead of spaces");
+            Runnable apply = () -> {
+                for (Path f : ws.getOpenFiles()) {
+                    applyOptions(ws.getEditor(f), wrap.isSelected(), rainbow.isSelected(), tabs.isSelected());
+                }
+            };
+            ws.addWorkspaceListener(new WorkspaceListener() {
+                @Override
+                public void fileOpened(Workspace w, Path file, JEditorPane editor) {
+                    applyOptions(editor, wrap.isSelected(), rainbow.isSelected(), tabs.isSelected());
+                }
+
+                @Override
+                public void editorReplaced(Workspace w, Path file, JEditorPane editor) {
+                    applyOptions(editor, wrap.isSelected(), rainbow.isSelected(), tabs.isSelected());
+                }
+            });
+            dark.addActionListener(e -> {
+                setLookAndFeel(dark.isSelected());          // the whole window first: the editors take their colors from it
+                SwingUtilities.updateComponentTreeUI(frame);
+                SwingUtilities.updateComponentTreeUI(ws.getTreeMenu());
+                ws.setDark(dark.isSelected());
+            });
+            wrap.addActionListener(e -> apply.run());
+            rainbow.addActionListener(e -> apply.run());
+            tabs.addActionListener(e -> apply.run());
+            JToolBar tools = new JToolBar();
+            tools.setFloatable(false);
+            tools.add(button("Open", "Open folder", null, e -> chooseFolder(ws, frame)));
+            tools.add(button("Save", null, ws.getSaveAction(), null));
+            tools.add(button("Save All", null, ws.getSaveAllAction(), null));
+            tools.addSeparator();
+            tools.add(button("Quick Open", null, ws.getQuickOpenAction(), null));
+            tools.add(button("Find in Files", null, ws.getFindInFilesAction(), null));
+            tools.addSeparator();
+            tools.add(dark);
+            tools.add(wrap);
+            tools.add(rainbow);
+            tools.add(tabs);
+            tools.addSeparator();
+            tools.add(button("Keys", "Keyboard shortcuts of the editor (F1)", null, e -> {
+                JEditorPane ed = ws.getSelectedEditor();
+                Action keys = ed == null ? null : ed.getActionMap().get("show-keys");
+                if (keys != null) {
+                    keys.actionPerformed(new java.awt.event.ActionEvent(ed, 0, "show-keys"));
+                }
+            }));
+            frame.add(tools, java.awt.BorderLayout.NORTH);
+
             JMenuBar bar = new JMenuBar();
             JMenu file = new JMenu("File");
             JMenuItem openFolder = new JMenuItem("Open Folder...");
-            openFolder.addActionListener(e -> {
-                JFileChooser fc = new JFileChooser(ws.getRoot().toFile());
-                fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-                if (fc.showOpenDialog(frame) == JFileChooser.APPROVE_OPTION) {
-                    ws.setRoot(fc.getSelectedFile().toPath());
-                    frame.setTitle("Workspace: " + ws.getRoot());
-                }
-            });
+            openFolder.addActionListener(e -> chooseFolder(ws, frame));
             JMenuItem refresh = new JMenuItem("Refresh");
             refresh.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0));
             refresh.addActionListener(e -> ws.refresh());
@@ -89,6 +136,9 @@ public final class WorkspaceDemo {
             file.add(ws.getSaveAllAction());
             file.add(ws.getCloseTabAction());
             file.addSeparator();
+            file.add(ws.getQuickOpenAction());
+            file.add(ws.getFindInFilesAction());
+            file.addSeparator();
             file.add(quit);
             bar.add(file);
             frame.setJMenuBar(bar);
@@ -97,5 +147,49 @@ public final class WorkspaceDemo {
             frame.setLocationByPlatform(true);
             frame.setVisible(true);
         });
+    }
+
+    /** FlatLaf light or dark, if it is on the class path (otherwise the default look and feel stays). */
+    private static void setLookAndFeel(boolean dark) {
+        try {
+            UIManager.setLookAndFeel(dark ? "com.formdev.flatlaf.FlatDarkLaf" : "com.formdev.flatlaf.FlatLightLaf");
+        } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException | LinkageError ex) {
+            // the default look and feel
+        }
+    }
+
+    private static void chooseFolder(Workspace ws, JFrame frame) {
+        JFileChooser fc = new JFileChooser(ws.getRoot().toFile());
+        fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (fc.showOpenDialog(frame) == JFileChooser.APPROVE_OPTION) {
+            ws.setRoot(fc.getSelectedFile().toPath());
+            frame.setTitle("Workspace: " + ws.getRoot());
+        }
+    }
+
+    private static JToggleButton toggle(String text, String tip) {
+        JToggleButton b = new JToggleButton(text);
+        b.setToolTipText(tip);
+        b.setFocusable(false);
+        return b;
+    }
+
+    private static JButton button(String text, String tip, Action action, java.awt.event.ActionListener l) {
+        JButton b = action != null ? new JButton(action) : new JButton(text);
+        b.setText(text);
+        b.setFocusable(false);
+        if (l != null) {
+            b.addActionListener(l);
+        }
+        Object key = action == null ? null : action.getValue(Action.ACCELERATOR_KEY);
+        String hot = key instanceof KeyStroke ks ? " (" + jsyntaxpane.actions.ActionUtils.keyStrokeText(ks) + ")" : "";
+        b.setToolTipText(tip != null ? tip : text + hot);
+        return b;
+    }
+
+    private static void applyOptions(JEditorPane editor, boolean wrap, boolean rainbow, boolean tabs) {
+        DefaultSyntaxKit.setWordWrap(editor, wrap);
+        DefaultSyntaxKit.setRainbowBrackets(editor, rainbow);
+        editor.getDocument().putProperty(SyntaxDocument.USE_TABS_PROPERTY, tabs);
     }
 }
