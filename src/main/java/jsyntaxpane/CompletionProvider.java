@@ -14,6 +14,7 @@
 package jsyntaxpane;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Supplies completion candidates. This is the extension point: jsyntaxpane ships only the language-agnostic
@@ -32,8 +33,10 @@ import java.util.List;
  * Action.complete.Provider.KeywordCompletionProvider.ItemsURL = ${class_path}/keywords.txt
  * </pre>
  *
- * <p>Called on the EDT. Return the full candidate set; the popup filters by prefix (camel-case aware) as the
- * user keeps typing.
+ * <p>{@link #complete} is called on the EDT: return the full candidate set quickly; the popup filters by prefix
+ * (camel-case aware) as the user keeps typing. A provider that needs to wait (a language server, a network call)
+ * overrides {@link #completeAsync} instead and completes the future from any thread: the popup shows what the
+ * other providers returned at once, and adds these candidates when they arrive.
  */
 @FunctionalInterface
 public interface CompletionProvider {
@@ -43,4 +46,13 @@ public interface CompletionProvider {
      * @return candidates, or an empty list / null when this provider has nothing to offer at this position
      */
     List<Completion> complete(CompletionContext ctx);
+
+    /**
+     * Asynchronous variant, what the editor actually calls. The default completes immediately with
+     * {@link #complete}. The context is immutable text, safe to use from other threads (the document's text should
+     * be read up front with {@link CompletionContext#text()}).
+     */
+    default CompletableFuture<List<Completion>> completeAsync(CompletionContext ctx) {
+        return CompletableFuture.completedFuture(complete(ctx));
+    }
 }

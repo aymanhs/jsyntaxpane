@@ -55,6 +55,7 @@ public class KeywordCompletionProvider implements CompletionProvider {
 
     @Override
     public List<Completion> complete(CompletionContext ctx) {
-        return items;
+        // not after a member access (foo.<here>)
+        return ctx.textBeforePrefix(1).equals(".") ? List.of() : items;
     }
 }

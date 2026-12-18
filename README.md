@@ -48,6 +48,24 @@ Use the editor like any other `JEditorPane`. To try everything interactively,
 build the project and run the demo (`SyntaxTester`); see
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
+### Completion and workspace
+
+Completion is pluggable: write a `jsyntaxpane.CompletionProvider` (text in,
+candidates out) and register it for a content type, and every editor of that
+type offers it on Ctrl+Space (and after `.` in Java). Keywords, snippets
+(with tab-stops) and Java member completion for the bundled languages are
+registered by `initKit()`; replace or extend them with `CompletionProviders`.
+
+For a folder-and-tabs editor, use the ready-made component:
+
+```java
+frame.add(new jsyntaxpane.workspace.Workspace(Path.of("/my/project")));
+```
+
+A file tree on the left, a tab per open file on the right (close button, `*`
+on changed files, Ctrl+S to save). Try it with
+`java -cp jsyntaxpane.jar jsyntaxpane.workspace.WorkspaceDemo [folder]`.
+
 ## What you get
 
 **Languages** (content type `text/<name>`): Java, Groovy, Scala, Kotlin, C, C++,

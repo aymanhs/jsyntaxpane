@@ -19,6 +19,8 @@ import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
@@ -440,6 +442,19 @@ public class ActionUtils {
 	}
 
 	/**
+	 * Replaces the selection with the template, expanding {@code #{selection}} and {@code #{p:default}}
+	 * placeholders; multi-line templates are indented to match the caret line. Used for abbreviations.
+	 */
+	public static void insertTemplate(JTextComponent target, String template) {
+		String[] lines = template.split("\n");
+		if (lines.length > 1) {
+			insertLinesTemplate(target, lines);
+		} else {
+			insertSimpleTemplate(target, template);
+		}
+	}
+
+	/**
 	 * Expand the string template and replaces the selection with the expansion
 	 * of the template.  The template String may contain any of the following
 	 * special tags.
@@ -457,24 +472,12 @@ public class ActionUtils {
 	 * @param target JEditorCOmponent to be affected
 	 * @param templateLines template split as a String array of lines.
 	 */
-	/**
-	 * Replaces the selection with the template, expanding {@code #{selection}} and {@code #{p:default}}
-	 * placeholders; multi-line templates are indented to match the caret line. Used for abbreviations.
-	 */
-	public static void insertTemplate(JTextComponent target, String template) {
-		String[] lines = template.split("\n");
-		if (lines.length > 1) {
-			insertLinesTemplate(target, lines);
-		} else {
-			insertSimpleTemplate(target, template);
-		}
-	}
-
 	public static void insertLinesTemplate(JTextComponent target, String[] templateLines) {
 		// get some stuff we'll need:
 		String thisIndent = getIndent(getLineAt(target, target.getSelectionStart()));
 		String[] selLines = getSelectedLines(target);
-		int selStart = -1, selEnd = -1;
+		List<int[]> stops = new ArrayList<>();
+		List<String> names = new ArrayList<>();
 		StringBuilder sb = new StringBuilder();
 		for (String tLine : templateLines) {
 			int selNdx = tLine.indexOf("#{selection}");
@@ -487,24 +490,31 @@ public class ActionUtils {
 				}
 			} else {
 				sb.append(thisIndent);
-				// now check for any ptags
-				Matcher pm = PTAGS_PATTERN.matcher(tLine);
-				int lineStart = sb.length();
-				while (pm.find()) {
-					selStart = pm.start() + lineStart;
-					pm.appendReplacement(sb, pm.group(1));
-					selEnd = sb.length();
-				}
-				pm.appendTail(sb);
+				appendWithStops(sb, tLine, stops, names);
 				sb.append('\n');
 			}
 		}
-		int ofst = target.getSelectionStart();
+		int base = target.getSelectionStart();
 		target.replaceSelection(sb.toString());
-		if (selStart >= 0) {
-			// target.setCaretPosition(selStart);
-			target.select(ofst + selStart, ofst + selEnd);
+		SnippetSession.start(target, base, sb.length(), stops, names);
+	}
+
+	/**
+	 * Appends the line to sb with each {@code #{p:default}} replaced by its default text, recording where the
+	 * placeholders ended up (relative to the start of sb).
+	 */
+	private static void appendWithStops(StringBuilder sb, String line, List<int[]> stops, List<String> names) {
+		Matcher pm = PTAGS_PATTERN.matcher(line);
+		int last = 0;
+		while (pm.find()) {
+			sb.append(line, last, pm.start());
+			int start = sb.length();
+			sb.append(pm.group(1));
+			stops.add(new int[] {start, sb.length()});
+			names.add(pm.group(1));
+			last = pm.end();
 		}
+		sb.append(line, last, line.length());
 	}
 
 	/**
@@ -514,8 +524,9 @@ public class ActionUtils {
 	 *
 	 * <li>{@code #{selection}} replaced with the selection, if any.  If there is
 	 * no selection, then the {@code #{selection}} tag will be removed.
-	 * <li>{@code #{p:AnyText}} will be replaced by {@code any text} and then
-	 * set the text selection to {@code AnyText}
+	 * <li>{@code #{p:AnyText}} will be replaced by {@code any text}, which becomes a tab-stop: it is selected,
+	 * Tab moves to the next placeholder and Tab after the last one to the end of the template (see
+	 * {@code SnippetSession}). Placeholders with the same text are mirrored while typing.
 	 *
 	 * This methood does NOT perform any indentation and the template should
 	 * generally span one line only
@@ -523,27 +534,13 @@ public class ActionUtils {
 	public static void insertSimpleTemplate(JTextComponent target, String template) {
 		String selected = target.getSelectedText();
 		selected = (selected == null) ? "" : selected;
+		List<int[]> stops = new ArrayList<>();
+		List<String> names = new ArrayList<>();
 		StringBuilder sb = new StringBuilder(template.length());
-		Matcher pm = PTAGS_PATTERN.matcher(template.replace(TEMPLATE_SELECTION, selected));
-		int selStart = -1, selEnd = -1;
-		int lineStart = 0;
-		while (pm.find()) {
-			selStart = pm.start() + lineStart;
-			pm.appendReplacement(sb, pm.group(1));
-			selEnd = sb.length();
-		}
-		pm.appendTail(sb);
-		// String expanded = template.replace(TEMPLATE_SELECTION, selected);
-
-		if (selStart >= 0) {
-			selStart += target.getSelectionStart();
-			selEnd += target.getSelectionStart();
-		}
+		appendWithStops(sb, template.replace(TEMPLATE_SELECTION, selected), stops, names);
+		int base = target.getSelectionStart();
 		target.replaceSelection(sb.toString());
-		if (selStart >= 0) {
-			// target.setCaretPosition(selStart);
-			target.select(selStart, selEnd);
-		}
+		SnippetSession.start(target, base, sb.length(), stops, names);
 	}
 
 	/**

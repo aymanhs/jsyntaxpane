@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Runs the Workspace demo on a folder (default: this project). Needs `mvn package` once, for the FlatLaf jar in target/lib.
+java -cp "target/classes:target/lib/*" jsyntaxpane.workspace.WorkspaceDemo "${1:-./src/main/java}"

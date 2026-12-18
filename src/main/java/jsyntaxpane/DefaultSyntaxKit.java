@@ -441,6 +441,9 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 				m.value);
 			String actionClass = values[0];
 			String actionName = m.group1;
+			if (actionClass.isEmpty() || actionClass.equalsIgnoreCase("none")) {
+				continue;	// "Action.name =" in a kit config removes an action it inherits
+			}
 			SyntaxAction action = createAction(actionClass);
 			// The configuration keys will need to be prefixed by Action
 			// to make it more readable in the Configuration files.

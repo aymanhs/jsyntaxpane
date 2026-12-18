@@ -108,6 +108,15 @@ SingleCharacter = [^\r\n\'\\]
   "var" / {WhiteSpace}+ {Identifier}                       { return token(TokenType.KEYWORD); }
   "module" / {WhiteSpace}+ {Identifier}                    { return token(TokenType.KEYWORD); }
   "open" / {WhiteSpace}+ "module"                          { return token(TokenType.KEYWORD); }
+  // module-info.java directives: keywords only when a name follows, so variables called "to" or "uses" stay identifiers
+  "requires" / {WhiteSpace}+ {Identifier}               { return token(TokenType.KEYWORD); }
+  "transitive" / {WhiteSpace}+ {Identifier}             { return token(TokenType.KEYWORD); }
+  "exports" / {WhiteSpace}+ {Identifier}                { return token(TokenType.KEYWORD); }
+  "opens" / {WhiteSpace}+ {Identifier}                  { return token(TokenType.KEYWORD); }
+  "uses" / {WhiteSpace}+ {Identifier}                   { return token(TokenType.KEYWORD); }
+  "provides" / {WhiteSpace}+ {Identifier}               { return token(TokenType.KEYWORD); }
+  "to" / {WhiteSpace}+ {Identifier}                     { return token(TokenType.KEYWORD); }
+  "with" / {WhiteSpace}+ {Identifier}                   { return token(TokenType.KEYWORD); }
 
   /* keywords */
   "abstract"                     |

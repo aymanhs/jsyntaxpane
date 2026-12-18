@@ -85,7 +85,7 @@ public class CompletionTest {
             List<CompletionProvider> providers = CompletionProviders.forContentType("text/lua");
             assertEquals(1, providers.size());
             KeywordCompletionProvider kw = (KeywordCompletionProvider) providers.get(0);
-            assertFalse(kw.complete(null).isEmpty(), "ItemsURL applied from Completion.Provider.* config");
+            assertFalse(kw.isEmpty(), "ItemsURL applied from Completion.Provider.* config");
             assertTrue(CompletionProviders.forContentType("text/yaml").isEmpty());
         });
     }

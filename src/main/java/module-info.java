@@ -13,4 +13,5 @@ open module io.github.aymanhs.jsyntaxpane {
     exports jsyntaxpane.lexers;
     exports jsyntaxpane.syntaxkits;
     exports jsyntaxpane.util;
+    exports jsyntaxpane.workspace;
 }

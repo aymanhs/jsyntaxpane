@@ -87,15 +87,28 @@ public class JavaReflectionCompletionProvider implements CompletionProvider {
 
     private static Completion toCompletion(Member member) {
         if (member instanceof Method method) {
-            String call = ReflectUtils.getJavaCallString(method);
-            return new Completion(call, call, method.getReturnType().getSimpleName());
+            // shown as name(Type, Type); inserted as name(<Type name>, <Type name>) with a tab-stop per argument
+            return new Completion(ReflectUtils.getJavaCallString(method), callTemplate(method.getName(), method.getParameters()),
+                    method.getReturnType().getSimpleName(), true);
         } else if (member instanceof Constructor<?> c) {
-            String call = ReflectUtils.getJavaCallString(c);
-            return new Completion(call, call, null);
+            return new Completion(ReflectUtils.getJavaCallString(c),
+                    callTemplate(c.getDeclaringClass().getSimpleName(), c.getParameters()), null, true);
         } else {
             Field f = (Field) member;
             String detail = f.getType().getSimpleName() + (Modifier.isStatic(f.getModifiers()) ? " (static)" : "");
             return new Completion(f.getName(), f.getName(), detail);
         }
+    }
+
+    /** {@code name(#{p:Type arg}, ...)}: parameter names are real only if the class was compiled with -parameters. */
+    private static String callTemplate(String name, java.lang.reflect.Parameter[] params) {
+        StringBuilder sb = new StringBuilder(name).append('(');
+        for (int i = 0; i < params.length; i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append("#{p:").append(params[i].getType().getSimpleName()).append(' ').append(params[i].getName()).append('}');
+        }
+        return sb.append(')').toString();
     }
 }

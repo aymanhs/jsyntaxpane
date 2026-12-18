@@ -14,33 +14,51 @@
 package jsyntaxpane.actions;
 
 import java.awt.event.ActionEvent;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.JEditorPane;
+import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 import jsyntaxpane.Completion;
 import jsyntaxpane.CompletionContext;
 import jsyntaxpane.CompletionProvider;
 import jsyntaxpane.CompletionProviders;
 import jsyntaxpane.SyntaxDocument;
-import jsyntaxpane.actions.gui.CompletionDialog;
+import jsyntaxpane.actions.gui.CompletionPopup;
+import jsyntaxpane.util.Configuration;
 
 /**
- * Pops up completions gathered from a list of {@link CompletionProvider}s. If exactly one candidate matches it is
- * inserted without showing the popup.
+ * Shows completions from the providers registered for the editor's content type (see {@link CompletionProviders}
+ * and {@link CompletionProvider}) in a popup that does not take the focus. If, when invoked by its key, exactly
+ * one candidate matches, it is inserted without a popup.
  *
- * <p>Candidates come from the providers registered for the editor's content type, see
- * {@link CompletionProviders} and {@link CompletionProvider}.
+ * <p>Config: {@code TriggerChars} (e.g. {@code Action.complete.TriggerChars = .}) opens the popup
+ * automatically after one of those characters is typed.
  *
  * @author Ayman Al-Sairafi
  */
 public class CompletionAction extends DefaultSyntaxAction {
 
-    private CompletionDialog dlg;
+    private CompletionPopup popup;
+    private String triggerChars = "";
+    private final KeyAdapter trigger = new KeyAdapter() {
+        @Override
+        public void keyTyped(KeyEvent e) {
+            if (!triggerChars.isEmpty() && triggerChars.indexOf(e.getKeyChar()) >= 0
+                    && e.getSource() instanceof JTextComponent target && !e.isConsumed()) {
+                // after the typed character has been inserted
+                SwingUtilities.invokeLater(() -> run(target, ActionUtils.getSyntaxDocument(target),
+                        target.getCaretPosition(), true));
+            }
+        }
+    };
 
     public CompletionAction() {
         super("COMPLETE");
@@ -50,6 +68,27 @@ public class CompletionAction extends DefaultSyntaxAction {
         super(name);
     }
 
+    @Override
+    public void install(JEditorPane editor, Configuration config, String name) {
+        super.install(editor, config, name);
+        if (!triggerChars.isEmpty()) {
+            editor.addKeyListener(trigger);
+        }
+    }
+
+    @Override
+    public void deinstall(JEditorPane editor) {
+        editor.removeKeyListener(trigger);
+        if (popup != null) {
+            popup.close();
+        }
+    }
+
+    /** Characters that open the popup as soon as they are typed (none by default). */
+    public void setTriggerChars(String chars) {
+        triggerChars = chars == null ? "" : chars;
+    }
+
     /** The providers to ask: those registered for the editor's content type. */
     protected List<CompletionProvider> providersFor(JTextComponent target) {
         return target instanceof JEditorPane pane ? CompletionProviders.forContentType(pane.getContentType()) : List.of();
@@ -57,37 +96,57 @@ public class CompletionAction extends DefaultSyntaxAction {
 
     @Override
     public void actionPerformed(JTextComponent target, SyntaxDocument sdoc, int dot, ActionEvent e) {
-        if (sdoc == null) {
+        run(target, sdoc, dot, false);
+    }
+
+    private void run(JTextComponent target, SyntaxDocument sdoc, int dot, boolean auto) {
+        if (sdoc == null || dot > sdoc.getLength()) {
             return;
         }
         CompletionContext ctx = CompletionContext.at(sdoc, dot);
-        Set<Completion> all = new LinkedHashSet<>();
+        Set<Completion> now = new LinkedHashSet<>();
+        List<CompletableFuture<List<Completion>>> pending = new ArrayList<>();
         for (CompletionProvider p : providersFor(target)) {
-            List<Completion> got;
             try {
-                got = p.complete(ctx);
+                CompletableFuture<List<Completion>> f = p.completeAsync(ctx);
+                if (f.isDone() && !f.isCompletedExceptionally()) {
+                    List<Completion> got = f.getNow(null);
+                    if (got != null) {
+                        now.addAll(got);
+                    }
+                } else if (!f.isDone()) {
+                    pending.add(f);
+                }
             } catch (RuntimeException ex) {
                 Logger.getLogger(CompletionAction.class.getName()).log(Level.WARNING, "Completion provider failed: " + p, ex);
-                continue;
-            }
-            if (got != null) {
-                all.addAll(got);
             }
         }
-        List<Completion> items = new ArrayList<>(all);
-        String prefix = ctx.prefix();
-        List<Completion> matches = CompletionDialog.filter(items, prefix);
-        if (matches.isEmpty()) {
+        if (popup == null) {
+            popup = new CompletionPopup(target);
+        }
+        List<Completion> items = new ArrayList<>(now);
+        if (pending.isEmpty()) {
+            List<Completion> matches = CompletionPopup.filter(items, ctx.prefix());
+            if (matches.isEmpty()) {
+                popup.close();
+            } else if (matches.size() == 1 && !auto) {
+                popup.close();
+                target.select(ctx.prefixStart(), ctx.caret());
+                CompletionPopup.apply(target, matches.get(0));
+            } else {
+                popup.open(ctx.prefixStart(), items);
+            }
             return;
         }
-        target.select(ctx.prefixStart(), ctx.caret());
-        if (matches.size() == 1) {
-            CompletionDialog.apply(target, matches.get(0));
-            return;
+        int token = popup.open(ctx.prefixStart(), items);
+        for (CompletableFuture<List<Completion>> f : pending) {
+            f.whenComplete((list, ex) -> SwingUtilities.invokeLater(() -> {
+                if (ex != null) {
+                    Logger.getLogger(CompletionAction.class.getName()).log(Level.WARNING, "Completion provider failed", ex);
+                } else {
+                    popup.addItems(token, list);
+                }
+            }));
         }
-        if (dlg == null) {
-            dlg = new CompletionDialog(target);
-        }
-        dlg.displayFor(prefix, items);
     }
 }

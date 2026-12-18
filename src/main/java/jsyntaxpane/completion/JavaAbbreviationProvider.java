@@ -47,8 +47,8 @@ public class JavaAbbreviationProvider extends AbbreviationCompletionProvider {
         add("th", "throw");
         add("thn", "throw new");
         add("ths", "throws ");
-        add("fori", "for(int i=0; i<#{p:max}; i++) {\n    // statement\n}");
-        add("fore", "for(#{p:Object} o: items) {\n    // statement\n}");
+        add("fori", "for (int #{p:i} = #{p:0}; #{p:i} < #{p:n}; #{p:i} += #{p:1}) {\n    #{p:}\n}");
+        add("fore", "for (#{p:Object} #{p:item} : #{p:items}) {\n    #{p:}\n}");
         add("ife", "if(#{p:condition}) {\n    // When true\n} else {\n    // when false\n}");
         add("iff", "if(#{p:condition}) {\n    // When true\n}");
         add("sout", "System.out.println(\"#{p:text}\");");

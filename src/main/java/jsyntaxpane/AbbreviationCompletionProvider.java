@@ -44,6 +44,9 @@ public class AbbreviationCompletionProvider implements CompletionProvider, Abbre
 
     @Override
     public List<Completion> complete(CompletionContext ctx) {
+        if (ctx.textBeforePrefix(1).equals(".")) {
+            return List.of();   // not after a member access (foo.<here>)
+        }
         List<Completion> list = new ArrayList<>(abbs.size());
         abbs.forEach((abbr, template) -> list.add(Completion.snippet(abbr, template, preview(template))));
         return list;
