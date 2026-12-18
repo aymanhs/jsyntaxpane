@@ -528,7 +528,7 @@ public final class MultiCaretSupport implements KeyListener, CaretListener, Docu
         for (String name : new String[] {"copy-to-clipboard", "cut-to-clipboard"}) {
             Action original = pane.getActionMap().get(name);
             boolean cut = name.startsWith("cut");
-            pane.getActionMap().put(name, new javax.swing.AbstractAction() {
+            javax.swing.AbstractAction wrapper = new javax.swing.AbstractAction(name) {
                 @Override
                 public void actionPerformed(ActionEvent e) {
                     if (extras.isEmpty() || !copyRanges(cut)) {
@@ -537,7 +537,15 @@ public final class MultiCaretSupport implements KeyListener, CaretListener, Docu
                         }
                     }
                 }
-            });
+            };
+            if (original != null) {         // keep what the kit configured: menu text, tool tip, key
+                for (String key : new String[] {Action.NAME, Action.SHORT_DESCRIPTION, Action.ACCELERATOR_KEY, "MenuText"}) {
+                    if (original.getValue(key) != null) {
+                        wrapper.putValue(key, original.getValue(key));
+                    }
+                }
+            }
+            pane.getActionMap().put(name, wrapper);
         }
     }
 

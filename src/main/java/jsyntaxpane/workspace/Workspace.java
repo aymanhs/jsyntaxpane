@@ -479,6 +479,18 @@ public class Workspace extends JPanel {
     }
 
     private boolean checking;
+    private boolean trimOnSave;
+    private boolean finalNewlineOnSave;
+
+    /** Remove trailing spaces and tabs from every line when saving (off by default). */
+    public void setTrimOnSave(boolean value) {
+        trimOnSave = value;
+    }
+
+    /** End files with a newline when saving (off by default). */
+    public void setFinalNewlineOnSave(boolean value) {
+        finalNewlineOnSave = value;
+    }
 
     /**
      * Looks for open files that changed on disk: unmodified ones are reloaded, modified ones ask whether to
@@ -595,6 +607,9 @@ public class Workspace extends JPanel {
     }
 
     private boolean save(EditorTab t) {
+        if (trimOnSave || finalNewlineOnSave) {
+            jsyntaxpane.actions.TextEdits.cleanUp(t.editor.getDocument(), trimOnSave, finalNewlineOnSave);
+        }
         try {
             t.save();
         } catch (IOException ex) {

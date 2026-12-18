@@ -124,6 +124,10 @@ public final class WorkspaceDemo {
             JMenu file = new JMenu("File");
             JMenuItem openFolder = new JMenuItem("Open Folder...");
             openFolder.addActionListener(e -> chooseFolder(ws, frame));
+            javax.swing.JCheckBoxMenuItem trim = new javax.swing.JCheckBoxMenuItem("Trim trailing whitespace on save");
+            trim.addActionListener(e -> ws.setTrimOnSave(trim.isSelected()));
+            javax.swing.JCheckBoxMenuItem newline = new javax.swing.JCheckBoxMenuItem("Final newline on save");
+            newline.addActionListener(e -> ws.setFinalNewlineOnSave(newline.isSelected()));
             JMenuItem refresh = new JMenuItem("Refresh");
             refresh.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0));
             refresh.addActionListener(e -> ws.refresh());
@@ -135,6 +139,9 @@ public final class WorkspaceDemo {
             file.add(ws.getSaveAction());
             file.add(ws.getSaveAllAction());
             file.add(ws.getCloseTabAction());
+            file.addSeparator();
+            file.add(trim);
+            file.add(newline);
             file.addSeparator();
             file.add(ws.getQuickOpenAction());
             file.add(ws.getFindInFilesAction());
