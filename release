@@ -51,9 +51,9 @@ header="$(grep -m1 -E "^(Version )?${version//./\\.}( |$)" CHANGELOG.txt || true
 case "$(printf '%s' "$header" | tr '[:upper:]' '[:lower:]')" in
   *unreleased*) problem "CHANGELOG.txt still calls $version unreleased (heading: '$header')" ;;
 esac
-re="^(Version )?${version//./\\.}( |\$)"
-notes="$(awk -v re="$re" '
-  !p && $0 ~ re { p = 1; next }
+notes="$(awk -v v="$version" '
+  function head(l) { return l == v || index(l, v " ") == 1 || l == "Version " v || index(l, "Version " v " ") == 1 }
+  !p && head($0) { p = 1; next }
   p && /^(Version |Unreleased|[0-9]+\.[0-9]+\.[0-9])/ { exit }
   p { print }' CHANGELOG.txt | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
 [ -n "$notes" ] || problem "no release notes found for $version in CHANGELOG.txt"
