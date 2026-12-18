@@ -20,6 +20,7 @@ import java.util.Map;
 import javax.swing.JEditorPane;
 import javax.swing.SwingUtilities;
 
+import jsyntaxpane.actions.ActionUtils;
 import jsyntaxpane.util.SwingUtils;
 
 /**
@@ -45,8 +46,36 @@ public class ShowAbbsDialog
 		jEdtAbbr.setEditorKit(parent.getEditorKit());
 		jLstAbbs.setSelectedIndex(0);
 		SwingUtils.addEscapeListener(this);
+		// Enter or double-click inserts the selected abbreviation; Esc just closes
+		getRootPane().registerKeyboardAction(e -> choose(),
+			javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ENTER, 0),
+			javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+		jLstAbbs.addMouseListener(new java.awt.event.MouseAdapter() {
+			@Override
+			public void mouseClicked(java.awt.event.MouseEvent evt) {
+				if (evt.getClickCount() == 2) {
+					choose();
+				}
+			}
+		});
 		setVisible(true);
+		// the dialog is modal: we get here once it is closed
+		if (chosen != null) {
+			ActionUtils.insertTemplate(parent, chosen);
+			parent.requestFocusInWindow();
+		}
 	}
+
+	private void choose() {
+		String abbr = jLstAbbs.getSelectedValue();
+		if (abbr != null) {
+			chosen = abbs.get(abbr);
+			setVisible(false);
+		}
+	}
+
+	/** Template of the abbreviation picked with Enter / double-click, null if the dialog was just closed. */
+	private String chosen;
 
 	/**
 	 * This method is called from within the constructor to

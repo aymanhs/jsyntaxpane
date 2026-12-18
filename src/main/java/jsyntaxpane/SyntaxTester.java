@@ -479,7 +479,6 @@ public class SyntaxTester extends javax.swing.JFrame {
 			try {
 				configureLookAndFeel();
 				DefaultSyntaxKit.initKit();
-				jsyntaxpane.completion.ExampleCompletions.registerAll();
 				new SyntaxTester().setVisible(true);
 			} catch (Exception e) {
 				LOG.log(Level.SEVERE, "Cannot start SyntaxTester", e);

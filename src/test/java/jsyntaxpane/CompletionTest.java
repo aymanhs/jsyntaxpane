@@ -86,7 +86,18 @@ public class CompletionTest {
             assertEquals(1, providers.size());
             KeywordCompletionProvider kw = (KeywordCompletionProvider) providers.get(0);
             assertFalse(kw.complete(null).isEmpty(), "ItemsURL applied from Completion.Provider.* config");
-            assertTrue(CompletionProviders.forContentType("text/python").isEmpty());
+            assertTrue(CompletionProviders.forContentType("text/yaml").isEmpty());
+        });
+    }
+
+    @Test
+    public void examplesCanBeReplacedPerContentType() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            editor("", 0);
+            List<CompletionProvider> saved = CompletionProviders.forContentType("text/ruby");
+            CompletionProviders.clear("text/ruby");
+            assertTrue(CompletionProviders.forContentType("text/ruby").isEmpty());
+            saved.forEach(p -> CompletionProviders.register("text/ruby", p));
         });
     }
 
@@ -98,6 +109,14 @@ public class CompletionTest {
                 assertTrue(CompletionProviders.abbreviations(type).containsKey("psvm"), type);
                 assertTrue(CompletionProviders.forContentType(type).size() >= 3, type);
             }
+            for (String type : new String[] {"text/python", "text/javascript", "text/js", "text/typescript", "text/go",
+                    "text/rust", "text/kotlin", "text/scala", "text/c", "text/cpp", "text/bash", "text/ruby",
+                    "text/sql", "text/clojure", "text/dosbatch"}) {
+                List<CompletionProvider> providers = CompletionProviders.forContentType(type);
+                assertTrue(providers.stream().anyMatch(p -> p instanceof KeywordCompletionProvider), type + " keywords");
+            }
+            assertTrue(CompletionProviders.abbreviations("text/python").containsKey("main"));
+            assertTrue(CompletionProviders.abbreviations("text/go").containsKey("iferr"));
         });
     }
 
@@ -150,8 +169,8 @@ public class CompletionTest {
                 action.actionPerformed(e, (SyntaxDocument) e.getDocument(), 3, null);
                 assertTrue(e.getText().startsWith("zzRegisteredOnly"));
                 JEditorPane other = editor("zzR", 3);
-                other.setContentType("text/python");
-                assertTrue(CompletionProviders.forContentType("text/python").isEmpty());
+                other.setContentType("text/yaml");
+                assertTrue(CompletionProviders.forContentType("text/yaml").isEmpty());
             } finally {
                 CompletionProviders.unregister("text/java", p);
             }

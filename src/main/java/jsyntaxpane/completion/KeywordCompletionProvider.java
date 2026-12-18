@@ -49,6 +49,10 @@ public class KeywordCompletionProvider implements CompletionProvider {
         items = list;
     }
 
+    public boolean isEmpty() {
+        return items.isEmpty();
+    }
+
     @Override
     public List<Completion> complete(CompletionContext ctx) {
         return items;

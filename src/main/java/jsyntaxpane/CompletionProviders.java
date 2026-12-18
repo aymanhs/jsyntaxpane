@@ -45,6 +45,11 @@ public final class CompletionProviders {
         }
     }
 
+    /** Removes every provider registered for the content type, including the bundled examples. */
+    public static void clear(String contentType) {
+        BY_TYPE.remove(key(contentType));
+    }
+
     /** Providers registered for the content type, in registration order (never null). */
     public static List<CompletionProvider> forContentType(String contentType) {
         List<CompletionProvider> l = contentType == null ? null : BY_TYPE.get(key(contentType));

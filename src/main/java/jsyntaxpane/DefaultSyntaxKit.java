@@ -598,6 +598,8 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 			registerContentType(type, className);
 		}
 		initialized = true;
+		// bundled example completions; applications can change them with CompletionProviders
+		jsyntaxpane.completion.ExampleCompletions.registerAll();
 	}
 
 	/**
