@@ -727,7 +727,8 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		String url = kit.getName().replace(".", "/") + "/config";
 		Properties p = JarServiceProvider.readProperties(url, Locale.getDefault());
 		if (p.size() == 0) {
-			LOG.log(Level.INFO, "unable to load configuration for: {0} from: {1}.properties",
+			// normal for a kit that only inherits its parent's configuration (C++ from C, JFlex from Java)
+			LOG.log(Level.FINE, "no configuration of its own for: {0} (looked for {1}.properties)",
 				new Object[]{kit, url});
 		} else {
 			conf.putAll(p);
