@@ -311,7 +311,11 @@ Quoted literals use `\\`, `\"`, `\n`, `\r`, and `\t` escapes. Regexes use Java
 `Pattern` syntax between `/` delimiters; escape a delimiter as `\/`.
 
 Rules are tried in order **at the current position**; the first match wins.
-`word` requires Java identifier boundaries. `otherwise` consumes one character,
+`word` requires Java identifier boundaries. `words "if else for"` matches any of the
+listed whole words with one identifier scan and a hash lookup; prefer it to a regex
+alternation for keyword lists. Use `-> skip` instead of a token type (for example `otherwise -> skip` or
+`/[ \t]+/ -> skip`) to consume text without emitting a token, leaving a gap as JFlex
+lexers do for whitespace; it can be combined with actions such as `pop`. `otherwise` consumes one character,
 and text with no matching rule is left unstyled. Rules match within one line;
 use pushed states for multiline constructs. An unclosed state remains active
 across lines and incremental edits. Empty matches are rejected, including

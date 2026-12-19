@@ -28,6 +28,84 @@ public class RuleLexerTest {
     }
 
     @Test
+    public void wordsAndFirstCharacterDispatchMatchRegexSemantics() throws Exception {
+        // Regexes whose first character is optional, alternated, looked-ahead or non-ASCII must still be tried.
+        RuleLexer.Definition definition = RuleLexer.read(new StringReader("""
+                state CODE:
+                  words "if else int" -> KEYWORD
+                  /-?[0-9]+/ -> NUMBER
+                  /(?=x)[a-z]+|\\$[a-z]+/ -> TYPE
+                  /\\u00e9+|\\.\\.\\./ -> OPERATOR
+                  /[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
+                  otherwise -> DEFAULT
+                """));
+        String text = "if iff int_ else -12 xyz $ab \u00e9\u00e9 ... 1if";
+        SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
+        doc.insertString(0, text, null);
+        assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("if ")).type());
+        assertEquals(TokenType.IDENTIFIER, doc.getTokenAt(text.indexOf("iff")).type());
+        assertEquals(TokenType.IDENTIFIER, doc.getTokenAt(text.indexOf("int_")).type());
+        assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("else")).type());
+        assertEquals(TokenType.NUMBER, doc.getTokenAt(text.indexOf("-12")).type());
+        assertEquals(TokenType.TYPE, doc.getTokenAt(text.indexOf("xyz")).type());
+        assertEquals(TokenType.TYPE, doc.getTokenAt(text.indexOf("$ab")).type());
+        assertEquals(TokenType.OPERATOR, doc.getTokenAt(text.indexOf("\u00e9")).type());
+        assertEquals(TokenType.OPERATOR, doc.getTokenAt(text.indexOf("...")).type());
+        assertEquals(TokenType.NUMBER, doc.getTokenAt(text.indexOf("1if")).type());
+        assertEquals(TokenType.IDENTIFIER, doc.getTokenAt(text.indexOf("1if") + 1).type());
+    }
+
+    @Test
+    public void skipConsumesTextWithoutTokens() throws Exception {
+        RuleLexer.Definition definition = RuleLexer.read(new StringReader("""
+                state CODE:
+                  /[ \\t]+/ -> skip
+                  "/*" -> COMMENT, push BLOCK
+                  /[a-z]+/ -> IDENTIFIER
+                  otherwise -> skip
+                state BLOCK:
+                  "*/" -> COMMENT, pop
+                  otherwise -> COMMENT
+                """));
+        String text = "ab  cd ? /* x\n y */ ef";
+        SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
+        doc.insertString(0, text, null);
+        List<String> seen = new ArrayList<>();
+        for (Token token : doc.tokens) {
+            seen.add(token.type() + ":" + text.substring(token.start(), token.end()));
+        }
+        assertEquals(List.of("IDENTIFIER:ab", "IDENTIFIER:cd", "COMMENT:/*", "COMMENT: x", "COMMENT: y ",
+                "COMMENT:*/", "IDENTIFIER:ef"), seen);
+        assertThrows(IllegalArgumentException.class,
+                () -> RuleLexer.read(new StringReader("state CODE:\n word \"x\" -> skip\n otherwise -> skip\n")));
+    }
+
+    @Test
+    public void lookaheadGuardNeverChangesResults() throws Exception {
+        // Definition-like rule: identifier followed by optional space and '(' ... ')' then '{'.
+        RuleLexer.Definition definition = definition("java-like.syntax");
+        String[] samples = {
+            "void run() {", "void run ( int a ) throws X {", "run();", "run (1);", "x = run", "a(b) {", "a\u00e9(b) {",
+            "\u00e9a (b) {", "a\t\t(b)\t{", "a (", "a", "foo( x ) { y(); } bar()  {", "if (x) {", "a1 (b) {"
+        };
+        for (String text : samples) {
+            SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
+            doc.insertString(0, text, null);
+            for (Token token : doc.tokens) {
+                String word = text.substring(token.start(), token.end());
+                java.util.regex.Matcher oracle = java.util.regex.Pattern.compile(
+                        "[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*"
+                        + "(?=\\s*\\([^;{}]*\\)\\s*(?:\\{|throws\\b))").matcher(text);
+                oracle.region(token.start(), text.length()).useTransparentBounds(true).useAnchoringBounds(false);
+                boolean definitionExpected = token.type() == TokenType.IDENTIFIER && oracle.lookingAt()
+                        && oracle.end() == token.end();
+                assertEquals(definitionExpected, (token.symbolFlags() & Token.SYMBOL_FUNCTION) != 0,
+                        text + " @ " + word);
+            }
+        }
+    }
+
+    @Test
     public void javaLikeGrammarHighlightsRepresentativeConstructs() throws Exception {
         RuleLexer.Definition definition = definition("java-like.syntax");
         String text = """

@@ -12,9 +12,9 @@ state CODE:
   "\"" -> STRING, push STRING
   "'" -> STRING, push CHARACTER
   /@[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?:\.[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*)*/ -> ANNOTATION
-  /(class|interface|enum|record)(?![\p{javaJavaIdentifierPart}])/ -> KEYWORD, push CLASS_NAME
-  /(abstract|assert|boolean|break|byte|case|catch|char|const|continue|default|do|double|else|extends|final|finally|float|for|if|implements|import|instanceof|int|long|native|new|package|private|protected|public|return|short|static|strictfp|super|switch|synchronized|this|throw|throws|transient|try|void|volatile|while|true|false|null|var|yield|sealed|permits)(?![\p{javaJavaIdentifierPart}])/ -> KEYWORD
-  /(String|Object|Integer|Long|Boolean|Double|Float|Character|Exception)(?![\p{javaJavaIdentifierPart}])/ -> TYPE
+  words "class interface enum record" -> KEYWORD, push CLASS_NAME
+  words "abstract assert boolean break byte case catch char const continue default do double else extends final finally float for if implements import instanceof int long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var yield sealed permits" -> KEYWORD
+  words "String Object Integer Long Boolean Double Float Character Exception" -> TYPE
   /0[xX][0-9a-fA-F_]+(?:\.[0-9a-fA-F_]*)?[pP][+-]?[0-9_]+[fFdD]?/ -> NUMBER
   /0[xX][0-9a-fA-F_]+[lL]?|0[bB][01_]+[lL]?/ -> NUMBER
   /(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9][0-9_]*)(?:[eE][+-]?[0-9_]+)?[fFdDlL]?/ -> NUMBER
@@ -28,10 +28,10 @@ state CODE:
   "}" -> OPERATOR, pair -3
   /[+\-*%=!<>&|^~?:.,;]+/ -> OPERATOR
   "/" -> OPERATOR
-  otherwise -> DEFAULT
+  otherwise -> skip
 
 state CLASS_NAME:
-  /[ \t]+/ -> DEFAULT
+  /[ \t]+/ -> skip
   /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER, symbol DEFINITION CLASS, pop
   otherwise -> pop, retry
 

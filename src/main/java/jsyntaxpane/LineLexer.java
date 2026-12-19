@@ -61,8 +61,23 @@ public abstract class LineLexer implements IncrementalLexer {
         return null;
     }
 
+    /**
+     * Called once after each {@link #lex} call, however it ends; override to
+     * release per-run resources. The default does nothing.
+     */
+    protected void lexEnded() {
+    }
+
     @Override
     public final void lex(Segment text, int from, Object state, LexSink sink) {
+        try {
+            lexLines(text, from, state, sink);
+        } finally {
+            lexEnded();
+        }
+    }
+
+    private void lexLines(Segment text, int from, Object state, LexSink sink) {
         int length = text.count;
         boolean[] go = {true};
         Consumer<Token> out = token -> go[0] = go[0] && sink.token(token);

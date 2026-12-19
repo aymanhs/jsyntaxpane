@@ -93,6 +93,9 @@ final class RuleLexerParser {
                 String expression = null;
                 if (c.take("otherwise")) {
                     form = "otherwise";
+                } else if (c.take("words")) {
+                    form = "words";
+                    expression = c.quoted();
                 } else if (c.take("word")) {
                     form = "word";
                     expression = c.quoted();
@@ -111,12 +114,17 @@ final class RuleLexerParser {
                     state.popRetry();
                     continue;
                 }
-                TokenType type = TokenType.valueOf(c.identifier());
+                boolean skip = c.take("skip");
+                if (skip && form.startsWith("word")) {
+                    throw new IllegalArgumentException("skip is not supported for word rules");
+                }
+                TokenType type = skip ? null : TokenType.valueOf(c.identifier());
                 RuleLexer.RuleBuilder rule = switch (form) {
-                    case "otherwise" -> state.otherwise(type);
+                    case "otherwise" -> skip ? state.otherwiseSkip() : state.otherwise(type);
+                    case "words" -> state.words(List.of(expression.trim().split("\\s+")), type);
                     case "word" -> state.word(expression, type);
-                    case "literal" -> state.literal(expression, type);
-                    default -> state.regex(expression, type);
+                    case "literal" -> skip ? state.literalSkip(expression) : state.literal(expression, type);
+                    default -> skip ? state.regexSkip(expression) : state.regex(expression, type);
                 };
                 while (c.take(",")) {
                     String action = c.identifier();
