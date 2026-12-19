@@ -318,33 +318,6 @@ public class RuleLexerTest {
     }
 
     @Test
-    public void canStopAndResumeAtSafePointInsideMultilineComment() throws Exception {
-        RuleLexer lexer = definition("java-like.syntax").newLexer();
-        String text = "/* open\n * comment\n */ int value;\n";
-        Segment input = new Segment(text.toCharArray(), 0, text.length());
-        List<Token> tokens = new ArrayList<>();
-        int[] checkpoint = {0};
-        Object[] savedState = {null};
-        lexer.lex(input, 0, lexer.initialState(), new IncrementalLexer.LexSink() {
-            @Override public boolean token(Token token) { tokens.add(token); return true; }
-            @Override public void safePoint(int offset, Object state) {
-                checkpoint[0] = offset;
-                savedState[0] = state;
-            }
-            @Override public boolean continueLexing() { return false; }
-        });
-        assertEquals(text.indexOf('\n') + 1, checkpoint[0]);
-        assertFalse(tokens.stream().anyMatch(t -> t.start() >= checkpoint[0]));
-        lexer.lex(input, checkpoint[0], savedState[0], new IncrementalLexer.LexSink() {
-            @Override public boolean token(Token token) { tokens.add(token); return true; }
-            @Override public void safePoint(int offset, Object state) {}
-        });
-        List<Token> full = new ArrayList<>();
-        lexer.parse(input, 0, full);
-        assertEquals(full, tokens);
-    }
-
-    @Test
     public void invalidDefinitionsFailWithUsefulErrors() {
         IllegalArgumentException unknown = assertThrows(IllegalArgumentException.class,
                 () -> RuleLexer.read(new StringReader("state CODE:\n \"x\" -> STRING, kind \"missing\"\n")));

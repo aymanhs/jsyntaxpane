@@ -57,7 +57,9 @@ scan; it does not measure finding safe restart points, maintaining a token cache
 or updating the editor. Like the GUI benchmark, it uses synthetic text and a
 384 MiB heap.
 
-Run `./benchmark-lexer '-Dtest=LexerBenchmark#measureRuleLexer'` to compare
+Run `./benchmark-capture` to run the rule-lexer comparison three times and save
+it, with machine details, to `benchmarks/` for committing; or run
+`./benchmark-lexer '-Dtest=LexerBenchmark#measureRuleLexer'` once to compare
 the Java-like rule definition with the bundled Java JFlex lexer. This measures
 full scans and incremental midpoint insertions and removals at 1,000, 10,000,
 and 50,000 lines. Each lexer's incremental output is checked against its own
@@ -70,18 +72,6 @@ Each load creates and fills a new document; edits insert and remove an unclosed
 block-comment opener at the start, changing the state through the end. Timings
 include an EDT round trip and immediate visible repaint, not disk I/O or final
 presentation. It checks the edited token output against a full scan.
-
-`./benchmark '-Dtest=LargeDocumentBenchmark#measureViewportRuleEditor'` runs a
-50,000-line test of the opt-in `AsyncRuleDocument`. It lexes a bounded prefix
-before letting a separate lexer progressively publish a snapshot in the
-background. Painting may temporarily use default colors outside the completed
-prefix; exact public token and pair queries synchronously complete required work.
-Edits reuse checkpoints before the change, cancel obsolete work, and publish
-results on the EDT only if the document revision still matches. The benchmark
-separately measures background completion, a scrolled middle-of-document
-edit, and one fresh-load jump to line 40,000. A distant viewport must wait
-for preceding lexer state; exact queries, long lines and expensive regexes
-may still block.
 
 To check that a lexer, `.flex` or JFlex change leaves token output unchanged, run
 `./lexer-golden record FILE` before the change and `./lexer-golden check FILE` after.
@@ -99,7 +89,7 @@ desktop. Keep `target/lib/` beside the JAR: it contains FlatLaf, used only by
 the tester. Applications embedding JSyntaxPane keep their own look and feel.
 Select **Java (RuleLexer)** in the language list to try the Java-like rule
 definition; `text/java` remains the bundled JFlex lexer. The tester entry uses
-the normal synchronous document, not the experimental background document.
+the normal synchronous document.
 
 In the tester, the marker lane is the narrow strip to the left of the line
 numbers. Left-click there to toggle a blue circle, or right-click to toggle an

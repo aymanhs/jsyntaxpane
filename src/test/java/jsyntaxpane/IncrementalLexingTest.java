@@ -99,32 +99,6 @@ public class IncrementalLexingTest {
     }
 
     @Test
-    public void jflexCanStopAndResumeAtSafePoint() {
-        IncrementalLexer lexer = (IncrementalLexer) newLexer("Java");
-        String text = "int first;\nint second;";
-        Segment input = new Segment(text.toCharArray(), 0, text.length());
-        List<Token> tokens = new ArrayList<>();
-        int[] checkpoint = {0};
-        Object[] state = {null};
-        lexer.lex(input, 0, lexer.initialState(), new IncrementalLexer.LexSink() {
-            @Override public boolean token(Token token) { tokens.add(token); return true; }
-            @Override public void safePoint(int offset, Object saved) {
-                checkpoint[0] = offset;
-                state[0] = saved;
-            }
-            @Override public boolean continueLexing() { return false; }
-        });
-        assertTrue(checkpoint[0] > 0 && checkpoint[0] < text.length());
-        lexer.lex(input, checkpoint[0], state[0], new IncrementalLexer.LexSink() {
-            @Override public boolean token(Token token) { tokens.add(token); return true; }
-            @Override public void safePoint(int offset, Object saved) {}
-        });
-        List<Token> full = new ArrayList<>();
-        lexer.parse(input, 0, full);
-        assertEquals(full, tokens);
-    }
-
-    @Test
     public void tokenMetadataSurvivesOffsetAndIncrementalTailShift() throws Exception {
         LineLexer lexer = new LineLexer() {
             @Override

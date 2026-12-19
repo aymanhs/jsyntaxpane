@@ -252,9 +252,6 @@ public abstract class DefaultJFlexLexer implements IncrementalLexer {
                     int at = from + matchStart() + yylength();
                     int midLine = usesLineStart() && !isLineStart(segment, at) ? 1 : 0;
                     sink.safePoint(at, (hiddenState() << 1) | midLine);
-                    if (!sink.continueLexing()) {
-                        return;
-                    }
                 }
             }
         } catch (IOException ex) {

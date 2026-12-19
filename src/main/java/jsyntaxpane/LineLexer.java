@@ -96,9 +96,6 @@ public abstract class LineLexer implements IncrementalLexer {
                 return;
             }
             sink.safePoint(next, state);
-            if (!sink.continueLexing()) {
-                return;
-            }
             start = next;
         }
     }
