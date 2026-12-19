@@ -393,7 +393,6 @@ public class SyntaxDocument extends PlainDocument {
 	 * level they open, closers the depth of the one they close. Unbalanced
 	 * closers count as depth 0. Returns 0 for non-bracket tokens.
 	 */
-	@SuppressWarnings({"unchecked", "rawtypes"})
 	public synchronized int getBracketDepth(Token token) {
 		if (tokens == null || token.pairValue() == 0) {
 			return 0;

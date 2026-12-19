@@ -151,6 +151,8 @@ public class ResourceCleanupTest {
         });
     }
 
+    // a public service provider must expose the script types; the test module does not export them to clients
+    @SuppressWarnings("module")
     public static class TestEngineFactory implements ScriptEngineFactory {
         @Override public String getEngineName() { return "Test"; }
         @Override public String getEngineVersion() { return "1"; }

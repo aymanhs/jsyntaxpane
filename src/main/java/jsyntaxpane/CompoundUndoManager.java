@@ -15,7 +15,6 @@
 package jsyntaxpane;
 
 import javax.swing.event.UndoableEditEvent;
-import javax.swing.text.AbstractDocument;
 import javax.swing.text.AbstractDocument.DefaultDocumentEvent;
 import javax.swing.undo.*;
 
