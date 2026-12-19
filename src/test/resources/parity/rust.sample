@@ -1,0 +1,95 @@
+//! Crate docs: a sample that exercises the Rust lexer.
+#![allow(dead_code)]
+use std::collections::{HashMap, HashSet};
+use std::fmt::{self, Display};
+
+/// A point with a 'static label.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Point<'a> {
+    pub x: f64,
+    pub y: f64,
+    label: &'a str,
+}
+
+/* A block comment
+   /* with a nested one */
+   still comment */
+impl<'a> Point<'a> {
+    pub const ORIGIN: Point<'static> = Point { x: 0.0, y: 0.0, label: "origin" };
+
+    pub fn new(x: f64, y: f64, label: &'a str) -> Self {
+        Point { x, y, label }
+    }
+
+    pub async fn dist(&self, other: &Point) -> f64 {
+        let dx = self.x - other.x;
+        let dy = self.y - other.y;
+        (dx * dx + dy * dy).sqrt()
+    }
+}
+
+impl Display for Point<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "({}, {}) {}", self.x, self.y, self.label)
+    }
+}
+
+fn numbers() -> Vec<f64> {
+    let a = 0xFF_u8 as f64 + 0o17 as f64 + 0b1010_1010 as f64;
+    let b = 1_000_000u64 as f64 * 2.5e-3f64 + 1e10 + 7f32 as f64;
+    let range = 0..=10;
+    let slice = &[1, 2, 3][1..];
+    vec![a, b, range.end as f64, slice.len() as f64]
+}
+
+fn strings() {
+    let plain = "line one \
+                 continues \"quoted\" \u{1F600} \x41 \n";
+    let bytes = b"bytes\n\x00";
+    let raw = r"no \escapes here";
+    let hashed = r##"a "quote" and "# inside"##;
+    let multi = r#"first
+second "quote"
+third"#;
+    let cstr = c"c string";
+    let ch = 'x';
+    let esc = '\n';
+    let uni = '\u{41}';
+    let byte = b'a';
+    let r#type = 5;
+    let lifetime_user: &'static str = "ok";
+    println!("{plain}{bytes:?}{raw}{hashed}{multi}{cstr}{ch}{esc}{uni}{byte}{}", r#type);
+}
+
+macro_rules! square {
+    ($x:expr) => { $x * $x };
+}
+
+fn flow(v: &mut Vec<i32>) -> Option<i32> {
+    'outer: for i in 0..10 {
+        while let Some(top) = v.pop() {
+            if top != i && top >= 3 || top <= -1 {
+                break 'outer;
+            } else if matches!(top, 1 | 2) {
+                continue;
+            }
+        }
+    }
+    let shifted = 1 << 3 >> 1;
+    let mut flags = 0u32;
+    flags |= 0b1; flags &= !0b10; flags ^= 4; flags <<= 1; flags >>= 1;
+    unsafe { v.set_len(0) };
+    match v.first() {
+        Some(&n) if n > 0 => Some(n),
+        _ => None,
+    }
+}
+
+trait Shape: Send + Sync where Self: Sized {
+    type Output;
+    fn area(&self) -> Self::Output;
+}
+
+enum E { A, B(i32), C { x: i32 } }
+
+// trailing comment at end of file without newline

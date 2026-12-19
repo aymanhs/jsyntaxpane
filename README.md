@@ -311,7 +311,7 @@ Quoted literals use `\\`, `\"`, `\n`, `\r`, and `\t` escapes. Regexes use Java
 `Pattern` syntax between `/` delimiters; escape a delimiter as `\/`.
 
 Rules are tried in order **at the current position**; the first match wins.
-`word` requires Java identifier boundaries. `words "if else for"` matches any of the
+`word` requires identifier boundaries (see `identchars`). `words "if else for"` matches any of the
 listed whole words with one identifier scan and a hash lookup; prefer it to a regex
 alternation for keyword lists. Use `-> skip` instead of a token type (for example `otherwise -> skip` or
 `/[ \t]+/ -> skip`) to consume text without emitting a token, leaving a gap as JFlex
@@ -335,6 +335,10 @@ its lexer from the bundled grammar named after the class: `PythonSyntaxKit` read
 `jsyntaxpane/python.syntax`, `DOSBatchSyntaxKit` reads `jsyntaxpane/dosbatch.syntax`
 (the class name without `SyntaxKit`, in lower case; `DefaultSyntaxKit.syntaxName(Class)` gives it).
 `RuleLexer.bundled("python")` returns the shared definition. Imports use the same files.
+
+**Identifier characters.** `word` and `words` match whole identifiers: Unicode letters, digits,
+combining marks and `_`. A grammar adds more with `identchars "$"` (Java, JavaScript) or
+`identchars "-"` (Lisp-like and shell-like names); imported grammars add theirs.
 
 **Sharing rules.** `include NAME` inserts every rule of another state at that point, so
 states can share rules instead of copying them; rules after the include are tried after

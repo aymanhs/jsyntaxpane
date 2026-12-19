@@ -6,10 +6,9 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.RustLexer;
 
 public class RustSyntaxKit extends DefaultSyntaxKit {
     public RustSyntaxKit() {
-        super(new RustLexer());
+        super(); // jsyntaxpane/rust.syntax
     }
 }

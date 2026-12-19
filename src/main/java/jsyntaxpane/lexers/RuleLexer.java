@@ -160,9 +160,11 @@ public final class RuleLexer extends LineLexer {
         private final Map<String, Short> kinds;
         private final int ruleCount;
         private final boolean tracksPrev;
+        private final IdChars ids;
 
         private Definition(String initial, Map<String, Dispatch> states, Map<String, Short> kinds, int ruleCount,
-                boolean tracksPrev) {
+                boolean tracksPrev, IdChars ids) {
+            this.ids = ids;
             this.initial = initial;
             this.states = states;
             this.kinds = kinds;
@@ -189,6 +191,16 @@ public final class RuleLexer extends LineLexer {
         private final String initial;
         private final Map<String, List<RuleBuilder>> states = new LinkedHashMap<>();
         private final Map<String, Short> kinds = new LinkedHashMap<>();
+        private IdChars ids = IdChars.DEFAULT;
+
+        /**
+         * Adds characters (beyond Unicode letters, digits and {@code _}) that count as part of an
+         * identifier for {@code word}/{@code words} rules, such as {@code "$"} or {@code "-"}.
+         */
+        public Builder identChars(String extra) {
+            ids = ids.plus(extra);
+            return this;
+        }
 
         private Builder(String initial) {
             this.initial = name(initial);
@@ -236,7 +248,7 @@ public final class RuleLexer extends LineLexer {
                     }
                     Rule rule = built.get(builder);
                     if (rule == null) {
-                        rule = builder.build(index++);
+                        rule = builder.build(index++, ids);
                         built.put(builder, rule);
                     }
                     tracksPrev |= rule.cond() != null;
@@ -244,7 +256,7 @@ public final class RuleLexer extends LineLexer {
                 }
                 compiled.put(entry.getKey(), dispatch(rules));
             }
-            return new Definition(initial, Map.copyOf(compiled), Map.copyOf(kinds), index, tracksPrev);
+            return new Definition(initial, Map.copyOf(compiled), Map.copyOf(kinds), index, tracksPrev, ids);
         }
 
         /** The rules of a state with each {@code include} replaced, in place, by the included state's rules. */
@@ -357,14 +369,9 @@ public final class RuleLexer extends LineLexer {
             if (words.isEmpty()) {
                 throw new IllegalArgumentException("Empty word list");
             }
-            for (String word : words) {
-                if (word.isEmpty() || !Character.isJavaIdentifierStart(word.codePointAt(0))
-                        || !word.codePoints().allMatch(Character::isJavaIdentifierPart)) {
-                    throw new IllegalArgumentException("Invalid word: " + word);
-                }
-            }
             RuleBuilder rule = add(null, null, true, false, type);
-            rule.words = new WordSet(new LinkedHashSet<>(words), ignoreCase);
+            rule.wordList = List.copyOf(words); // validated against the identifier characters at build
+            rule.wordIgnoreCase = ignoreCase;
             return rule;
         }
 
@@ -416,6 +423,8 @@ public final class RuleLexer extends LineLexer {
         private final boolean otherwise;
         private final TokenType type;
         private WordSet words;
+        private List<String> wordList;
+        private boolean wordIgnoreCase;
         private Template template;
         private int regexFlags;
         private int[] captures = new int[0];
@@ -482,7 +491,15 @@ public final class RuleLexer extends LineLexer {
             return this;
         }
 
-        private Rule build(int index) {
+        private Rule build(int index, IdChars ids) {
+            if (wordList != null) {
+                for (String word : wordList) {
+                    if (!ids.isWord(word)) {
+                        throw new IllegalArgumentException("Invalid word: " + word);
+                    }
+                }
+                words = new WordSet(new LinkedHashSet<>(wordList), wordIgnoreCase);
+            }
             if (action != Action.POP_RETRY && !skip) {
                 Objects.requireNonNull(type, "token type");
             }
@@ -806,7 +823,7 @@ public final class RuleLexer extends LineLexer {
                 cp = Character.toCodePoint(ch, line.charAt(i + 1));
                 width = 2;
             }
-            if (i == pos ? !Character.isJavaIdentifierStart(cp) : !Character.isJavaIdentifierPart(cp)) {
+            if (i == pos ? !definition.ids.start(cp) : !definition.ids.part(cp)) {
                 break;
             }
             hash = 31 * hash + ch;
@@ -823,8 +840,8 @@ public final class RuleLexer extends LineLexer {
         wordHashFolded = folded;
     }
 
-    private static boolean startsWord(CharSequence text, int start) {
-        return start == 0 || !Character.isJavaIdentifierPart(Character.codePointBefore(text, start));
+    private boolean startsWord(CharSequence text, int start) {
+        return start == 0 || !definition.ids.part(Character.codePointBefore(text, start));
     }
 
     private void emit(Consumer<Token> out, Rule rule, int start, int length, boolean tracksPrev) {
@@ -857,8 +874,8 @@ public final class RuleLexer extends LineLexer {
         stack.removeLast();
     }
 
-    private static boolean wordBoundary(CharSequence text, int start, int end) {
-        return (start == 0 || !Character.isJavaIdentifierPart(Character.codePointBefore(text, start)))
-                && (end == text.length() || !Character.isJavaIdentifierPart(Character.codePointAt(text, end)));
+    private boolean wordBoundary(CharSequence text, int start, int end) {
+        return (start == 0 || !definition.ids.part(Character.codePointBefore(text, start)))
+                && (end == text.length() || !definition.ids.part(Character.codePointAt(text, end)));
     }
 }

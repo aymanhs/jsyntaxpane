@@ -1,0 +1,44 @@
+# Rust. Rules are tried in order; the first that matches at a position wins, so longer
+# forms (raw strings, r#ident, macros, suffixed numbers) come before what they start with.
+language "Rust"
+initial CODE
+
+state CODE:
+  /[ \t\f]+/ -> skip
+  "/*" -> COMMENT, push BLOCK_COMMENT balanced
+  /\/\/.*/ -> COMMENT
+  # a macro call such as str!(..) or matches!(..) wins over a keyword or type it starts with
+  /[\p{L}_][\p{L}\p{Nd}_]*!(?!=)/ -> KEYWORD2
+  words "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while" -> KEYWORD
+  words "bool char str u8 u16 u32 u64 u128 usize i8 i16 i32 i64 i128 isize f32 f64" -> TYPE
+  # r"..", r#".."#, br"..", cr"..": the closing quote needs the same number of #
+  /(?:br|cr|r)(#*)"/ -> STRING, push RAW(1)
+  /r#[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER
+  /b?'(?:[^\\'\r\n]|\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|[^\r\n]))'/ -> STRING
+  /'[\p{L}_][\p{L}\p{Nd}_]*/ -> TYPE2
+  /[bc]?"/ -> STRING, push STRING
+  /[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER
+  /(?:0[xX][0-9a-fA-F][0-9a-fA-F_]*|0[oO][0-7][0-7_]*|0[bB][01][01_]*|[0-9][0-9_]*(?:\.[0-9][0-9_]*)?(?:[eE][+-]?[0-9][0-9_]*)?)(?:u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize|f32|f64)?/ -> NUMBER
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3
+  /\.\.=|\.\.\.|<<=|>>=|\.\.|::|->|=>|==|!=|<=|>=|&&|\|\||[+\-*\/%&|^]=|<<|>>|[+\-*\/%&|^<>=!.,;:?@#]/ -> OPERATOR
+  otherwise -> skip
+
+state STRING:
+  /\\./ -> STRING
+  "\"" -> STRING, pop
+  otherwise -> STRING
+
+state RAW:
+  "\"${1}" -> STRING, pop
+  otherwise -> STRING
+
+# Block comments nest in Rust.
+state BLOCK_COMMENT:
+  "/*" -> COMMENT, balanceOpen
+  "*/" -> COMMENT, balanceClose
+  otherwise -> COMMENT

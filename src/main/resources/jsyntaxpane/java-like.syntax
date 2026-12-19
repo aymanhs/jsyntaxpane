@@ -1,5 +1,6 @@
 # Java-like RuleLexer example for the tester, not a Java parser.
 language "Java-like"
+identchars "$"
 kind "javadoc.tag" = 1
 initial CODE
 

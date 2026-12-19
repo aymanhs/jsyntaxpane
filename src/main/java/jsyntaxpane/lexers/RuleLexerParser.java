@@ -21,11 +21,13 @@ import jsyntaxpane.TokenType;
 final class RuleLexerParser {
     private record Line(int number, String text) {}
     /** A parsed file: its lines after the header, kinds, initial state and imports (alias to grammar name). */
-    private record Grammar(String initial, Map<String, Short> kinds, List<Line> lines, Map<String, String> imports) {}
+    private record Grammar(String initial, Map<String, Short> kinds, List<Line> lines, Map<String, String> imports,
+            String identChars) {}
 
     static RuleLexer.Definition read(Reader reader, RuleLexer.Imports imports) throws IOException {
         Grammar main = parse(reader);
         RuleLexer.Builder builder = RuleLexer.builder(main.initial());
+        builder.identChars(main.identChars());
         emit(main, "", builder, imports, new ArrayList<>());
         return builder.build();
     }
@@ -35,6 +37,7 @@ final class RuleLexerParser {
         List<Line> lines = new ArrayList<>();
         Map<String, Short> kinds = new LinkedHashMap<>();
         Map<String, String> imports = new LinkedHashMap<>();
+        String identChars = "";
         String initial = null;
         String firstState = null;
         String line;
@@ -62,6 +65,9 @@ final class RuleLexerParser {
                     if (name.isEmpty() || value == 0 || kinds.putIfAbsent(name, value) != null) {
                         throw new IllegalArgumentException("Invalid or duplicate kind: " + name);
                     }
+                } else if (c.take("identchars")) {
+                    identChars = c.quoted();
+                    c.end();
                 } else if (c.take("import")) {
                     String grammar = c.quoted();
                     c.require("as");
@@ -94,7 +100,7 @@ final class RuleLexerParser {
         if (initial == null) {
             throw new IllegalArgumentException("Lexer definition has no initial state");
         }
-        return new Grammar(initial, kinds, lines, imports);
+        return new Grammar(initial, kinds, lines, imports, identChars);
     }
 
     /**
@@ -117,6 +123,7 @@ final class RuleLexerParser {
                 }
                 imported = parse(source);
             }
+            builder.identChars(imported.identChars());
             String importedPrefix = prefix + entry.getKey() + ".";
             loading.add(name);
             emit(imported, importedPrefix, builder, imports, loading);
