@@ -28,7 +28,7 @@
             "problemMatcher": []
         },
         {
-            "label": "Benchmark JFlex",
+            "label": "Benchmark lexer",
             "type": "process",
             "command": "${workspaceFolder}/benchmark-lexer",
             "problemMatcher": []

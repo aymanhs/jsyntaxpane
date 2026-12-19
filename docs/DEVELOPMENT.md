@@ -8,7 +8,7 @@ With Maven and JDK 21 installed, choose **Tasks: Run Task** in VS Code and
 select **Test** or **Build JAR**. The build also runs the tests.
 
 From a terminal, run `./test` or `./build` instead. The JAR is written to
-`target/jsyntaxpane-2.0.1.jar` (the version follows the project version).
+`target/jsyntaxpane-3.0.0.jar` (the version follows the project version).
 
 The regression tests cover tokenization, editing, search, undo/redo, and
 rendering. Tests that initialize an editor kit or require a display are skipped
@@ -31,65 +31,37 @@ The benchmark uses a 384 MiB heap and repetitive, short Java-like lines, so
 results vary with hardware, memory pressure, document contents, and other running
 applications. It is not a pass/fail performance test.
 
-For 10,000, 50,000, and 100,000 lines the same benchmark also runs a
-test-only `viewport-poc` against `no-token-mark`. Both disable occurrence
-highlighting. The prototype initially scans 100 lines, then rescans from the
-beginning through the viewport plus one screen on each edit. The benchmark
-manually prepares the token cache at each sampled position; the reported
-viewport-preparation times measure those additional rescans, not scrolling
-itself. This is not a usable editor implementation: off-screen token queries,
-automatic scroll handling, other lexers, and compatibility are not implemented.
-
-The additional `incremental-poc` mode starts at the preceding line and reuses
-earlier tokens after edits in a restricted subset of Java. It checks the entire
-document for unsupported constructs on every parse and falls back to scanning
-from the beginning if either the old or new text contains block-comment openers,
-quotes, backslashes, or carriage returns. Viewport expansion still scans from
-the beginning. This conservative experiment measures its safety check and token
-copying as well as lexing; it is not a general incremental lexer.
-
-For isolated JFlex measurements, run `./benchmark-lexer` or choose
-**Benchmark JFlex**. This headless benchmark compares a full scan with scanning
-to a 100-line window, including a multiline comment across the window boundary.
-It also simulates restarting at known-safe line starts. It keeps the rest of the
-input available to the lexer and validates the resulting tokens against a full
-scan; it does not measure finding safe restart points, maintaining a token cache,
-or updating the editor. Like the GUI benchmark, it uses synthetic text and a
-384 MiB heap.
-
-Run `./benchmark-capture` to run the rule-lexer comparison three times and save
-it, with machine details, to `benchmarks/` for committing; or run
-`./benchmark-lexer '-Dtest=LexerBenchmark#measureRuleLexer'` once to compare
-the Java-like rule definition with the bundled Java JFlex lexer. This measures
+For isolated lexer measurements, run `./benchmark-lexer` or choose
+**Benchmark lexer**. This headless benchmark measures the bundled Java grammar:
 full scans and incremental midpoint insertions and removals at 1,000, 10,000,
-and 50,000 lines. Each lexer's incremental output is checked against its own
-full scan; the two grammars differ and do not produce identical tokens.
+and 50,000 lines, with each incremental result checked against a full scan. It uses
+synthetic text and a 384 MiB heap. Run `./benchmark-capture` to run it three times and
+save the results, with machine details, to `benchmarks/` for committing.
 
 For real Swing load and state-changing edit timings, run
 `./benchmark '-Dtest=LargeDocumentBenchmark#measureRuleEditor'` on a graphical
-display. It compares the same lexers at 1,000, 10,000, and 50,000 lines.
-Each load creates and fills a new document; edits insert and remove an unclosed
+display. Each load creates and fills a new document; edits insert and remove an unclosed
 block-comment opener at the start, changing the state through the end. Timings
 include an EDT round trip and immediate visible repaint, not disk I/O or final
 presentation. It checks the edited token output against a full scan.
 
-To check that a lexer, `.flex` or JFlex change leaves token output unchanged, run
-`./lexer-golden record FILE` before the change and `./lexer-golden check FILE` after.
+To check that a grammar change leaves token output unchanged where you expect it,
+run `./lexer-golden record FILE` before the change and `./lexer-golden check FILE` after.
 It lexes every git-tracked text file (as committed in HEAD) with every lexer, so keep
 HEAD fixed between the two. The regular test run also feeds hostile input (CRLF,
-unterminated constructs, Unicode) to every lexer.
+unterminated constructs, Unicode) to every lexer, and `GrammarTest` states what each bundled
+grammar should produce for small snippets.
 
 The initial Java 21 measurements are saved in
 [`benchmarks/jdk21-baseline.txt`](../benchmarks/jdk21-baseline.txt).
 
 ## The tester
 
-To try the tester, run `java -jar target/jsyntaxpane-2.0.1.jar` on a graphical
+To try the tester, run `java -jar target/jsyntaxpane-3.0.0.jar` on a graphical
 desktop. Keep `target/lib/` beside the JAR: it contains FlatLaf, used only by
 the tester. Applications embedding JSyntaxPane keep their own look and feel.
-Select **Java (RuleLexer)** in the language list to try the Java-like rule
-definition; `text/java` remains the bundled JFlex lexer. The tester entry uses
-the normal synchronous document.
+Press **Grammar** to edit the grammar of the current language, or a template
+for a new one, and see the editor re-highlight as you type.
 
 In the tester, the marker lane is the narrow strip to the left of the line
 numbers. Left-click there to toggle a blue circle, or right-click to toggle an

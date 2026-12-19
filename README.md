@@ -15,11 +15,11 @@ That's the whole integration. Everything below is optional.
 
 Requires Java 21 or later.
 
-Download `jsyntaxpane-2.0.1.jar` from the
+Download `jsyntaxpane-3.0.0.jar` from the
 [Releases page](https://github.com/aymanhs/jsyntaxpane/releases) and add it to
 your classpath or module path. It has no required dependencies. The release also
 has `jsyntaxpane-demo.zip`: the JAR plus FlatLaf, to run the `SyntaxTester` demo
-with `java -jar jsyntaxpane-2.0.1.jar`.
+with `java -jar jsyntaxpane-3.0.0.jar`.
 
 Maven Central publishing is pending namespace verification. Until then, use
 the release JAR, or install it into your local repository from a checkout with
@@ -29,7 +29,7 @@ the release JAR, or install it into your local repository from a checkout with
 <dependency>
   <groupId>io.github.aymanhs</groupId>
   <artifactId>jsyntaxpane</artifactId>
-  <version>2.0.1</version>
+  <version>3.0.0</version>
 </dependency>
 ```
 
@@ -488,7 +488,7 @@ existing editors and dialogs do not update when the locale changes.
 To try a language in the tester, for example:
 
 ```sh
-java -Duser.language=fr -jar target/jsyntaxpane-2.0.1.jar
+java -Duser.language=fr -jar target/jsyntaxpane-3.0.0.jar
 ```
 
 Translations use `src/main/resources/jsyntaxpane/Bundle_<language>.properties`
@@ -509,6 +509,10 @@ configuration files use UTF-8.
   `LineStartJFlexLexer` no longer exist; use `RuleLexer.bundled("java").newLexer()` for the
   lexer of a bundled language, or a `.syntax` file of your own. A custom JFlex lexer keeps
   working if you copy the three base classes from the 2.2.0 sources into your project.
+- The per-language kit classes (`JavaSyntaxKit`, `PythonSyntaxKit`, ...) are gone. Keep using
+  content types (`editor.setContentType("text/java")`), or `new DefaultSyntaxKit("java")`.
+  Configuration is per grammar: `DefaultSyntaxKit.getConfig("java")` replaces
+  `getConfig(JavaSyntaxKit.class)`. `text/js` now reports itself as `text/js`.
 - Highlighting of several languages changed to follow the language more closely: interpolated
   strings show their expressions as code (Groovy, Scala, Kotlin, Python f-strings, Ruby), Ruby
   constants are types, XML tags and attributes may span lines. A string or comment is one token
