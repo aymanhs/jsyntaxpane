@@ -6,10 +6,9 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.KotlinLexer;
 
 public class KotlinSyntaxKit extends DefaultSyntaxKit {
     public KotlinSyntaxKit() {
-        super(new KotlinLexer());
+        super(); // jsyntaxpane/kotlin.syntax
     }
 }

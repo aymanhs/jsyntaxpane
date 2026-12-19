@@ -1,0 +1,17 @@
+// JavaScript sample
+'use strict';
+/* block
+   comment */
+const re = /ab+c/gi, n = a / b / c, big = 123n, hex = 0xFFn + 0b101 + 0o17 + 1_000 + 12L + 1.5e-3 + .5 + 3f;
+async function load(url) { const r = await fetch(url); return r.json(); }
+const f = async x => x * 2, g = async () => 1;
+var obj = { key: 'value', "quoted": "esc \" \\ x", other: [1, 2, 3], nested: { a: undefined } };
+label: for (let i = 0; i < 10; i++) { if (i === 3 && !done || a ?? b) continue label; }
+let t = `hi ${name} and ${ `nested ${a + {b: 1}.b}` } "q" // not comment
+  second line ${ "}" + '}' + /}/.source } end`;
+let s1 = 'it\'s', s2 = "line \
+continued";
+x **= 2; y ||= z; q?.r?.[0]; w = a ? b : c; new Date().getTime() >>> 2;
+switch (k) { case 1: default: break; }
+class A extends B { static #p = 1; get v() { return this.#p; } }
+Math.max(NaN, Infinity), parseInt("1"), eval("x");

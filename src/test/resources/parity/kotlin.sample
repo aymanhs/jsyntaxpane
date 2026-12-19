@@ -1,0 +1,18 @@
+// Kotlin sample
+package demo
+import kotlin.collections.*
+/* block /* nested */ still comment */
+@Suppress("UNCHECKED") @JvmStatic
+data class Point(val x: Int = 0x1F, var y: Long = 1_000L, val z: Float = 2.5f)
+sealed interface Shape { fun area(): Double }
+object Registry : Shape { override fun area() = 3.14e-2 + .5 + 12uL + 0b101 }
+suspend inline fun <reified T> load(`weird name`: String, vararg rest: Any?): T? {
+    val s = "hi $name and ${user.name + "nested ${deep + 'c'}" /* c } */} end \" \\ done"
+    val raw = """
+        raw "text" with ${1 + 2} and \n
+    """.trimIndent()
+    val c = 'a'; val e = '\n'
+    if (x !in list && y !is String || z?.length ?: 0 > 1) throw IllegalStateException("x")
+    for (i in 0..<10) { println(i); a?.b!!.c::class; x -> y === z }
+    return null
+}

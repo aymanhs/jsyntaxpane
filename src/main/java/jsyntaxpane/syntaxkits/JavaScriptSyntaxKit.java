@@ -14,7 +14,6 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.JavaScriptLexer;
 
 /**
  *
@@ -23,6 +22,6 @@ import jsyntaxpane.lexers.JavaScriptLexer;
 public class JavaScriptSyntaxKit extends DefaultSyntaxKit {
 
     public JavaScriptSyntaxKit() {
-        super(new JavaScriptLexer());
+        super(); // jsyntaxpane/javascript.syntax
     }
 }

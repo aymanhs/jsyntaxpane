@@ -1,0 +1,87 @@
+# Kotlin. String templates are part of the STRING token, nested comments are supported.
+language "Kotlin"
+initial CODE
+
+state CODE:
+  /[ \t\f]+/ -> skip
+  words "as break class continue do else false for fun if import in interface is null object package return super this throw true try typealias typeof val var when while" -> KEYWORD
+  words "actual abstract annotation companion const crossinline data enum expect external final infix inline inner internal lateinit noinline open operator out override private protected public reified sealed suspend tailrec vararg" -> KEYWORD2
+  words "Any Boolean Byte Char Double Float Int Long Nothing Short String UByte UInt ULong UShort Unit" -> TYPE
+  /@[\p{L}_][\p{L}\p{Nd}_]*/ -> ANNOTATION
+  /`[^`\r\n]+`?/ -> IDENTIFIER
+  /[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER
+  /(?:0[xX][0-9a-fA-F][0-9a-fA-F_]*|0[bB][01][01_]*|[0-9][0-9_]*(?:\.[0-9][0-9_]*)?(?:[eE][+-]?[0-9][0-9_]*)?)(?:[uU][lL]?|[lL]|[fF])?/ -> NUMBER
+  /\/\/.*/ -> COMMENT
+  "/*" -> COMMENT, push BLOCK_COMMENT
+  "\"\"\"" -> STRING, push RAW
+  "\"" -> STRING, push STRING
+  "'" -> STRING, push CHARACTER
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3
+  /!==|===|\.\.<|!in|!is|\?\.|\?:|!!|::|->|\.\.|==|!=|<=|>=|&&|\|\||\+\+|--|[+\-*\/%]=|[+\-*\/%<>=!.,;:?@]/ -> OPERATOR
+  otherwise -> skip
+
+state STRING:
+  /\\./ -> STRING
+  "${" -> STRING, push TEMPLATE
+  "\"" -> STRING, pop
+  /[^\\"$]+/ -> STRING
+  otherwise -> STRING
+  eol -> pop
+
+state CHARACTER:
+  /\\./ -> STRING
+  "'" -> STRING, pop
+  /[^\\']+/ -> STRING
+  otherwise -> STRING
+  eol -> pop
+
+state RAW:
+  "\"\"\"" -> STRING, pop
+  /[^"]+/ -> STRING
+  otherwise -> STRING
+
+state BLOCK_COMMENT:
+  "/*" -> COMMENT, push BLOCK_COMMENT
+  "*/" -> COMMENT, pop
+  /[^*\/]+/ -> COMMENT
+  otherwise -> COMMENT
+
+# the expression of a ${ } template: everything stays STRING
+state TEMPLATE:
+  "\"\"\"" -> STRING, push TRAW
+  "\"" -> STRING, push TSTRING
+  "'" -> STRING, push TCHAR
+  "/*" -> STRING, push TCOMMENT
+  /\/\/.*/ -> STRING
+  "{" -> STRING, push TEMPLATE
+  "}" -> STRING, pop
+  /[^"'\/{}]+/ -> STRING
+  otherwise -> STRING
+
+state TSTRING:
+  /\\./ -> STRING
+  "\"" -> STRING, pop
+  /[^\\"]+/ -> STRING
+  otherwise -> STRING
+
+state TCHAR:
+  /\\./ -> STRING
+  "'" -> STRING, pop
+  /[^\\']+/ -> STRING
+  otherwise -> STRING
+
+state TRAW:
+  "\"\"\"" -> STRING, pop
+  /[^"]+/ -> STRING
+  otherwise -> STRING
+
+state TCOMMENT:
+  "/*" -> STRING, push TCOMMENT
+  "*/" -> STRING, pop
+  /[^*\/]+/ -> STRING
+  otherwise -> STRING

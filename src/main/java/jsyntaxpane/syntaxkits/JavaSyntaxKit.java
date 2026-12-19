@@ -15,7 +15,6 @@ package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
 import jsyntaxpane.Lexer;
-import jsyntaxpane.lexers.JavaLexer;
 
 /**
  *
@@ -24,7 +23,7 @@ import jsyntaxpane.lexers.JavaLexer;
 public class JavaSyntaxKit extends DefaultSyntaxKit {
 
     public JavaSyntaxKit() {
-        super(new JavaLexer());
+        super(); // jsyntaxpane/java.syntax
     }
 
     JavaSyntaxKit(Lexer lexer) {

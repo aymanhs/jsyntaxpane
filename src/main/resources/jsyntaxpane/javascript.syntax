@@ -1,0 +1,84 @@
+# JavaScript. Template literals are one STRING, `${ }` expressions included. Like the JFlex
+# lexer, `name:` is a TYPE (object keys and labels) and there is no regex literal rule.
+language "JavaScript"
+identchars "$"
+initial CODE
+kind "cont" = 1
+
+state CODE:
+  /[ \t\f]+/ -> skip
+  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*:/ -> TYPE
+  words "break await case catch continue class const do else export extends finally for default delete new goto if import let switch return super while this try var function with yield in true false null" -> KEYWORD
+  /async(?=[ \t]+function|[ \t]+[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*[ \t]*=>)/ -> KEYWORD
+  words "Infinity NaN undefined decodeURI encodeURIComponent escape eval isFinite isNaN parseFloat parseInt unescape" -> KEYWORD2
+  words "Array Boolean Date Math Number Object RegExp String" -> TYPE
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2
+  "\"" -> STRING, push STRING
+  "'" -> STRING, push SSTRING
+  "`" -> STRING, push TEMPLATE
+  /0[xX]0*[0-9a-fA-F]{1,16}[lL]|(?:0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?|0[bB][01](?:[01_]*[01])?|0[oO][0-7](?:[0-7_]*[0-7])?|[0-9](?:[0-9_]*[0-9])?)n|0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?|0[bB][01](?:[01_]*[01])?|0[oO][0-7](?:[0-7_]*[0-7])?|(?:0|[1-9][0-9]*)[lL]|(?:[0-9](?:[0-9_]*[0-9])?\.(?:[0-9](?:[0-9_]*[0-9])?)?|\.[0-9](?:[0-9_]*[0-9])?|[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?[fFdD]?/ -> NUMBER
+  /\/\/.*/ -> COMMENT
+  "/*" -> COMMENT, push BLOCK_COMMENT
+  />>>=|===|!==|\*\*=|&&=|\|\|=|\?\?=|\.\.\.|<<=|>>=|>>>|=>|\?\.|\?\?|\*\*|==|<=|>=|!=|&&|\|\||\+\+|--|[+\-*\/&|^%]=|<<|>>|[;,.=><!~?:+\-*\/&|^%]/ -> OPERATOR
+  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
+  otherwise -> skip
+
+state STRING:
+  /\\./ -> STRING
+  /\\$/ -> STRING, kind "cont"
+  "\"" -> STRING, pop
+  /[^\\"]+/ -> STRING
+  eol -> pop, unless after kind "cont"
+
+state SSTRING:
+  /\\./ -> STRING
+  /\\$/ -> STRING, kind "cont"
+  "'" -> STRING, pop
+  /[^\\']+/ -> STRING
+  eol -> pop, unless after kind "cont"
+
+state BLOCK_COMMENT:
+  "*/" -> COMMENT, pop
+  /[^*]+/ -> COMMENT
+  otherwise -> COMMENT
+
+state TEMPLATE:
+  /\\./ -> STRING
+  "${" -> STRING, push EXPR
+  "`" -> STRING, pop
+  /[^\\`$]+/ -> STRING
+  otherwise -> STRING
+
+state EXPR:
+  "\"" -> STRING, push XDQ
+  "'" -> STRING, push XSQ
+  "`" -> STRING, push TEMPLATE
+  /\/\/.*/ -> STRING
+  "/*" -> STRING, push XCOMMENT
+  /\/(?:[^*\/\\\[\r\n]|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])(?:[^\/\\\[\r\n]+|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])*+\/\p{L}*/ -> STRING
+  "{" -> STRING, push EXPR
+  "}" -> STRING, pop
+  /[^"'`\/{}]+/ -> STRING
+  otherwise -> STRING
+
+state XDQ:
+  /\\./ -> STRING
+  "\"" -> STRING, pop
+  /[^\\"]+/ -> STRING
+  otherwise -> STRING
+
+state XSQ:
+  /\\./ -> STRING
+  "'" -> STRING, pop
+  /[^\\']+/ -> STRING
+  otherwise -> STRING
+
+state XCOMMENT:
+  "*/" -> STRING, pop
+  /[^*]+/ -> STRING
+  otherwise -> STRING

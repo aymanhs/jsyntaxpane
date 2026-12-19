@@ -1,0 +1,31 @@
+# C. As in the JFlex lexer, all-caps names are IDENTIFIER, and an unterminated string runs to
+# the end of its line.
+language "C"
+identchars "$"
+initial CODE
+
+state CODE:
+  /[ \t\f]+/ -> skip
+  words "break _Generic _Static_assert alignof static_assert constexpr nullptr case catch continue default do else for goto enum if inline mutable noinline return safecast sealed selectany sizeof static_cast switch template this thread throw try typedef typeid typename using uuid value virtual while" -> KEYWORD
+  words "static _Atomic _Bool _Thread_local thread_local auto struct union volatile register extern const signed unsigned bool char double int long float short void" -> TYPE
+  /"(?:[^"\\]++|\\.)*+(?:"|\\)?|'(?:[^'\\]++|\\.)*+(?:'|\\)?/ -> STRING
+  words "true false" -> NUMBER
+  /0[xX](?:[0-9a-fA-F](?:'?[0-9a-fA-F])*(?:\.(?:[0-9a-fA-F](?:'?[0-9a-fA-F])*)?)?|\.[0-9a-fA-F](?:'?[0-9a-fA-F])*)[pP][+-]?[0-9](?:'?[0-9])*[fFlL]?|0[xX](?:[0-9a-fA-F](?:'?[0-9a-fA-F])*)?[uU]?[lL]{0,2}[uU]?|0[bB][01](?:'?[01])*[uU]?[lL]{0,2}[uU]?|(?:[0-9](?:'?[0-9])*\.(?:[0-9](?:'?[0-9])*)?|\.[0-9](?:'?[0-9])*)(?:[eE][+-]?[0-9](?:'?[0-9])*)?[fFlLdD]?|[0-9](?:'?[0-9])*[eE][+-]?[0-9](?:'?[0-9])*[fFlLdD]?|[0-9](?:'?[0-9])*(?:[uU]?[lL]{0,2}[uU]?|[fFdD])/ -> NUMBER
+  /#define|#elif|#else|#endif|#error|#ifdef|#ifndef|#if|#import|#include|#line|#pragma|#undef|#using/ -> KEYWORD2
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2
+  /\/\/.*/ -> COMMENT
+  "/*" -> COMMENT, push BLOCK_COMMENT
+  /[=;,.><!~?:+\-*\/&|^%]/ -> OPERATOR
+  /#[#A-Z0-9_]*+|[A-Z0-9_]++(?![\p{javaJavaIdentifierPart}])/ -> IDENTIFIER
+  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
+  otherwise -> skip
+
+state BLOCK_COMMENT:
+  "*/" -> COMMENT, pop
+  /[^*]+/ -> COMMENT
+  otherwise -> COMMENT

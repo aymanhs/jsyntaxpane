@@ -13,7 +13,6 @@
  */
 package jsyntaxpane.syntaxkits;
 
-import jsyntaxpane.lexers.CppLexer;
 
 /**
  *
@@ -22,6 +21,6 @@ import jsyntaxpane.lexers.CppLexer;
 public class CppSyntaxKit extends CSyntaxKit {
 
     public CppSyntaxKit() {
-        super(new CppLexer());
+        super(); // jsyntaxpane/cpp.syntax
     }
 }

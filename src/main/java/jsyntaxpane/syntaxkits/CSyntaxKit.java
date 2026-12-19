@@ -15,7 +15,6 @@ package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
 import jsyntaxpane.Lexer;
-import jsyntaxpane.lexers.CLexer;
 
 /**
  *
@@ -24,7 +23,7 @@ import jsyntaxpane.lexers.CLexer;
 public class CSyntaxKit extends DefaultSyntaxKit {
 
     public CSyntaxKit() {
-        super(new CLexer());
+        super(); // jsyntaxpane/c.syntax
     }
 
     /**
