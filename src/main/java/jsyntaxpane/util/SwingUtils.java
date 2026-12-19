@@ -26,9 +26,8 @@ import jsyntaxpane.actions.gui.EscapeListener;
 public class SwingUtils {
 
 	/**
-	 * FIXME:  These two addEscapeListener can be called on a new interface
-	 * that implements RootPainCOntainer (Swing) and a new method that
-	 * is called
+	 * Calls {@code escapePressed()} when Escape is
+	 * pressed anywhere in the dialog's window.
 	 * @param dialog
 	 */
     public static void addEscapeListener(final EscapeListener dialog) {

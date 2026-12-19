@@ -13,8 +13,6 @@
  */
 package jsyntaxpane.util;
 
-import java.io.Serializable;
-import java.util.Comparator;
 
 /**
  * Don't we all need one of those?
@@ -24,37 +22,29 @@ import java.util.Comparator;
 public class StringUtils {
 
     /**
-     * Perfrom a String startsWith match with support for CamelCase.
+     * Performs a String startsWith match with support for CamelCase.
      * @param word full word
-     * @param abbr abbriviated word
-     * @return true if the word startsWith abbr, or if any uppercase char in abbr
-     * matches the next uppercase char in word
-     *
-     * FIXME: not so effecient as it creates a StringBuilder, but works
-     * FIXME: add {@code Comparator<String, String>}
+     * @param abbr abbreviated word
+     * @return true if the word startsWith abbr, or if abbr is a prefix of the word's first
+     * character followed by its uppercase characters
      */
     public static boolean camelCaseMatch(String word, String abbr) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(word.charAt(0));
-        for (int i = 1; i < word.length(); i++) {
+        if (word.startsWith(abbr)) {
+            return true;
+        }
+        if (word.isEmpty() || abbr.length() > word.length() || abbr.isEmpty() || word.charAt(0) != abbr.charAt(0)) {
+            return false;
+        }
+        int next = 1;
+        for (int i = 1; i < word.length() && next < abbr.length(); i++) {
             char c = word.charAt(i);
             if (Character.isUpperCase(c)) {
-                sb.append(c);
+                if (c != abbr.charAt(next)) {
+                    return false;
+                }
+                next++;
             }
         }
-        String cc = sb.toString();
-        if (cc.startsWith(abbr)) {
-            return true;
-        } else {
-            return word.startsWith(abbr);
-        }
-    }
-
-    static class CamelCaseCompare implements Comparator<String>, Serializable {
-
-        @Override
-        public int compare(String o1, String o2) {
-            throw new UnsupportedOperationException("Not supported yet.");
-        }
+        return next == abbr.length();
     }
 }
