@@ -50,7 +50,7 @@ final class TokenPainter {
         Font saveFont = graphics.getFont();
         Color saveColor = graphics.getColor();
         try {
-            Iterator<Token> i = doc.getTokens(p0, p1);
+            Iterator<Token> i = doc.getPaintTokens(p0, p1);
             int start = p0;
             while (i.hasNext()) {
                 Token t = i.next();

@@ -82,7 +82,7 @@ public class SyntaxDocument extends PlainDocument {
 	/**
 	 * Lexes the entire document and replaces the token list.
 	 */
-	private void parse() {
+	void parse() {
 		// if we have no lexer, then we must have no tokens...
 		if (lexer == null) {
 			tokens = null;
@@ -125,7 +125,7 @@ public class SyntaxDocument extends PlainDocument {
 	 * text from an earlier safe point until the lexer is back in step with the
 	 * old tokens is lexed again.
 	 */
-	private void reparse(int offset, int removed, int inserted) {
+	void reparse(int offset, int removed, int inserted) {
 		IncrementalLexer il = incrementalLexer();
 		int len = getLength();
 		if (il == null || tokens == null || safePoints == null || safePoints.size() == 0
@@ -384,6 +384,15 @@ public class SyntaxDocument extends PlainDocument {
 		return new TokenIterator(start, end);
 	}
 
+	Iterator<Token> getPaintTokens(int start, int end) {
+		return getTokens(start, end);
+	}
+
+	void replaceTokenCache(List<Token> replacement) {
+		tokens = replacement;
+		depths = null;
+	}
+
 	/**
 	 * Finds the token containing a character offset. The token's start is
 	 * inclusive and its end is exclusive. Returns null for un-tokenized text
@@ -581,6 +590,10 @@ public class SyntaxDocument extends PlainDocument {
 
     public void removePropertyChangeListener(String property, PropertyChangeListener listener) {
         propSupport.removePropertyChangeListener(property, listener);
+    }
+
+    protected final void fireSyntaxPropertyChange(String property, Object oldValue, Object newValue) {
+        propSupport.firePropertyChange(property, oldValue, newValue);
     }
 
 	/**

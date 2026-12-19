@@ -23,6 +23,7 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.DefaultHighlighter;
 import javax.swing.text.Highlighter;
 import javax.swing.text.JTextComponent;
+import jsyntaxpane.AsyncRuleDocument;
 import jsyntaxpane.SyntaxDocument;
 import jsyntaxpane.Token;
 
@@ -33,6 +34,11 @@ import jsyntaxpane.Token;
  * @author Ayman Al-Sairafi, Hanns Holger Rutz
  */
 public class Markers {
+
+    static Token tokenAtCaret(SyntaxDocument document, int position) {
+        return document instanceof AsyncRuleDocument async
+                ? async.getAvailableTokenAtCaret(position) : ActionUtils.getTokenAtCaret(document, position);
+    }
 
     // This subclass is used in our highlighting code
     public static class SimpleMarker extends DefaultHighlighter.DefaultHighlightPainter {

@@ -19,9 +19,12 @@ import java.awt.Color;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import javax.swing.JEditorPane;
+import javax.swing.SwingUtilities;
 import javax.swing.event.CaretEvent;
 import javax.swing.event.CaretListener;
+import javax.swing.text.Document;
 import javax.swing.text.JTextComponent;
+import jsyntaxpane.AsyncRuleDocument;
 import jsyntaxpane.SyntaxDocument;
 import jsyntaxpane.Token;
 import jsyntaxpane.util.Configuration;
@@ -40,22 +43,49 @@ public class PairsMarker implements CaretListener, SyntaxComponent, PropertyChan
     private Markers.SimpleMarker darkMarker;
     public static final String PROPERTY_DARK_COLOR = "PairMarker.DarkColor";
     private Status status;
+    private AsyncRuleDocument document;
+    private boolean refreshPending;
+    private final PropertyChangeListener progressListener = e -> scheduleRefresh();
 
     public PairsMarker() {
     }
 
     @Override
     public void caretUpdate(CaretEvent e) {
+        refresh(e.getDot());
+    }
+
+    private void refresh(int pos) {
         removeMarkers();
-        int pos = e.getDot();
         SyntaxDocument doc = ActionUtils.getSyntaxDocument(pane);
-        Token token = ActionUtils.getTokenAtCaret(doc, pos);
+        if (doc == null) return;
+        Token token = Markers.tokenAtCaret(doc, pos);
         if (token != null && token.pairValue() != 0) {
             Markers.markToken(pane, token, marker);
-            Token other = doc.getPairFor(token);
+            Token other = doc instanceof AsyncRuleDocument async
+                    ? async.getAvailablePairFor(token) : doc.getPairFor(token);
             if (other != null) {
                 Markers.markToken(pane, other, marker);
             }
+        }
+    }
+
+    private void scheduleRefresh() {
+        if (refreshPending || status != Status.INSTALLING) return;
+        refreshPending = true;
+        SwingUtilities.invokeLater(() -> {
+            refreshPending = false;
+            if (status == Status.INSTALLING) refresh(pane.getCaretPosition());
+        });
+    }
+
+    private void setDocument(Document next) {
+        if (document != null) {
+            document.removePropertyChangeListener(AsyncRuleDocument.HIGHLIGHT_PROGRESS, progressListener);
+        }
+        document = next instanceof AsyncRuleDocument async ? async : null;
+        if (document != null) {
+            document.addPropertyChangeListener(AsyncRuleDocument.HIGHLIGHT_PROGRESS, progressListener);
         }
     }
 
@@ -83,23 +113,25 @@ public class PairsMarker implements CaretListener, SyntaxComponent, PropertyChan
         }
         pane.addCaretListener(this);
         status = Status.INSTALLING;
+        pane.addPropertyChangeListener(this);
+        setDocument(pane.getDocument());
     }
 
     @Override
     public void deinstall(JEditorPane editor) {
         status = Status.DEINSTALLING;
         pane.removeCaretListener(this);
+        pane.removePropertyChangeListener(this);
+        setDocument(null);
         removeMarkers();
     }
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-        if (evt.getPropertyName().equals("document")) {
-                pane.removeCaretListener(this);
-            if (status.equals(Status.INSTALLING)) {
-                pane.addCaretListener(this);
-                removeMarkers();
-            }
+        if ("document".equals(evt.getPropertyName())) {
+            setDocument((Document) evt.getNewValue());
+            removeMarkers();
+            scheduleRefresh();
         }
     }    
 }

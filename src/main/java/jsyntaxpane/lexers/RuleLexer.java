@@ -27,6 +27,7 @@ import jsyntaxpane.TokenType;
  */
 public final class RuleLexer extends LineLexer {
     private final Definition definition;
+    private final Map<Pattern, Matcher> matchers = new LinkedHashMap<>();
 
     private RuleLexer(Definition definition) {
         this.definition = definition;
@@ -44,7 +45,7 @@ public final class RuleLexer extends LineLexer {
 
     private enum Action { NONE, PUSH, PUSH_BALANCED, POP, POP_RETRY, BALANCE_OPEN, BALANCE_CLOSE }
 
-    private record Rule(Pattern pattern, boolean word, boolean otherwise, TokenType type,
+    private record Rule(Pattern pattern, String literal, boolean word, boolean otherwise, TokenType type,
             short kind, byte flags, byte pair, Action action, String target) {}
     private record Frame(String state, int balance) {}
     private record State(List<Frame> stack) {}
@@ -52,10 +53,10 @@ public final class RuleLexer extends LineLexer {
     /** A validated, shareable lexer definition. */
     public static final class Definition {
         private final String initial;
-        private final Map<String, List<Rule>> states;
+        private final Map<String, Rule[]> states;
         private final Map<String, Short> kinds;
 
-        private Definition(String initial, Map<String, List<Rule>> states, Map<String, Short> kinds) {
+        private Definition(String initial, Map<String, Rule[]> states, Map<String, Short> kinds) {
             this.initial = initial;
             this.states = states;
             this.kinds = kinds;
@@ -109,7 +110,7 @@ public final class RuleLexer extends LineLexer {
             if (!states.containsKey(initial)) {
                 throw new IllegalArgumentException("Unknown initial state: " + initial);
             }
-            Map<String, List<Rule>> compiled = new LinkedHashMap<>();
+            Map<String, Rule[]> compiled = new LinkedHashMap<>();
             for (Map.Entry<String, List<RuleBuilder>> entry : states.entrySet()) {
                 List<Rule> rules = new ArrayList<>();
                 boolean seenOtherwise = false;
@@ -124,7 +125,7 @@ public final class RuleLexer extends LineLexer {
                     }
                     rules.add(builder.build());
                 }
-                compiled.put(entry.getKey(), List.copyOf(rules));
+                compiled.put(entry.getKey(), rules.toArray(Rule[]::new));
             }
             return new Definition(initial, Map.copyOf(compiled), Map.copyOf(kinds));
         }
@@ -139,14 +140,14 @@ public final class RuleLexer extends LineLexer {
         }
 
         public RuleBuilder regex(String regex, TokenType type) {
-            return add(Pattern.compile(regex), false, false, type);
+            return add(Pattern.compile(regex), null, false, false, type);
         }
 
         public RuleBuilder literal(String literal, TokenType type) {
             if (literal.isEmpty()) {
                 throw new IllegalArgumentException("Empty literal");
             }
-            return add(Pattern.compile(Pattern.quote(literal)), false, false, type);
+            return literalRule(literal, false, type);
         }
 
         /** Matches a complete Java-identifier word, not a prefix of one. */
@@ -154,22 +155,30 @@ public final class RuleLexer extends LineLexer {
             if (word.isEmpty()) {
                 throw new IllegalArgumentException("Empty word");
             }
-            return add(Pattern.compile(Pattern.quote(word)), true, false, type);
+            return literalRule(word, true, type);
         }
 
         /** Consumes one character if no earlier rule matches. */
         public RuleBuilder otherwise(TokenType type) {
-            return add(null, false, true, type);
+            return add(null, null, false, true, type);
         }
 
         /** Pops a state without consuming input, then retries in the previous state. */
         public void popRetry() {
-            RuleBuilder rule = add(null, false, true, null);
+            RuleBuilder rule = add(null, null, false, true, null);
             rule.action = Action.POP_RETRY;
         }
 
-        private RuleBuilder add(Pattern pattern, boolean word, boolean otherwise, TokenType type) {
-            RuleBuilder rule = new RuleBuilder(pattern, word, otherwise, type);
+        private RuleBuilder literalRule(String literal, boolean word, TokenType type) {
+            // Regex matching treats surrogate pairs as code points; keep that behavior for non-ASCII.
+            if (literal.chars().allMatch(ch -> ch < 128)) {
+                return add(null, literal, word, false, type);
+            }
+            return add(Pattern.compile(Pattern.quote(literal)), null, word, false, type);
+        }
+
+        private RuleBuilder add(Pattern pattern, String literal, boolean word, boolean otherwise, TokenType type) {
+            RuleBuilder rule = new RuleBuilder(pattern, literal, word, otherwise, type);
             rules.add(rule);
             return rule;
         }
@@ -178,6 +187,7 @@ public final class RuleLexer extends LineLexer {
     /** Configures the subtype, symbol hints, and optional transition of a rule. */
     public static final class RuleBuilder {
         private final Pattern pattern;
+        private final String literal;
         private final boolean word;
         private final boolean otherwise;
         private final TokenType type;
@@ -187,8 +197,9 @@ public final class RuleLexer extends LineLexer {
         private Action action = Action.NONE;
         private String target;
 
-        private RuleBuilder(Pattern pattern, boolean word, boolean otherwise, TokenType type) {
+        private RuleBuilder(Pattern pattern, String literal, boolean word, boolean otherwise, TokenType type) {
             this.pattern = pattern;
+            this.literal = literal;
             this.word = word;
             this.otherwise = otherwise;
             this.type = type;
@@ -222,7 +233,7 @@ public final class RuleLexer extends LineLexer {
             if (pattern != null && pattern.matcher("").lookingAt()) {
                 throw new IllegalArgumentException("Rule can match empty text: " + pattern);
             }
-            return new Rule(pattern, word, otherwise, type, kind, flags, pair, action, target);
+            return new Rule(pattern, literal, word, otherwise, type, kind, flags, pair, action, target);
         }
     }
 
@@ -243,21 +254,48 @@ public final class RuleLexer extends LineLexer {
         State original = (State) state;
         List<Frame> stack = new ArrayList<>(original.stack());
         CharSequence line = text.subSequence(start, end);
-        Map<Pattern, Matcher> matchers = new LinkedHashMap<>();
+        for (Matcher matcher : matchers.values()) {
+            matcher.reset(line);
+        }
+        try {
+            return lexLine(line, start, original, stack, out);
+        } finally {
+            for (Matcher matcher : matchers.values()) {
+                matcher.reset("");
+            }
+        }
+    }
+
+    private Object lexLine(CharSequence line, int start, State original, List<Frame> stack, Consumer<Token> out) {
         int pos = 0;
         int fallbackStart = -1;
         Rule fallbackRule = null;
+        Rule[] rules = definition.states.get(stack.getLast().state());
         while (pos < line.length()) {
             Frame frame = stack.getLast();
             Rule matched = null;
             int length = 0;
-            for (Rule rule : definition.states.get(frame.state())) {
+            for (Rule rule : rules) {
                 if (rule.otherwise()) {
                     matched = rule;
                     length = rule.action() == Action.POP_RETRY ? 0 : 1;
                     break;
                 }
-                Matcher matcher = matchers.computeIfAbsent(rule.pattern(), p -> p.matcher(line));
+                if (rule.literal() != null) {
+                    int end = pos + rule.literal().length();
+                    if (matchesLiteral(line, pos, rule.literal())
+                            && (!rule.word() || wordBoundary(line, pos, end))) {
+                        matched = rule;
+                        length = rule.literal().length();
+                        break;
+                    }
+                    continue;
+                }
+                Matcher matcher = matchers.get(rule.pattern());
+                if (matcher == null) {
+                    matcher = rule.pattern().matcher(line);
+                    matchers.put(rule.pattern(), matcher);
+                }
                 matcher.region(pos, line.length()).useAnchoringBounds(false).useTransparentBounds(true);
                 if (matcher.lookingAt() && (!rule.word() || wordBoundary(line, pos, matcher.end()))) {
                     length = matcher.end() - pos;
@@ -310,6 +348,9 @@ public final class RuleLexer extends LineLexer {
                 }
                 case NONE -> { }
             }
+            if (matched.action() != Action.NONE) {
+                rules = definition.states.get(stack.getLast().state());
+            }
         }
         if (fallbackRule != null) {
             emit(out, fallbackRule, start + fallbackStart, pos - fallbackStart);
@@ -320,6 +361,18 @@ public final class RuleLexer extends LineLexer {
 
     private static void emit(Consumer<Token> out, Rule rule, int start, int length) {
         out.accept(new Token(rule.type(), start, length, rule.pair(), rule.kind(), rule.flags()));
+    }
+
+    private static boolean matchesLiteral(CharSequence text, int start, String literal) {
+        if (literal.length() > text.length() - start) {
+            return false;
+        }
+        for (int i = 0; i < literal.length(); i++) {
+            if (text.charAt(start + i) != literal.charAt(i)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void pop(List<Frame> stack) {

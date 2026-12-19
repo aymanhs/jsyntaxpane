@@ -41,6 +41,7 @@ import javax.swing.event.DocumentListener;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
 import javax.swing.text.Element;
+import jsyntaxpane.AsyncRuleDocument;
 import jsyntaxpane.SyntaxDocument;
 import jsyntaxpane.Token;
 import jsyntaxpane.TokenType;
@@ -67,6 +68,7 @@ public class TokenMarker implements SyntaxComponent, CaretListener, PropertyChan
     private Document document;
     private boolean installed;
     private boolean refreshPending;
+    private final PropertyChangeListener progressListener = e -> scheduleRefresh();
     private final ChangeListener viewportListener = e -> scheduleRefresh();
     private final HierarchyListener hierarchyListener = e -> {
         if ((e.getChangeFlags() & (HierarchyEvent.PARENT_CHANGED
@@ -105,7 +107,7 @@ public class TokenMarker implements SyntaxComponent, CaretListener, PropertyChan
         SyntaxDocument doc = ActionUtils.getSyntaxDocument(pane);
         removeMarkers();
         if (doc != null) {
-            Token token = ActionUtils.getTokenAtCaret(doc, pos);
+            Token token = Markers.tokenAtCaret(doc, pos);
             if (token != null && tokenTypes.contains(token.type())) {
                 addMarkers(token);
             }
@@ -147,7 +149,8 @@ public class TokenMarker implements SyntaxComponent, CaretListener, PropertyChan
                 int start = Math.max(line.getStartOffset(), Math.min(left, right) - 1);
                 int end = Math.min(Math.min(sDoc.getLength(), line.getEndOffset() - 1),
                         Math.max(left, right) + 1);
-                Iterator<Token> it = sDoc.getTokens(start, end);
+                Iterator<Token> it = sDoc instanceof AsyncRuleDocument async
+                        ? async.getAvailableTokens(start, end) : sDoc.getTokens(start, end);
                 while (it.hasNext()) {
                     Token nextToken = it.next();
                     if (nextToken.length() != tok.length()
@@ -200,10 +203,16 @@ public class TokenMarker implements SyntaxComponent, CaretListener, PropertyChan
     private void setDocument(Document next) {
         if (document != null) {
             document.removeDocumentListener(documentListener);
+            if (document instanceof AsyncRuleDocument async) {
+                async.removePropertyChangeListener(AsyncRuleDocument.HIGHLIGHT_PROGRESS, progressListener);
+            }
         }
         document = next;
         if (document != null) {
             document.addDocumentListener(documentListener);
+            if (document instanceof AsyncRuleDocument async) {
+                async.addPropertyChangeListener(AsyncRuleDocument.HIGHLIGHT_PROGRESS, progressListener);
+            }
         }
     }
 

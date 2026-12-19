@@ -342,6 +342,46 @@ code.otherwise(TokenType.DEFAULT);
 editor.setEditorKit(new DefaultSyntaxKit(language.build().newLexer()));
 ```
 
+A larger [Java-like definition](src/main/resources/jsyntaxpane/java-like.syntax)
+demonstrates Javadoc tags, text blocks, and best-effort class and method
+definition hints. It is an example, not a complete Java parser or a replacement
+for the bundled Java lexer; method hints recognize only certain same-line
+declarations. Select **Java (RuleLexer)** in the tester to try it against the
+same text as the bundled `text/java` lexer.
+
+### Background highlighting
+
+For large documents using a `RuleLexer` definition, opt in to background
+highlighting on the Swing event-dispatch thread:
+
+```java
+editor.setEditorKit(new DefaultSyntaxKit(language.newLexer()));
+AsyncRuleDocument document = new AsyncRuleDocument(language, editor::repaint);
+editor.setDocument(document);
+// When the document is no longer needed, also on the event-dispatch thread:
+document.close();
+```
+
+Import `jsyntaxpane.AsyncRuleDocument`. Existing documents and bundled lexers
+are unchanged. Edits and token queries on this document must run on the
+event-dispatch thread. It highlights a buffered prefix immediately and publishes
+more of an isolated snapshot as background lexing progresses. Text outside the
+completed prefix may temporarily use default colors. The built-in pair and
+occurrence markers use available tokens without forcing a scan; exact public
+token and bracket queries can still block while they lex missing text.
+
+After edits, checkpoints before the change are reused, but the remaining suffix
+is scanned again. A distant viewport is highlighted as the scan reaches it:
+the lexer must first establish its state from an earlier checkpoint. The initial
+foreground scan defers very long lines, but explicit queries, expensive regexes,
+and copying a large document can still block the EDT. Closing cancels pending
+work; subsequent edits, if any, are highlighted synchronously.
+
+Background failures are logged and exposed through `getHighlightingFailure()`
+and the `AsyncRuleDocument.HIGHLIGHT_FAILURE` property-change event. The failure
+is cleared on the next edit; `isHighlightingComplete()` reports whether the
+current revision has finished.
+
 ## Localization
 
 The interface follows the Java default locale at startup. English, German,

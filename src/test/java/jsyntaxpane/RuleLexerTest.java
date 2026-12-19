@@ -16,11 +16,80 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class RuleLexerTest {
     private static RuleLexer.Definition example() throws Exception {
+        return definition("rule-example.syntax");
+    }
+
+    static RuleLexer.Definition definition(String resource) throws Exception {
         try (Reader reader = new InputStreamReader(
-                RuleLexerTest.class.getResourceAsStream("/jsyntaxpane/rule-example.syntax"),
+                RuleLexerTest.class.getResourceAsStream("/jsyntaxpane/" + resource),
                 StandardCharsets.UTF_8)) {
             return RuleLexer.read(reader);
         }
+    }
+
+    @Test
+    public void javaLikeGrammarHighlightsRepresentativeConstructs() throws Exception {
+        RuleLexer.Definition definition = definition("java-like.syntax");
+        String text = """
+                /** Documentation
+                 * @param value a value
+                 */
+                @Override public class Example {
+                  /**/ int afterEmptyComment = 1;
+                  String text = "hello \\"world\\""; // note
+                  int number = 0x2a + 3.14e-2;
+                  char quote = '\\n';
+                  String block = \"""
+                      text block
+                      \""";
+                  public int calculate(int value) { return value + 1; }
+                }
+                """;
+        SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
+        doc.insertString(0, text, null);
+        assertEquals(TokenType.COMMENT, doc.getTokenAt(text.indexOf("Documentation")).type());
+        Token tag = doc.getTokenAt(text.indexOf("@param"));
+        assertEquals(TokenType.COMMENT, tag.type());
+        assertEquals(definition.kind("javadoc.tag"), tag.kind());
+        assertEquals(TokenType.ANNOTATION, doc.getTokenAt(text.indexOf("@Override")).type());
+        Token className = doc.getTokenAt(text.indexOf("Example"));
+        assertEquals(Token.SYMBOL_DEFINITION | Token.SYMBOL_CLASS, className.symbolFlags());
+        assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("int afterEmptyComment")).type());
+        Token method = doc.getTokenAt(text.indexOf("calculate"));
+        assertEquals(Token.SYMBOL_DEFINITION | Token.SYMBOL_FUNCTION, method.symbolFlags());
+        assertEquals(TokenType.STRING, doc.getTokenAt(text.indexOf("hello")).type());
+        assertEquals(TokenType.STRING2, doc.getTokenAt(text.indexOf("\\\"world")).type());
+        assertEquals(TokenType.COMMENT, doc.getTokenAt(text.indexOf("note")).type());
+        assertEquals(TokenType.NUMBER, doc.getTokenAt(text.indexOf("0x2a")).type());
+        Token decimal = doc.getTokenAt(text.indexOf("3.14e-2"));
+        assertEquals(TokenType.NUMBER, decimal.type());
+        assertEquals("3.14e-2".length(), decimal.length());
+        assertEquals(TokenType.STRING2, doc.getTokenAt(text.indexOf("\\n'")).type());
+        assertEquals(TokenType.STRING, doc.getTokenAt(text.indexOf("text block")).type());
+        assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("return")).type());
+        Token opening = doc.getTokenAt(text.indexOf("{"));
+        assertEquals(3, opening.pairValue());
+        assertEquals(doc.getTokenAt(text.lastIndexOf("}")), doc.getPairFor(opening));
+    }
+
+    @Test
+    public void javaLikeIncrementalEditsFollowFullLexAcrossStates() throws Exception {
+        RuleLexer.Definition definition = definition("java-like.syntax");
+        String original = "class Example {\n" + "  int value = 42; // text\n".repeat(40) + "}\n";
+        SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
+        doc.insertString(0, original, null);
+        int position = original.indexOf("int value", original.indexOf("int value") + 1);
+        doc.insertString(position, "/* ", null);
+        assertTrue(doc.lastParseIncremental);
+        assertFullLex(definition, doc);
+        assertEquals(TokenType.COMMENT, doc.getTokenAt(original.indexOf("int value", position + 10) + 3).type());
+        doc.insertString(position + 3, "*/ ", null);
+        assertTrue(doc.lastParseIncremental);
+        assertFullLex(definition, doc);
+        doc.remove(position, 6);
+        assertTrue(doc.lastParseIncremental);
+        assertFullLex(definition, doc);
+        assertEquals(original, doc.getText(0, doc.getLength()));
     }
 
     @Test
@@ -126,6 +195,75 @@ public class RuleLexerTest {
         assertEquals(TokenType.IDENTIFIER, tokens.get(2).type());
         assertEquals(3, tokens.get(2).length());
         assertEquals(TokenType.NUMBER, tokens.getLast().type());
+    }
+
+    @Test
+    public void literalsRespectRulePrecedenceAndUnicodeBoundaries() {
+        RuleLexer.Builder builder = RuleLexer.builder("CODE");
+        RuleLexer.StateBuilder code = builder.state("CODE");
+        code.regex("ab+", TokenType.NUMBER);
+        code.literal("ab", TokenType.STRING);
+        code.literal("*", TokenType.OPERATOR);
+        code.word("if", TokenType.KEYWORD);
+        code.literal("\uD83D", TokenType.ERROR);
+        code.regex(".", TokenType.IDENTIFIER);
+        List<Token> tokens = parse(builder.build(), "abb * if if\u00e9 \uD83D\uDE00", 0);
+        assertEquals(TokenType.NUMBER, tokens.getFirst().type());
+        assertEquals(3, tokens.getFirst().length());
+        assertEquals(TokenType.OPERATOR, tokens.get(2).type());
+        assertEquals(TokenType.KEYWORD, tokens.get(4).type());
+        assertEquals(TokenType.IDENTIFIER, tokens.get(6).type());
+        assertEquals(TokenType.IDENTIFIER, tokens.getLast().type());
+        assertEquals(2, tokens.getLast().length());
+    }
+
+    @Test
+    public void reusedMatchersKeepLineAnchorsLookbehindAndOffsets() {
+        RuleLexer.Builder builder = RuleLexer.builder("CODE");
+        RuleLexer.StateBuilder code = builder.state("CODE");
+        code.regex("^b", TokenType.KEYWORD);
+        code.regex("(?<=a)b", TokenType.TYPE);
+        code.regex("\\Gx", TokenType.NUMBER);
+        code.otherwise(TokenType.DEFAULT);
+        RuleLexer lexer = builder.build().newLexer();
+
+        for (String text : List.of("ab\nbax", "bax\nab")) {
+            char[] chars = ("--" + text + "++").toCharArray();
+            List<Token> tokens = new ArrayList<>();
+            lexer.parse(new Segment(chars, 2, text.length()), 10, tokens);
+            int firstB = text.indexOf('b');
+            Token b = tokens.stream().filter(t -> t.start() == firstB + 10).findFirst().orElseThrow();
+            assertEquals(firstB == 0 ? TokenType.KEYWORD : TokenType.TYPE, b.type());
+            Token x = tokens.stream().filter(t -> t.start() == text.indexOf('x') + 10).findFirst().orElseThrow();
+            assertEquals(TokenType.NUMBER, x.type());
+        }
+    }
+
+    @Test
+    public void canStopAndResumeAtSafePointInsideMultilineComment() throws Exception {
+        RuleLexer lexer = definition("java-like.syntax").newLexer();
+        String text = "/* open\n * comment\n */ int value;\n";
+        Segment input = new Segment(text.toCharArray(), 0, text.length());
+        List<Token> tokens = new ArrayList<>();
+        int[] checkpoint = {0};
+        Object[] savedState = {null};
+        lexer.lex(input, 0, lexer.initialState(), new IncrementalLexer.LexSink() {
+            @Override public boolean token(Token token) { tokens.add(token); return true; }
+            @Override public void safePoint(int offset, Object state) {
+                checkpoint[0] = offset;
+                savedState[0] = state;
+            }
+            @Override public boolean continueLexing() { return false; }
+        });
+        assertEquals(text.indexOf('\n') + 1, checkpoint[0]);
+        assertFalse(tokens.stream().anyMatch(t -> t.start() >= checkpoint[0]));
+        lexer.lex(input, checkpoint[0], savedState[0], new IncrementalLexer.LexSink() {
+            @Override public boolean token(Token token) { tokens.add(token); return true; }
+            @Override public void safePoint(int offset, Object state) {}
+        });
+        List<Token> full = new ArrayList<>();
+        lexer.parse(input, 0, full);
+        assertEquals(full, tokens);
     }
 
     @Test

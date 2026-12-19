@@ -18,6 +18,7 @@ import javax.swing.UnsupportedLookAndFeelException;
 import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.LineNumbersRuler;
 import jsyntaxpane.actions.CaretMonitor;
+import jsyntaxpane.lexers.RuleLexer;
 import jsyntaxpane.syntaxkits.JavaSyntaxKit;
 import jsyntaxpane.syntaxkits.SqlSyntaxKit;
 import org.junit.jupiter.api.Assumptions;
@@ -149,6 +150,40 @@ public class SyntaxTesterTest {
                 assertEquals("SELECT * FROM example", editor.getText());
                 SyntaxDocument document = (SyntaxDocument) editor.getDocument();
                 assertEquals(TokenType.KEYWORD, document.getTokenAt(1).type());
+            } finally {
+                tester.dispose();
+            }
+        });
+    }
+
+    @Test
+    public void testerCanCompareRuleLexerWithBundledJavaLexer() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to create the tester");
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            SyntaxTester tester = new SyntaxTester();
+            try {
+                tester.setVisible(true);
+                JEditorPane editor = findComponent(tester, JEditorPane.class);
+                JComboBox<?> languages = findComponent(tester, JComboBox.class);
+                String text = "/** @param value */\npublic class Example {}";
+                editor.setText(text);
+                languages.setSelectedItem(SyntaxTester.RULE_JAVA);
+                assertEquals(text, editor.getText());
+                SyntaxDocument doc = (SyntaxDocument) editor.getDocument();
+                assertInstanceOf(RuleLexer.class, doc.lexer);
+                assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("public")).type());
+                assertEquals(1, doc.getTokenAt(text.indexOf("@param")).kind());
+                assertEquals(Token.SYMBOL_DEFINITION | Token.SYMBOL_CLASS,
+                        doc.getTokenAt(text.indexOf("Example")).symbolFlags());
+                tester.setDarkMode(true);
+                assertEquals(text, editor.getText());
+                assertInstanceOf(RuleLexer.class, ((SyntaxDocument) editor.getDocument()).lexer);
+                languages.setSelectedItem("text/java");
+                assertInstanceOf(JavaSyntaxKit.class, editor.getEditorKit());
+                assertEquals(text, editor.getText());
+                assertEquals(TokenType.KEYWORD,
+                        ((SyntaxDocument) editor.getDocument()).getTokenAt(text.indexOf("public")).type());
             } finally {
                 tester.dispose();
             }

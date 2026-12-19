@@ -1,0 +1,60 @@
+# Java-like RuleLexer example for the tester, not a Java parser.
+language "Java-like"
+kind "javadoc.tag" = 1
+initial CODE
+
+state CODE:
+  /\/\/.*/ -> COMMENT
+  "/**/" -> COMMENT
+  "/**" -> COMMENT, push JAVADOC
+  "/*" -> COMMENT, push BLOCK_COMMENT
+  "\"\"\"" -> STRING, push TEXT_BLOCK
+  "\"" -> STRING, push STRING
+  "'" -> STRING, push CHARACTER
+  /@[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?:\.[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*)*/ -> ANNOTATION
+  /(class|interface|enum|record)(?![\p{javaJavaIdentifierPart}])/ -> KEYWORD, push CLASS_NAME
+  /(abstract|assert|boolean|break|byte|case|catch|char|const|continue|default|do|double|else|extends|final|finally|float|for|if|implements|import|instanceof|int|long|native|new|package|private|protected|public|return|short|static|strictfp|super|switch|synchronized|this|throw|throws|transient|try|void|volatile|while|true|false|null|var|yield|sealed|permits)(?![\p{javaJavaIdentifierPart}])/ -> KEYWORD
+  /(String|Object|Integer|Long|Boolean|Double|Float|Character|Exception)(?![\p{javaJavaIdentifierPart}])/ -> TYPE
+  /0[xX][0-9a-fA-F_]+(?:\.[0-9a-fA-F_]*)?[pP][+-]?[0-9_]+[fFdD]?/ -> NUMBER
+  /0[xX][0-9a-fA-F_]+[lL]?|0[bB][01_]+[lL]?/ -> NUMBER
+  /(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9][0-9_]*)(?:[eE][+-]?[0-9_]+)?[fFdDlL]?/ -> NUMBER
+  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=\s*\([^;{}]*\)\s*(?:\{|throws\b))/ -> IDENTIFIER, symbol DEFINITION FUNCTION
+  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3
+  /[+\-*%=!<>&|^~?:.,;]+/ -> OPERATOR
+  "/" -> OPERATOR
+  otherwise -> DEFAULT
+
+state CLASS_NAME:
+  /[ \t]+/ -> DEFAULT
+  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER, symbol DEFINITION CLASS, pop
+  otherwise -> pop, retry
+
+state BLOCK_COMMENT:
+  "*/" -> COMMENT, pop
+  otherwise -> COMMENT
+
+state JAVADOC:
+  "*/" -> COMMENT, pop
+  /@[A-Za-z][A-Za-z0-9]*/ -> COMMENT, kind "javadoc.tag"
+  otherwise -> COMMENT
+
+state STRING:
+  /\\./ -> STRING2
+  "\"" -> STRING, pop
+  otherwise -> STRING
+
+state CHARACTER:
+  /\\./ -> STRING2
+  "'" -> STRING, pop
+  otherwise -> STRING
+
+state TEXT_BLOCK:
+  /\\./ -> STRING2
+  "\"\"\"" -> STRING, pop
+  otherwise -> STRING

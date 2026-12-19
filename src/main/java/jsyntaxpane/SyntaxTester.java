@@ -16,6 +16,11 @@ package jsyntaxpane;
 import java.awt.event.ItemEvent;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Map;
@@ -41,10 +46,14 @@ import jsyntaxpane.actions.CaretMonitor;
 import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.GutterMarkers.Marker;
 import jsyntaxpane.components.GutterMarkers.Shape;
+import jsyntaxpane.lexers.RuleLexer;
+import jsyntaxpane.syntaxkits.JavaSyntaxKit;
+import jsyntaxpane.util.Configuration;
 
 public class SyntaxTester extends javax.swing.JFrame {
 
 	private static final Logger LOG = Logger.getLogger(SyntaxTester.class.getName());
+	static final String RULE_JAVA = "Java (RuleLexer)";
 
 	private static final Marker BOOKMARK = new Marker(Shape.CIRCLE, new java.awt.Color(0x2674c4));
 	private static final Marker OTHER_MARKER = new Marker(Shape.SQUARE, new java.awt.Color(0xd57012));
@@ -109,7 +118,9 @@ public class SyntaxTester extends javax.swing.JFrame {
 		jEdtTest.addPropertyChangeListener("document", e -> applyIndentPreference((Document) e.getNewValue()));
 		applyIndentPreference(jEdtTest.getDocument());
 		initBookmarks();
-		jCmbLangs.setModel(new DefaultComboBoxModel<>(DefaultSyntaxKit.getContentTypes()));
+		DefaultComboBoxModel<String> languages = new DefaultComboBoxModel<>(DefaultSyntaxKit.getContentTypes());
+		languages.addElement(RULE_JAVA);
+		jCmbLangs.setModel(languages);
 		// jEdtTest.setContentType(jCmbLangs.getItemAt(0).toString());
 		jCmbLangs.setSelectedItem("text/java");
 		caretMonitor = new CaretMonitor(jEdtTest, lblCaretPos);
@@ -141,6 +152,34 @@ public class SyntaxTester extends javax.swing.JFrame {
 
 	private void applyIndentPreference(Document document) {
 		document.putProperty(SyntaxDocument.USE_TABS_PROPERTY, useTabsToggle.isSelected());
+	}
+
+	private static final class RuleJavaKit extends DefaultSyntaxKit {
+		RuleJavaKit() {
+			super(loadDefinition().newLexer());
+		}
+
+		@Override
+		public String getContentType() {
+			return "text/x-java-rule";
+		}
+
+		@Override
+		public Configuration getConfig() {
+			return DefaultSyntaxKit.getConfig(JavaSyntaxKit.class);
+		}
+
+		private static RuleLexer.Definition loadDefinition() {
+			InputStream resource = SyntaxTester.class.getResourceAsStream("/jsyntaxpane/java-like.syntax");
+			if (resource == null) {
+				throw new IllegalStateException("Missing Java-like RuleLexer definition");
+			}
+			try (Reader reader = new InputStreamReader(resource, StandardCharsets.UTF_8)) {
+				return RuleLexer.read(reader);
+			} catch (IOException ex) {
+				throw new UncheckedIOException("Cannot load Java-like RuleLexer definition", ex);
+			}
+		}
 	}
 
 	private void initBookmarks() {
@@ -379,7 +418,11 @@ public class SyntaxTester extends javax.swing.JFrame {
 			Map<Integer, Marker> savedBookmarks = bookmarks.getMarkers();
 
 			// install a new DefaultSyntaxKit on the JEditorPane for the requested language.
-			jEdtTest.setContentType(lang);
+			if (RULE_JAVA.equals(lang)) {
+				jEdtTest.setEditorKit(new RuleJavaKit());
+			} else {
+				jEdtTest.setContentType(lang);
+			}
 			// Recreate the Toolbar
 			jToolBar1.removeAll();
 			EditorKit kit = jEdtTest.getEditorKit();

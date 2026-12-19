@@ -61,6 +61,15 @@ public interface IncrementalLexer extends Lexer {
          * it.
          */
         void safePoint(int offset, Object state);
+
+        /**
+         * Whether lexing should continue after the most recently reported safe
+         * point. Implementations that support this can stop without consuming
+         * the next token.
+         */
+        default boolean continueLexing() {
+            return true;
+        }
     }
 
     /**

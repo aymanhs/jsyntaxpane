@@ -8,6 +8,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import javax.swing.JEditorPane;
 import javax.swing.JFrame;
 import javax.swing.JScrollPane;
@@ -21,6 +25,7 @@ import javax.swing.text.View;
 import javax.swing.text.ViewFactory;
 import jsyntaxpane.components.TokenMarker;
 import jsyntaxpane.lexers.JavaLexer;
+import jsyntaxpane.lexers.RuleLexer;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +40,246 @@ public class LargeDocumentBenchmark {
     private static final int[] SIZES = {1000, 10000, 30000, 50000, 100000};
     private static final int LOAD_SAMPLES = 3;
     private static final int EDIT_SAMPLES = 7;
+
+    @Test
+    public void measureViewportRuleEditor() throws Exception {
+        assertFalse(GraphicsEnvironment.isHeadless(), "The benchmark requires a graphical display");
+        RuleLexer.Definition definition = RuleLexerTest.definition("java-like.syntax");
+        String text = sampleText(50000);
+        JFrame[] frame = new JFrame[1];
+        JEditorPane[] editor = new JEditorPane[1];
+        JScrollPane[] scroll = new JScrollPane[1];
+        AsyncRuleDocument[] doc = new AsyncRuleDocument[1];
+        AtomicReference<CountDownLatch> completed = new AtomicReference<>();
+        AtomicReference<CountDownLatch> visible = new AtomicReference<>();
+        int[] visibleOffset = {-1};
+        try {
+            onEdt(() -> {
+                editor[0] = new JEditorPane();
+                editor[0].setEditorKit(new DefaultSyntaxKit(definition.newLexer()));
+                editor[0].setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+                scroll[0] = new JScrollPane(editor[0]);
+                frame[0] = new JFrame("Viewport rule lexer benchmark");
+                frame[0].add(scroll[0]);
+                frame[0].setSize(800, 600);
+                frame[0].setVisible(true);
+            });
+            double[] loads = new double[3];
+            double[] loadComplete = new double[3];
+            for (int i = -1; i < loads.length; i++) {
+                CountDownLatch done = new CountDownLatch(1);
+                completed.set(done);
+                long started = System.nanoTime();
+                double elapsed = measure(() -> {
+                    if (doc[0] != null) doc[0].close();
+                    doc[0] = new AsyncRuleDocument(definition, () -> {
+                        editor[0].repaint();
+                        if (doc[0].isHighlightingComplete()) completed.get().countDown();
+                        CountDownLatch waiting = visible.get();
+                        if (waiting != null && visibleOffset[0] >= 0
+                                && doc[0].getAvailableTokenAt(visibleOffset[0]) != null) {
+                            waiting.countDown();
+                        }
+                    });
+                    doc[0].insertString(0, text, null);
+                    editor[0].setDocument(doc[0]);
+                    frame[0].validate();
+                    paintVisible(scroll[0]);
+                });
+                assertTrue(done.await(60, TimeUnit.SECONDS), "background load timed out");
+                if (i >= 0) {
+                    loads[i] = elapsed;
+                    loadComplete[i] = (System.nanoTime() - started) / 1_000_000.0;
+                }
+            }
+            double[] inserts = new double[5];
+            double[] removes = new double[5];
+            double[] insertComplete = new double[5];
+            double[] removeComplete = new double[5];
+            for (int i = -1; i < inserts.length; i++) {
+                CountDownLatch inserted = new CountDownLatch(1);
+                completed.set(inserted);
+                long insertStarted = System.nanoTime();
+                double insert = measure(() -> {
+                    doc[0].insertString(0, "/*", null);
+                    paintVisible(scroll[0]);
+                });
+                assertTrue(inserted.await(60, TimeUnit.SECONDS), "background insert timed out");
+                double insertFinished = (System.nanoTime() - insertStarted) / 1_000_000.0;
+                CountDownLatch removed = new CountDownLatch(1);
+                completed.set(removed);
+                long removeStarted = System.nanoTime();
+                double remove = measure(() -> {
+                    doc[0].remove(0, 2);
+                    paintVisible(scroll[0]);
+                });
+                assertTrue(removed.await(60, TimeUnit.SECONDS), "background removal timed out");
+                double removeFinished = (System.nanoTime() - removeStarted) / 1_000_000.0;
+                if (i >= 0) {
+                    inserts[i] = insert;
+                    removes[i] = remove;
+                    insertComplete[i] = insertFinished;
+                    removeComplete[i] = removeFinished;
+                }
+            }
+            int[] middle = new int[1];
+            onEdt(() -> {
+                middle[0] = doc[0].getDefaultRootElement().getElement(25000).getStartOffset();
+                editor[0].setCaretPosition(middle[0]);
+                editor[0].scrollRectToVisible(editor[0].modelToView2D(middle[0]).getBounds());
+            });
+            double[] middleEdits = new double[5];
+            for (int i = -1; i < middleEdits.length; i++) {
+                CountDownLatch inserted = new CountDownLatch(1);
+                completed.set(inserted);
+                double elapsed = measure(() -> {
+                    doc[0].insertString(middle[0], "x", null);
+                    paintVisible(scroll[0]);
+                });
+                assertTrue(inserted.await(60, TimeUnit.SECONDS), "background middle edit timed out");
+                CountDownLatch removed = new CountDownLatch(1);
+                completed.set(removed);
+                onEdt(() -> doc[0].remove(middle[0], 1));
+                assertTrue(removed.await(60, TimeUnit.SECONDS), "background middle removal timed out");
+                if (i >= 0) middleEdits[i] = elapsed;
+            }
+            onEdt(() -> assertFullMatches(definition::newLexer, doc[0]));
+            CountDownLatch farVisible = new CountDownLatch(1);
+            CountDownLatch farComplete = new CountDownLatch(1);
+            visible.set(farVisible);
+            completed.set(farComplete);
+            long jumpStarted = System.nanoTime();
+            double jump = measure(() -> {
+                doc[0].close();
+                doc[0] = new AsyncRuleDocument(definition, () -> {
+                    editor[0].repaint();
+                    if (doc[0].isHighlightingComplete()) completed.get().countDown();
+                    if (visibleOffset[0] >= 0 && doc[0].getAvailableTokenAt(visibleOffset[0]) != null) {
+                        visible.get().countDown();
+                    }
+                });
+                doc[0].insertString(0, text, null);
+                editor[0].setDocument(doc[0]);
+                frame[0].validate();
+                visibleOffset[0] = doc[0].getDefaultRootElement().getElement(40000).getStartOffset() + 4;
+                editor[0].setCaretPosition(visibleOffset[0]);
+                Rectangle target = editor[0].modelToView2D(visibleOffset[0]).getBounds();
+                scroll[0].getViewport().setViewPosition(new Point(0, target.y));
+                assertTrue(editor[0].getVisibleRect().intersects(target), "The distant line must be visible");
+                paintVisible(scroll[0]);
+            });
+            assertTrue(farVisible.await(60, TimeUnit.SECONDS), "background viewport highlighting timed out");
+            double jumpVisible = (System.nanoTime() - jumpStarted) / 1_000_000.0;
+            assertTrue(farComplete.await(60, TimeUnit.SECONDS), "background completion timed out");
+            double jumpComplete = (System.nanoTime() - jumpStarted) / 1_000_000.0;
+            onEdt(() -> assertFullMatches(definition::newLexer, doc[0]));
+            System.out.printf(Locale.ROOT,
+                    "%nAsync RuleLexer document, 50,000 lines: EDT median/max ms; 1 warmup, 3 loads, 5 edits.%n");
+            System.out.printf(Locale.ROOT, "load %s  open %s  remove %s%n",
+                    summary(loads), summary(inserts), summary(removes));
+            System.out.printf(Locale.ROOT, "complete: load %s  open %s  remove %s%n",
+                    summary(loadComplete), summary(insertComplete), summary(removeComplete));
+            System.out.printf(Locale.ROOT, "middle edit (scrolled): %s%n", summary(middleEdits));
+            System.out.printf(Locale.ROOT, "fresh load + jump to line 40,000: EDT %.1f ms; "
+                    + "viewport %.1f ms; full %.1f ms (one sample)%n", jump, jumpVisible, jumpComplete);
+            System.out.println("EDT includes visible repaint; completion is wall time until all tokens are published.");
+            System.out.println("Both exclude disk I/O and final presentation.");
+        } finally {
+            if (doc[0] != null) onEdt(doc[0]::close);
+            if (frame[0] != null) onEdt(() -> frame[0].dispose());
+        }
+    }
+
+    @Test
+    public void measureRuleEditor() throws Exception {
+        assertFalse(GraphicsEnvironment.isHeadless(), "The benchmark requires a graphical display");
+        RuleLexer.Definition definition = RuleLexerTest.definition("java-like.syntax");
+        System.out.printf(Locale.ROOT, "%nJava %s; max heap %d MiB; Swing look and feel: %s%n",
+                System.getProperty("java.version"), Runtime.getRuntime().maxMemory() / (1024 * 1024),
+                javax.swing.UIManager.getLookAndFeel().getName());
+        System.out.println("EDT round trips with immediate visible repaint; no disk I/O or final presentation.");
+        System.out.println("Median/max, ms; 1 warmup and 3 loads, 1 warmup and 5 edits.");
+        System.out.println("Worst edit inserts/removes /* at start, changing the lexical state to EOF.");
+        System.out.println("Grammars and token counts differ. Results depend on hardware and UI environment.");
+        for (int lines : new int[] {1000, 10000, 50000}) {
+            runRuleEditor("rules", lines, definition::newLexer);
+            runRuleEditor("JFlex", lines, JavaLexer::new);
+        }
+    }
+
+    private static void runRuleEditor(String label, int lines, Supplier<Lexer> lexer) throws Exception {
+        String text = sampleText(lines);
+        JFrame[] frame = new JFrame[1];
+        JEditorPane[] editor = new JEditorPane[1];
+        JScrollPane[] scroll = new JScrollPane[1];
+        try {
+            onEdt(() -> {
+                editor[0] = new JEditorPane();
+                editor[0].setEditorKit(new DefaultSyntaxKit(lexer.get()));
+                editor[0].setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+                scroll[0] = new JScrollPane(editor[0]);
+                frame[0] = new JFrame("Rule lexer benchmark");
+                frame[0].add(scroll[0]);
+                frame[0].setSize(800, 600);
+                frame[0].setVisible(true);
+            });
+            double[] loads = new double[3];
+            for (int i = -1; i < loads.length; i++) {
+                double elapsed = measure(() -> {
+                    Document document = editor[0].getEditorKit().createDefaultDocument();
+                    document.insertString(0, text, null);
+                    editor[0].setDocument(document);
+                    frame[0].validate();
+                    paintVisible(scroll[0]);
+                });
+                if (i >= 0) loads[i] = elapsed;
+            }
+            SyntaxDocument document = (SyntaxDocument) editor[0].getDocument();
+            int tokenCount = document.tokens.size();
+            double[] inserts = new double[5];
+            double[] removes = new double[5];
+            for (int i = -1; i < inserts.length; i++) {
+                double insert = measure(() -> {
+                    document.insertString(0, "/*", null);
+                    paintVisible(scroll[0]);
+                });
+                if (i == -1) {
+                    onEdt(() -> {
+                        assertTrue(document.lastParseIncremental);
+                        assertEquals(TokenType.COMMENT, document.getTokenAt(document.getLength() - 1).type());
+                        assertFullMatches(lexer, document);
+                    });
+                }
+                double remove = measure(() -> {
+                    document.remove(0, 2);
+                    paintVisible(scroll[0]);
+                });
+                if (i == -1) {
+                    onEdt(() -> assertFullMatches(lexer, document));
+                } else {
+                    inserts[i] = insert;
+                    removes[i] = remove;
+                }
+            }
+            System.out.printf(Locale.ROOT, "%-5s %6d lines %7d tokens  load %15s  open %15s  remove %15s%n",
+                    label, lines, tokenCount, summary(loads), summary(inserts), summary(removes));
+        } finally {
+            if (frame[0] != null) onEdt(() -> frame[0].dispose());
+        }
+    }
+
+    private static void assertFullMatches(Supplier<Lexer> lexer, SyntaxDocument document) throws Exception {
+        Segment text = new Segment();
+        document.getText(0, document.getLength(), text);
+        List<Token> expected = new ArrayList<>();
+        lexer.get().parse(text, 0, expected);
+        assertEquals(expected.size(), document.tokens.size());
+        for (int i = 0; i < expected.size(); i++) {
+            assertEquals(expected.get(i), document.tokens.get(i));
+            assertEquals(expected.get(i).pairValue(), document.tokens.get(i).pairValue());
+            assertEquals(expected.get(i).symbolFlags(), document.tokens.get(i).symbolFlags());
+        }
+    }
 
     @Test
     public void measureLargeDocuments() throws Exception {
