@@ -3,7 +3,7 @@ package jsyntaxpane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import jsyntaxpane.actions.DocumentSearchData;
-import jsyntaxpane.lexers.JavaLexer;
+import jsyntaxpane.lexers.RuleLexer;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -165,7 +165,7 @@ public class DocumentSearchDataTest {
 
     private static JTextArea editor(String text) {
         JTextArea editor = new JTextArea();
-        editor.setDocument(new SyntaxDocument(new JavaLexer()));
+        editor.setDocument(new SyntaxDocument(RuleLexer.bundled("java").newLexer()));
         editor.setText(text);
         return editor;
     }

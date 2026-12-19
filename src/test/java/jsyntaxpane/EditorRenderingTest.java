@@ -39,7 +39,7 @@ import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.LineNumbersRuler;
 import jsyntaxpane.actions.gui.GotoLineDialog;
 import jsyntaxpane.actions.ActionUtils;
-import jsyntaxpane.lexers.JavaLexer;
+import jsyntaxpane.lexers.RuleLexer;
 import jsyntaxpane.util.Configuration;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -166,7 +166,7 @@ public class EditorRenderingTest {
     @Test
     public void selectedTextHonorsLegacySyntaxViewOverrides() throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
-        SyntaxDocument document = new SyntaxDocument(new JavaLexer());
+        SyntaxDocument document = new SyntaxDocument(RuleLexer.bundled("java").newLexer());
         document.insertString(0, "example", null);
         LegacySyntaxView view = new LegacySyntaxView(document.getDefaultRootElement());
         BufferedImage image = new BufferedImage(200, 60, BufferedImage.TYPE_INT_RGB);
@@ -264,7 +264,7 @@ public class EditorRenderingTest {
             editor[0].setContentType("text/java");
             editor[0].setBorder(null);
             editor[0].setSize(300, 100);
-            SyntaxDocument document = new SyntaxDocument(new JavaLexer());
+            SyntaxDocument document = new SyntaxDocument(RuleLexer.bundled("java").newLexer());
             try {
                 document.insertString(0, "one\ntwo", null);
             } catch (javax.swing.text.BadLocationException ex) {

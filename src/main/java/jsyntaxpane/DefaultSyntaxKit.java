@@ -143,6 +143,19 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	}
 
 	/**
+	 * Creates a kit for a bundled grammar by name, for example {@code new DefaultSyntaxKit("python")}
+	 * uses {@code jsyntaxpane/python.syntax}. No class per language is needed for this; use
+	 * {@code editor.setEditorKitForContentType(type, kit)} or {@code editor.setEditorKit(kit)}.
+	 * For a grammar of your own use {@link #DefaultSyntaxKit(Lexer)} with
+	 * {@code RuleLexer.read(reader).newLexer()}.
+	 *
+	 * @throws IllegalArgumentException if the grammar does not exist
+	 */
+	public DefaultSyntaxKit(String syntaxName) {
+		this(RuleLexer.bundled(syntaxName).newLexer());
+	}
+
+	/**
 	 * Creates a kit whose lexer is the bundled rule grammar named after the kit class:
 	 * {@code PythonSyntaxKit} uses {@code jsyntaxpane/python.syntax}, {@code DOSBatchSyntaxKit}
 	 * uses {@code jsyntaxpane/dosbatch.syntax}. See {@link #syntaxName(Class)}.

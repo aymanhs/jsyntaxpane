@@ -10,10 +10,7 @@ import javax.swing.SwingUtilities;
 import jsyntaxpane.actions.ActionUtils;
 import jsyntaxpane.actions.JumpToPairAction;
 import jsyntaxpane.actions.XmlTagCompleteAction;
-import jsyntaxpane.lexers.JavaLexer;
-import jsyntaxpane.lexers.PythonLexer;
-import jsyntaxpane.lexers.SqlLexer;
-import jsyntaxpane.lexers.XmlLexer;
+import jsyntaxpane.lexers.RuleLexer;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -22,7 +19,7 @@ public class SyntaxDocumentTest {
 
     @Test
     public void tokenNeighborsAndPairsHandleEquivalentAndAbsentTokens() throws Exception {
-        SyntaxDocument doc = document(new JavaLexer(), "a (b)");
+        SyntaxDocument doc = document(RuleLexer.bundled("java").newLexer(), "a (b)");
         Token opening = doc.getTokenAt(2);
         Token equivalent = new Token(opening.type(), opening.start(), opening.length(), (byte) 0);
         assertEquals(doc.getTokenAt(3), doc.getNextToken(equivalent));
@@ -31,7 +28,7 @@ public class SyntaxDocumentTest {
         assertNull(doc.getPrevToken(new Token(TokenType.IDENTIFIER, 100, 1)));
         assertEquals(doc.getTokenAt(4), doc.getPairFor(opening));
 
-        SyntaxDocument unmatched = document(new JavaLexer(), ")");
+        SyntaxDocument unmatched = document(RuleLexer.bundled("java").newLexer(), ")");
         assertNull(unmatched.getPairFor(new Token(TokenType.OPERATOR, 100, 1, (byte) 1)));
     }
 
@@ -93,9 +90,9 @@ public class SyntaxDocumentTest {
 
     @Test
     public void tokenLookupUsesCharacterOffsets() throws Exception {
-        SyntaxDocument empty = document(new JavaLexer(), "");
+        SyntaxDocument empty = document(RuleLexer.bundled("java").newLexer(), "");
         assertNull(empty.getTokenAt(0));
-        SyntaxDocument doc = document(new JavaLexer(), " public class Example{} ");
+        SyntaxDocument doc = document(RuleLexer.bundled("java").newLexer(), " public class Example{} ");
         assertNull(doc.getTokenAt(-1));
         assertNull(doc.getTokenAt(0));
         assertEquals(new Token(TokenType.KEYWORD, 1, 6), doc.getTokenAt(1));
@@ -114,7 +111,7 @@ public class SyntaxDocumentTest {
 
     @Test
     public void tokenLookupTracksIncompleteAndEditedCode() throws Exception {
-        SyntaxDocument doc = document(new JavaLexer(), "class Nam");
+        SyntaxDocument doc = document(RuleLexer.bundled("java").newLexer(), "class Nam");
         assertEquals(new Token(TokenType.IDENTIFIER, 6, 3), doc.getTokenAt(6));
         doc.insertString(doc.getLength(), "e", null);
         assertEquals(new Token(TokenType.IDENTIFIER, 6, 4), doc.getTokenAt(6));
@@ -122,7 +119,7 @@ public class SyntaxDocumentTest {
         doc.remove(6, 4);
         assertNull(doc.getTokenAt(6));
 
-        SyntaxDocument string = document(new JavaLexer(), "String s = \"unfinished");
+        SyntaxDocument string = document(RuleLexer.bundled("java").newLexer(), "String s = \"unfinished");
         string.getTokenAt(11);
         string.insertString(string.getLength(), "\"", null);
         assertEquals(new Token(TokenType.STRING, 11, 12), string.getTokenAt(11));
@@ -132,7 +129,7 @@ public class SyntaxDocumentTest {
     public void caretActionsStillWorkAtTokenEnds() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JTextArea editor = new JTextArea();
-            SyntaxDocument java = new SyntaxDocument(new JavaLexer());
+            SyntaxDocument java = new SyntaxDocument(RuleLexer.bundled("java").newLexer());
             editor.setDocument(java);
             editor.setText("re");
             editor.setCaretPosition(2);
@@ -145,7 +142,7 @@ public class SyntaxDocumentTest {
             new JumpToPairAction().actionPerformed(editor, java, 3, null);
             assertEquals(0, editor.getCaretPosition());
 
-            SyntaxDocument xml = new SyntaxDocument(new XmlLexer());
+            SyntaxDocument xml = new SyntaxDocument(RuleLexer.bundled("xml").newLexer());
             editor.setDocument(xml);
             editor.setText("<tag");
             editor.setCaretPosition(4);
@@ -158,7 +155,7 @@ public class SyntaxDocumentTest {
     public void highlightsRepresentativeLanguages() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             try {
-                SyntaxDocument java = document(new JavaLexer(),
+                SyntaxDocument java = document(RuleLexer.bundled("java").newLexer(),
                         "public class Example { String name = \"hello\"; /* note */ }");
                 assertToken(java, "public", TokenType.KEYWORD);
                 assertToken(java, "Example", TokenType.IDENTIFIER);
@@ -166,13 +163,13 @@ public class SyntaxDocumentTest {
                 assertToken(java, "\"hello\"", TokenType.STRING);
                 assertToken(java, "/* note */", TokenType.COMMENT);
 
-                SyntaxDocument python = document(new PythonLexer(),
+                SyntaxDocument python = document(RuleLexer.bundled("python").newLexer(),
                         "def greet():\n    return \"hello\" # note");
                 assertToken(python, "def", TokenType.KEYWORD);
                 assertToken(python, "\"hello\"", TokenType.STRING);
                 assertToken(python, "# note", TokenType.COMMENT);
 
-                SyntaxDocument sql = document(new SqlLexer(),
+                SyntaxDocument sql = document(RuleLexer.bundled("sql").newLexer(),
                         "SELECT name FROM users WHERE id = 42");
                 assertToken(sql, "SELECT", TokenType.KEYWORD);
                 assertToken(sql, "FROM", TokenType.KEYWORD);
@@ -190,7 +187,7 @@ public class SyntaxDocumentTest {
                 + "var result = switch (value) { default -> 1; };\n"
                 + "String block = \"\"\"\npublic class Fake { // text\n"
                 + "\\\"\"\" still text\n\"\"\";\nclass Real {}";
-        SyntaxDocument doc = document(new JavaLexer(), text);
+        SyntaxDocument doc = document(RuleLexer.bundled("java").newLexer(), text);
         assertToken(doc, "sealed", TokenType.KEYWORD);
         assertToken(doc, "permits", TokenType.KEYWORD);
         assertToken(doc, "record", TokenType.KEYWORD);
@@ -199,7 +196,10 @@ public class SyntaxDocumentTest {
         int start = text.indexOf("\"\"\"");
         int end = text.lastIndexOf("\"\"\"") + 3;
         Token block = doc.getTokenAt(text.indexOf("public"));
-        assertEquals(new Token(TokenType.STRING, start, end - start), block);
+        // a text block is one token per line
+        assertEquals(TokenType.STRING, block.type());
+        assertEquals(TokenType.STRING, doc.getTokenAt(start).type());
+        assertEquals(TokenType.STRING, doc.getTokenAt(end - 1).type());
         assertEquals(TokenType.STRING, doc.getTokenAt(text.indexOf("still text")).type());
         assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("class Real")).type());
 
@@ -209,14 +209,14 @@ public class SyntaxDocumentTest {
         doc.insertString(end - 3, "\"\"\"", null);
         assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("class Real")).type());
 
-        SyntaxDocument identifiers = document(new JavaLexer(), "to.with(record, var, module);");
+        SyntaxDocument identifiers = document(RuleLexer.bundled("java").newLexer(), "to.with(record, var, module);");
         assertToken(identifiers, "to", TokenType.IDENTIFIER);
         assertToken(identifiers, "with", TokenType.IDENTIFIER);
         assertToken(identifiers, "record", TokenType.IDENTIFIER);
         assertToken(identifiers, "var", TokenType.IDENTIFIER);
         assertToken(identifiers, "module", TokenType.IDENTIFIER);
 
-        SyntaxDocument numbers = document(new JavaLexer(),
+        SyntaxDocument numbers = document(RuleLexer.bundled("java").newLexer(),
                 "0b1010_0101 1_000L 0xCA_FE 0x1.fp3 1_2.3_4e1_0");
         for (String number : new String[]{"0b1010_0101", "1_000L", "0xCA_FE", "0x1.fp3", "1_2.3_4e1_0"}) {
             assertToken(numbers, number, TokenType.NUMBER);
@@ -227,7 +227,7 @@ public class SyntaxDocumentTest {
     public void editsUndoAndRedoUpdateTextAndTokens() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             try {
-                SyntaxDocument doc = document(new JavaLexer(), "int value = 42;");
+                SyntaxDocument doc = document(RuleLexer.bundled("java").newLexer(), "int value = 42;");
                 doc.clearUndos();
 
                 doc.insertString(0, "// ", null);
@@ -252,7 +252,7 @@ public class SyntaxDocumentTest {
     public void matchesNestedBracketsAndHandlesUnmatchedBrackets() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             try {
-                SyntaxDocument doc = document(new JavaLexer(), "call(one(two), three)");
+                SyntaxDocument doc = document(RuleLexer.bundled("java").newLexer(), "call(one(two), three)");
                 Token outer = doc.getTokenAt(4);
                 Token inner = doc.getTokenAt(8);
                 assertEquals(20, doc.getPairFor(outer).start());
@@ -272,7 +272,7 @@ public class SyntaxDocumentTest {
     public void preservesTokenOffsetsAfterUnicodeAndTabEdits() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             try {
-                SyntaxDocument doc = document(new JavaLexer(), "String \u540d = \"caf\u00e9\";\nint count = 2;");
+                SyntaxDocument doc = document(RuleLexer.bundled("java").newLexer(), "String \u540d = \"caf\u00e9\";\nint count = 2;");
                 assertToken(doc, "\u540d", TokenType.IDENTIFIER);
                 assertToken(doc, "\"caf\u00e9\"", TokenType.STRING);
                 assertToken(doc, "count", TokenType.IDENTIFIER);

@@ -1,11 +1,11 @@
 #!/bin/sh
-# Runs the rules-vs-JFlex lexer benchmark 3 times and saves it with machine info
+# Runs the lexer benchmark 3 times and saves it with machine info
 # to benchmarks/rulelexer-<host>-<date>.txt, ready to commit.
 set -e
 cd "$(dirname "$0")"
 out="benchmarks/rulelexer-$(hostname -s)-$(date +%Y%m%d-%H%M).txt"
 {
-  echo "RuleLexer vs JFlex benchmark"
+  echo "RuleLexer benchmark"
   echo "Captured: $(date '+%Y-%m-%d %H:%M %z')"
   echo "Commit: $(git rev-parse --short HEAD)$(git diff --quiet HEAD 2>/dev/null || echo ' + uncommitted changes')"
   echo "Host: $(hostname -s); $(uname -sr)"
@@ -15,7 +15,7 @@ out="benchmarks/rulelexer-$(hostname -s)-$(date +%Y%m%d-%H%M).txt"
   echo
   for run in 1 2 3; do
     echo "== run $run =="
-    ./benchmark-lexer '-Dtest=LexerBenchmark#measureRuleLexer' 2>&1 | grep -E '^(Java|rules|JFlex)|FAIL|ERROR'
+    ./benchmark-lexer '-Dtest=LexerBenchmark#measureRuleLexer' 2>&1 | grep -E '^(Java|rules)|FAIL|ERROR'
     echo
   done
 } | tee "$out"

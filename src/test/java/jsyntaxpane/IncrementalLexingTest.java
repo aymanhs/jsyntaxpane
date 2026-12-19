@@ -1,5 +1,6 @@
 package jsyntaxpane;
 
+import jsyntaxpane.lexers.RuleLexer;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,7 +11,6 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Segment;
-import jsyntaxpane.lexers.DefaultJFlexLexer;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -128,32 +128,6 @@ public class IncrementalLexingTest {
         assertEquals(tail.symbolFlags(), shifted.symbolFlags());
     }
 
-    @Test
-    public void jflexTokenMetadataSurvivesOffsetParsing() {
-        DefaultJFlexLexer lexer = new DefaultJFlexLexer() {
-            private boolean emitted;
-            @Override public void yyreset(Reader reader) { emitted = false; }
-            @Override public Token yylex() {
-                if (emitted) {
-                    return null;
-                }
-                emitted = true;
-                return token(TokenType.IDENTIFIER, 1, (short) 12, Token.SYMBOL_CLASS);
-            }
-            @Override public char yycharat(int pos) { return "name".charAt(pos); }
-            @Override public int yylength() { return 4; }
-            @Override public void yybegin(int state) {}
-            @Override public int yystate() { return 0; }
-            @Override public String yytext() { return "name"; }
-            @Override public long yychar() { return 0; }
-        };
-        List<Token> tokens = new ArrayList<>();
-        lexer.parse(new Segment("name".toCharArray(), 0, 4), 9, tokens);
-        assertEquals(9, tokens.getFirst().start());
-        assertEquals(1, tokens.getFirst().pairValue());
-        assertEquals(12, tokens.getFirst().kind());
-        assertEquals(Token.SYMBOL_CLASS, tokens.getFirst().symbolFlags());
-    }
 
     @Test
     public void javaEditsAreIncrementalAndStayLocal() throws Exception {
@@ -267,10 +241,6 @@ public class IncrementalLexingTest {
     }
 
     private static Lexer newLexer(String name) {
-        try {
-            return (Lexer) Class.forName("jsyntaxpane.lexers." + name + "Lexer").getDeclaredConstructor().newInstance();
-        } catch (ReflectiveOperationException ex) {
-            throw new AssertionError(ex);
-        }
+        return RuleLexer.bundled(name.toLowerCase(java.util.Locale.ROOT)).newLexer();
     }
 }

@@ -23,7 +23,7 @@ import javax.swing.SwingUtilities;
 import jsyntaxpane.actions.DocumentSearchData;
 import jsyntaxpane.actions.gui.QuickFindDialog;
 import jsyntaxpane.actions.gui.ReplaceDialog;
-import jsyntaxpane.lexers.JavaLexer;
+import jsyntaxpane.lexers.RuleLexer;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
@@ -122,7 +122,7 @@ public class FindDialogsTest {
                 dialog.showFor(editor);
                 assertEquals("a.b", field.getSelectedText());
                 assertLabel(dialog, "1/2");
-                editor.setDocument(new SyntaxDocument(new JavaLexer()));
+                editor.setDocument(new SyntaxDocument(RuleLexer.bundled("java").newLexer()));
                 assertFalse(dialog.isVisible());
             } finally {
                 dialog.dispose();
@@ -264,7 +264,7 @@ public class FindDialogsTest {
 
     private static JTextArea editor(String text) {
         JTextArea editor = new JTextArea();
-        editor.setDocument(new SyntaxDocument(new JavaLexer()));
+        editor.setDocument(new SyntaxDocument(RuleLexer.bundled("java").newLexer()));
         editor.setText(text);
         return editor;
     }

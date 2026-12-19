@@ -1,0 +1,45 @@
+# The .syntax format itself: header lines, "state NAME:" blocks and "form -> actions" rules.
+language "Syntax"
+initial CODE
+
+state CODE:
+  /[ \t]+/ -> skip
+  /#.*/ -> COMMENT
+  /^(?:language|initial|identchars|kind|import)(?![\p{L}\p{Nd}_])/ -> KEYWORD
+  /^state(?![\p{L}\p{Nd}_])/ -> KEYWORD, push STATE_NAME
+  /(?:include)(?![\p{L}\p{Nd}_])/ -> KEYWORD, push NAME_REF
+  words "otherwise eol word words ignorecase as" -> KEYWORD
+  "->" -> OPERATOR, push ACTIONS
+  /"(?:[^"\\\r\n]|\\.)*"?/ -> STRING
+  /\/(?:[^\/\\\r\n\[]|\\.|\[(?:[^\]\\\r\n]|\\.)*\]?)+\/?i?/ -> REGEX
+  /-?[0-9]+/ -> NUMBER
+  "=" -> OPERATOR
+  /[A-Za-z_][A-Za-z0-9_.]*/ -> IDENTIFIER
+  otherwise -> skip
+
+# the state name of "state NAME:"
+state STATE_NAME:
+  /[ \t]+/ -> skip
+  /[A-Za-z_][A-Za-z0-9_.]*/ -> TYPE
+  ":" -> OPERATOR, pop
+  otherwise -> pop, retry
+
+# a state named by include, push or switch
+state NAME_REF:
+  /[ \t]+/ -> skip
+  /[A-Za-z_][A-Za-z0-9_.]*/ -> TYPE, pop
+  otherwise -> pop, retry
+
+# everything after "->" up to the end of the line
+state ACTIONS:
+  /[ \t]+/ -> skip
+  /#.*/ -> COMMENT
+  /(?:push|switch)(?![\p{L}\p{Nd}_])/ -> KEYWORD, push NAME_REF
+  /(?:skip|pop|retry|balanced|balanceOpen|balanceClose|pair|symbol|kind|after|unless)(?![\p{L}\p{Nd}_])/ -> KEYWORD
+  /[A-Z][A-Z0-9_]*(?![\p{L}\p{Nd}_])/ -> KEYWORD2
+  /"(?:[^"\\\r\n]|\\.)*"?/ -> STRING
+  /\^?-?[0-9]+/ -> NUMBER
+  /[,()]/ -> OPERATOR
+  /[A-Za-z_][A-Za-z0-9_.]*/ -> IDENTIFIER
+  otherwise -> skip
+  eol -> pop

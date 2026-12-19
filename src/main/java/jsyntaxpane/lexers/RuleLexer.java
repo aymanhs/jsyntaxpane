@@ -678,6 +678,7 @@ public final class RuleLexer extends LineLexer {
         prevKind = original.prevKind();
         lineType = null;
         lineKind = 0;
+        held = null;
         int pos = 0;
         int length = line.length();
         int fallbackStart = -1;
@@ -800,6 +801,7 @@ public final class RuleLexer extends LineLexer {
         if (fallbackRule != null) {
             emit(out, fallbackRule, start + fallbackStart, pos - fallbackStart, tracksPrev);
         }
+        flush(out);
         // end-of-line rules; a transition may expose the enclosing state's own end-of-line rules
         for (int turns = stack.size() + 1; turns > 0 && dispatch.eol().length > 0; turns--) {
             Rule fired = null;
@@ -904,16 +906,35 @@ public final class RuleLexer extends LineLexer {
         return start == 0 || !definition.ids.part(Character.codePointBefore(text, start));
     }
 
+    private Token held; // the last token of the line, kept back so that a following one can extend it
+
     private void emit(Consumer<Token> out, Rule rule, int start, int length, boolean tracksPrev) {
         if (rule.skip()) {
             return;
         }
-        out.accept(new Token(rule.type(), start, length, rule.pair(), rule.kind(), rule.flags()));
+        Token held = this.held;
+        if (held != null && held.type() == rule.type() && held.start() + held.length() == start
+                && held.pairValue() == 0 && rule.pair() == 0 && held.symbolFlags() == 0 && rule.flags() == 0
+                && held.kind() == rule.kind()) {
+            // adjacent text of one type is one token, as in "a string" lexed piece by piece
+            this.held = new Token(held.type(), held.start(), held.length() + length, (byte) 0, held.kind(), (byte) 0);
+        } else {
+            flush(out);
+            this.held = new Token(rule.type(), start, length, rule.pair(), rule.kind(), rule.flags());
+        }
         lineType = rule.type();
         lineKind = rule.kind();
         if (tracksPrev && rule.type() != TokenType.COMMENT && rule.type() != TokenType.COMMENT2) {
             prevType = rule.type();
             prevKind = rule.kind();
+        }
+    }
+
+    /** Hands on the token being built, if any. */
+    private void flush(Consumer<Token> out) {
+        if (held != null) {
+            out.accept(held);
+            held = null;
         }
     }
 

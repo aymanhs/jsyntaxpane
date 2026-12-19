@@ -39,8 +39,8 @@ import javax.swing.text.Segment;
  * so they must implement it.
  *
  * <p>You rarely need to implement this directly: extend {@link LineLexer} for a
- * hand-written lexer, or {@link jsyntaxpane.lexers.IncrementalJFlexLexer} for a
- * JFlex one.
+ * hand-written lexer, or describe the language in a {@code .syntax} file for
+ * {@link jsyntaxpane.lexers.RuleLexer}.
  */
 public interface IncrementalLexer extends Lexer {
 

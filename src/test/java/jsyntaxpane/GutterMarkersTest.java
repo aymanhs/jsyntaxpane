@@ -16,7 +16,7 @@ import javax.swing.text.PlainDocument;
 import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.GutterMarkers.Marker;
 import jsyntaxpane.components.GutterMarkers.Shape;
-import jsyntaxpane.lexers.JavaLexer;
+import jsyntaxpane.lexers.RuleLexer;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -125,7 +125,7 @@ public class GutterMarkersTest {
         SwingUtilities.invokeAndWait(() -> {
             try {
                 JTextArea editor = new JTextArea();
-                SyntaxDocument doc = new SyntaxDocument(new JavaLexer());
+                SyntaxDocument doc = new SyntaxDocument(RuleLexer.bundled("java").newLexer());
                 editor.setDocument(doc);
                 doc.insertString(0, "one\ntwo\nthree", null);
                 doc.clearUndos();

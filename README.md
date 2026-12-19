@@ -74,7 +74,7 @@ on changed files, Ctrl+S to save), a clickable status bar per tab, Quick Open (C
 
 **Languages** (content type `text/<name>`): Java, Groovy, Scala, Kotlin, C, C++,
 Go, Rust, JavaScript (`text/javascript`, `text/js`), TypeScript, JSON, Python, Ruby, Lua, Bash, DOS
-batch, SQL, XML, XHTML, XPath, YAML, TOML, Markdown, Properties, Clojure, JFlex,
+batch, SQL, XML, XHTML, XPath, YAML, TOML, Markdown, Properties, Clojure, JFlex, .syntax grammars,
 TAL and plain text. The full list is in
 [`kitsfortypes.properties`](src/main/resources/META-INF/services/jsyntaxpane/kitsfortypes.properties).
 The highlighters cover common syntax, not every construct of every language; none
@@ -230,11 +230,17 @@ fine for documents up to a few thousand lines. For larger ones, extend
 `jsyntaxpane.LineLexer` instead: lex one line at a time and return a small state
 object (a `Boolean`, an enum, a record) for whatever must carry over to the next
 line, for example "inside a block comment". The document then re-lexes only the
-lines an edit can affect. A JFlex lexer can do the same by extending
-`IncrementalJFlexLexer` (or `LineStartJFlexLexer` if its rules use `^`) instead of
-`DefaultJFlexLexer`; the class comments list the conditions, and
-`IncrementalLexingTest` is where to check them. Register the kit in
-`kitsfortypes.properties` (or the same file of your own JAR) to make it a content type.
+lines an edit can affect (`IncrementalLexingTest` is where to check the conditions).
+Most languages need no Java at all, see *Rule-based lexers* below. To make a kit a content type,
+register it in `kitsfortypes.properties` (or the same file of your own JAR).
+
+A kit needs no class of its own per language: `new DefaultSyntaxKit("python")` is a kit for the
+bundled `python.syntax`, and `new DefaultSyntaxKit(RuleLexer.read(reader).newLexer())` one for a
+grammar of yours, installed with `editor.setEditorKit(kit)` or
+`editor.setEditorKitForContentType("text/mine", kit)`. The `XxxSyntaxKit` classes of the bundled
+languages exist only because `JEditorPane.setContentType` creates a kit from a class name and
+tells it nothing else; they are all `super()` and find their grammar by name
+(`PythonSyntaxKit` uses `jsyntaxpane/python.syntax`).
 
 Tokens can also carry a language-specific `short` kind and a byte of symbol
 hints. Existing constructors set both to zero. A lexer can combine the
@@ -258,7 +264,7 @@ Bundled lexers do not yet emit symbol hints or provide definition navigation.
 ### Rule-based lexers
 
 For custom languages, `jsyntaxpane.lexers.RuleLexer` can read an ordered
-definition without JFlex or a code-generation step:
+definition without a code-generation step:
 
 ```text
 language "Example"
@@ -314,8 +320,8 @@ Rules are tried in order **at the current position**; the first match wins.
 `word` requires identifier boundaries (see `identchars`). `words "if else for"` matches any of the
 listed whole words with one identifier scan and a hash lookup; prefer it to a regex
 alternation for keyword lists. Use `-> skip` instead of a token type (for example `otherwise -> skip` or
-`/[ \t]+/ -> skip`) to consume text without emitting a token, leaving a gap as JFlex
-lexers do for whitespace; it can be combined with actions such as `pop`. `otherwise` consumes one character,
+`/[ \t]+/ -> skip`) to consume text without emitting a token, leaving a gap as other lexers do
+for whitespace; it can be combined with actions such as `pop`. `otherwise` consumes one character,
 and text with no matching rule is left unstyled. Rules match within one line;
 use pushed states for multiline constructs. An unclosed state remains active
 across lines and incremental edits. Empty matches are rejected, including
@@ -453,8 +459,15 @@ configuration files use UTF-8.
   Equality and ordering still ignore `pairValue`.
 - The `text/json` kit no longer extends the JavaScript kit or exposes its
   script-execution action; the sample script action was removed.
-- Lexers are generated with JFlex 1.9; custom `.flex` files may need the small
-  changes JFlex 1.9 requires (`yychar` is a `long`, `.` no longer matches `\r`).
+- JFlex is gone: every bundled language is a `.syntax` grammar (see *Rule-based lexers*). The
+  generated `XxxLexer` classes, `DefaultJFlexLexer`, `IncrementalJFlexLexer` and
+  `LineStartJFlexLexer` no longer exist; use `RuleLexer.bundled("java").newLexer()` for the
+  lexer of a bundled language, or a `.syntax` file of your own. A custom JFlex lexer keeps
+  working if you copy the three base classes from the 2.2.0 sources into your project.
+- Highlighting of several languages changed to follow the language more closely: interpolated
+  strings show their expressions as code (Groovy, Scala, Kotlin, Python f-strings, Ruby), Ruby
+  constants are types, XML tags and attributes may span lines. A string or comment is one token
+  per line, not one token across lines.
 - On the module path use `requires io.github.aymanhs.jsyntaxpane;`. FlatLaf is
   optional; only the demo needs it. If you use `CaretMonitor` for a status label,
   call its `close()` method on the event-dispatch thread when done.

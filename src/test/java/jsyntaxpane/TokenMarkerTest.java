@@ -14,7 +14,7 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.Highlighter;
 import jsyntaxpane.components.Markers;
 import jsyntaxpane.components.TokenMarker;
-import jsyntaxpane.lexers.JavaLexer;
+import jsyntaxpane.lexers.RuleLexer;
 import jsyntaxpane.util.Configuration;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -143,7 +143,7 @@ public class TokenMarkerTest {
             flushEdt();
             SwingUtilities.invokeAndWait(() -> {
                 assertFalse(isMarked(editor[0], 5));
-                SyntaxDocument replacement = new SyntaxDocument(new JavaLexer());
+                SyntaxDocument replacement = new SyntaxDocument(RuleLexer.bundled("java").newLexer());
                 try {
                     replacement.insertString(0, "fresh fresh", null);
                 } catch (BadLocationException ex) {
@@ -276,7 +276,7 @@ public class TokenMarkerTest {
         int maxRange;
 
         CountingDocument() {
-            super(new JavaLexer());
+            super(RuleLexer.bundled("java").newLexer());
         }
 
         @Override public Iterator<Token> getTokens(int start, int end) {

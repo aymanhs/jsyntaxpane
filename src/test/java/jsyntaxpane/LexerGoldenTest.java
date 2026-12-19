@@ -1,5 +1,6 @@
 package jsyntaxpane;
 
+import jsyntaxpane.lexers.RuleLexer;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -91,7 +92,7 @@ public class LexerGoldenTest {
     }
 
     private static List<Token> lex(String name, String text) throws Exception {
-        Lexer lexer = (Lexer) Class.forName("jsyntaxpane.lexers." + name + "Lexer").getDeclaredConstructor().newInstance();
+        Lexer lexer = RuleLexer.bundled(name.toLowerCase(java.util.Locale.ROOT)).newLexer();
         List<Token> tokens = new ArrayList<>();
         lexer.parse(new Segment(text.toCharArray(), 0, text.length()), 0, tokens);
         return tokens;

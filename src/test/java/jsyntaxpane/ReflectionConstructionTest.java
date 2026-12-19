@@ -97,7 +97,7 @@ public class ReflectionConstructionTest {
 
     private static final class TestKit extends DefaultSyntaxKit {
         final Configuration config = new Configuration(TestKit.class);
-        TestKit() { super(null); }
+        TestKit() { super((Lexer) null); }
         @Override public Configuration getConfig() { return config; }
     }
 

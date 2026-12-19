@@ -81,8 +81,8 @@ public class RuleLexerFeaturesTest {
     public void capturedArgumentsCloseOnlyWithTheSameDelimiter() throws Exception {
         RuleLexer.Definition definition = read(RAW);
         String text = "a r##\"x\"# y\"# z\"## b r\"p\" c";
-        assertEquals(List.of("IDENTIFIER:a", "STRING:r##\"", "STRING:x\"# y\"# z", "STRING:\"##", "IDENTIFIER:b",
-                "STRING:r\"", "STRING:p", "STRING:\"", "IDENTIFIER:c"), lex(definition, text));
+        assertEquals(List.of("IDENTIFIER:a", "STRING:r##\"x\"# y\"# z\"##", "IDENTIFIER:b",
+                "STRING:r\"p\"", "IDENTIFIER:c"), lex(definition, text));
         // the argument survives line breaks, and incremental edits agree with a full lex
         String multi = "r#\"one\ntwo \"quoted\"\nthree\"# done";
         SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
@@ -187,8 +187,8 @@ public class RuleLexerFeaturesTest {
                 """), grammars(files));
         String text = "ab <script>var x = \"s\n</script>\"; y</script> cd";
         // the string state of the embedded grammar spans the (fake) closing tag, like any string would
-        assertEquals(List.of("DEFAULT:ab", "KEYWORD2:<script>", "KEYWORD:var", "IDENTIFIER:x", "STRING:\"", "STRING:s",
-                "STRING:</script>", "STRING:\"", "IDENTIFIER:y", "KEYWORD2:</script>", "DEFAULT:cd"),
+        assertEquals(List.of("DEFAULT:ab", "KEYWORD2:<script>", "KEYWORD:var", "IDENTIFIER:x", "STRING:\"s",
+                "STRING:</script>\"", "IDENTIFIER:y", "KEYWORD2:</script>", "DEFAULT:cd"),
                 lex(definition, text));
         SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
         doc.insertString(0, "<script>var", null);
@@ -255,8 +255,8 @@ public class RuleLexerFeaturesTest {
         // an unterminated string ends with its line; a trailing backslash continues it onto the next line,
         // and an empty continuation line ends it again
         String text = "a \"open\nb \"cont\\\nmore\"\nc \"x\\\n\nd";
-        assertEquals(List.of("IDENTIFIER:a", "STRING:\"", "STRING:open", "IDENTIFIER:b", "STRING:\"", "STRING:cont",
-                "STRING:\\", "STRING:more", "STRING:\"", "IDENTIFIER:c", "STRING:\"", "STRING:x", "STRING:\\",
+        assertEquals(List.of("IDENTIFIER:a", "STRING:\"open", "IDENTIFIER:b", "STRING:\"cont",
+                "STRING:\\", "STRING:more\"", "IDENTIFIER:c", "STRING:\"x", "STRING:\\",
                 "IDENTIFIER:d"), lex(definition, text));
         assertThrows(IllegalArgumentException.class, () -> read("state A:\n eol -> skip\n"));
         assertThrows(IllegalArgumentException.class, () -> read("state A:\n eol\n"));
@@ -265,19 +265,19 @@ public class RuleLexerFeaturesTest {
     @Test
     public void pythonFStringsHighlightTheirExpressions() throws Exception {
         RuleLexer.Definition python = RuleLexer.bundled("python");
-        assertEquals(List.of("IDENTIFIER:y", "OPERATOR:=", "STRING:f\"", "STRING:a", "STRING2:{", "IDENTIFIER:x",
-                "OPERATOR:+", "NUMBER:1", "STRING2:}", "STRING:b", "STRING:{{", "STRING:c", "STRING:}}", "STRING:\""),
+        assertEquals(List.of("IDENTIFIER:y", "OPERATOR:=", "STRING:f\"a", "STRING2:{", "IDENTIFIER:x",
+                "OPERATOR:+", "NUMBER:1", "STRING2:}", "STRING:b{{c}}\""),
                 lex(python, "y = f\"a{x+1}b{{c}}\""));
         // a dict literal and a nested string inside the expression; the string ends at the final quote
-        assertEquals(List.of("STRING:f'", "STRING2:{", "OPERATOR:{", "STRING:\"", "STRING:k", "STRING:\"", "OPERATOR::",
-                "NUMBER:1", "OPERATOR:}", "OPERATOR:[", "STRING:\"", "STRING:k", "STRING:\"", "OPERATOR:]", "STRING2:}",
+        assertEquals(List.of("STRING:f'", "STRING2:{", "OPERATOR:{", "STRING:\"k\"", "OPERATOR::",
+                "NUMBER:1", "OPERATOR:}", "OPERATOR:[", "STRING:\"k\"", "OPERATOR:]", "STRING2:}",
                 "STRING:'", "IDENTIFIER:after"), lex(python, "f'{ {\"k\": 1}[\"k\"] }' after"));
         // an unterminated one-line f-string ends with its line, even inside an expression
-        assertEquals(List.of("STRING:f\"", "STRING:abc", "STRING2:{", "IDENTIFIER:x", "IDENTIFIER:next"),
+        assertEquals(List.of("STRING:f\"abc", "STRING2:{", "IDENTIFIER:x", "IDENTIFIER:next"),
                 lex(python, "f\"abc{x\nnext"));
         // a triple-quoted f-string keeps its expression state across lines
-        assertEquals(List.of("STRING:f\"\"\"", "STRING:head", "STRING2:{", "IDENTIFIER:a", "OPERATOR:+",
-                "IDENTIFIER:b", "STRING2:}", "STRING:tail", "STRING:\"\"\"", "IDENTIFIER:done"),
+        assertEquals(List.of("STRING:f\"\"\"head", "STRING2:{", "IDENTIFIER:a", "OPERATOR:+",
+                "IDENTIFIER:b", "STRING2:}", "STRING:tail\"\"\"", "IDENTIFIER:done"),
                 lex(python, "f\"\"\"head{a +\n b}tail\"\"\" done"));
     }
 

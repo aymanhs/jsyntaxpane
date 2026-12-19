@@ -1,16 +1,16 @@
 package jsyntaxpane;
 
+import jsyntaxpane.lexers.RuleLexer;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import jsyntaxpane.lexers.JavaLexer;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class ModuleInfoLexerTest {
 
     private static List<String> keywords(String text) throws Exception {
-        SyntaxDocument doc = new SyntaxDocument(new JavaLexer());
+        SyntaxDocument doc = new SyntaxDocument(RuleLexer.bundled("java").newLexer());
         doc.insertString(0, text, null);
         List<String> found = new ArrayList<>();
         for (Iterator<Token> it = doc.getTokens(0, doc.getLength()); it.hasNext();) {

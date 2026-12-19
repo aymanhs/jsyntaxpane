@@ -74,8 +74,7 @@ public class RuleLexerTest {
         for (Token token : doc.tokens) {
             seen.add(token.type() + ":" + text.substring(token.start(), token.end()));
         }
-        assertEquals(List.of("IDENTIFIER:ab", "IDENTIFIER:cd", "COMMENT:/*", "COMMENT: x", "COMMENT: y ",
-                "COMMENT:*/", "IDENTIFIER:ef"), seen);
+        assertEquals(List.of("IDENTIFIER:ab", "IDENTIFIER:cd", "COMMENT:/* x", "COMMENT: y */", "IDENTIFIER:ef"), seen);
         assertThrows(IllegalArgumentException.class,
                 () -> RuleLexer.read(new StringReader("state CODE:\n word \"x\" -> skip\n otherwise -> skip\n")));
     }
@@ -290,9 +289,9 @@ public class RuleLexerTest {
         assertEquals(3, tokens.getFirst().length());
         assertEquals(TokenType.OPERATOR, tokens.get(2).type());
         assertEquals(TokenType.KEYWORD, tokens.get(4).type());
-        assertEquals(TokenType.IDENTIFIER, tokens.get(6).type());
         assertEquals(TokenType.IDENTIFIER, tokens.getLast().type());
-        assertEquals(2, tokens.getLast().length());
+        // the surrogate pair is one character: it is not split by the literal for its high half
+        assertEquals("abb * if if\u00e9 \uD83D\uDE00".length(), tokens.getLast().end());
     }
 
     @Test

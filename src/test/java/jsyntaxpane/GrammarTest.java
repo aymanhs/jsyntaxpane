@@ -6,6 +6,7 @@
 package jsyntaxpane;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -134,7 +135,7 @@ public class GrammarTest {
     public void xpath() {
         check("xpath", "/a/b[position() = 1 and @id != $v]//ancestor::c | count(d) div 2 (: note (: nested :) :)",
                 "IDENTIFIER:a", "IDENTIFIER:b", "KEYWORD2:position", "KEYWORD:and", "OPERATOR:@", "IDENTIFIER:id", "IDENTIFIER:$v",
-                "TYPE:ancestor", "KEYWORD2:count", "KEYWORD:div", "NUMBER:2", "COMMENT:(: note (: nested :)", "COMMENT::)");
+                "TYPE:ancestor", "KEYWORD2:count", "KEYWORD:div", "NUMBER:2", "COMMENT:(: note (: nested :) :)");
         check("xpath", "/and/or", "IDENTIFIER:and", "IDENTIFIER:or");
     }
 
@@ -144,5 +145,23 @@ public class GrammarTest {
                 "KEYWORD:package", "KEYWORD2:%%", "KEYWORD2:%class", "KEYWORD2:%{", "KEYWORD:int", "NUMBER:1", "KEYWORD2:%}", "TYPE:Id",
                 "STRING2:[a-z]", "KEYWORD2:%%", "TYPE2:<YYINITIAL> {", "STRING:\"if\"", "KEYWORD:return", "TYPE:{Id}", "TYPE2:<<EOF>>",
                 "KEYWORD:if");
+    }
+
+    @Test
+    public void syntaxFiles() {
+        check("syntax", "# c\nlanguage \"X\"\nkind \"v\" = 1\nstate CODE:\n  words ignorecase \"a b\" -> KEYWORD, kind \"v\" # t\n"
+                + "  /re+\\/x/i -> STRING, push OTHER(1, ^2) balanced\n  include BASE\n  eol -> pop, unless after kind \"v\"",
+                "COMMENT:# c", "KEYWORD:language", "STRING:\"X\"", "KEYWORD:kind", "NUMBER:1", "KEYWORD:state", "TYPE:CODE",
+                "KEYWORD:words", "KEYWORD:ignorecase", "STRING:\"a b\"", "OPERATOR:->", "KEYWORD2:KEYWORD", "KEYWORD:kind",
+                "COMMENT:# t", "REGEX:/re+\\/x/i", "KEYWORD2:STRING", "KEYWORD:push", "TYPE:OTHER", "NUMBER:1", "NUMBER:^2",
+                "KEYWORD:balanced", "KEYWORD:include", "TYPE:BASE", "KEYWORD:eol", "KEYWORD:pop", "KEYWORD:unless");
+    }
+
+    @Test
+    public void genericKitNeedsNoLanguageClass() {
+        DefaultSyntaxKit kit = new DefaultSyntaxKit("python");
+        javax.swing.text.Document doc = kit.createDefaultDocument();
+        assertTrue(doc instanceof SyntaxDocument);
+        assertThrows(IllegalArgumentException.class, () -> new DefaultSyntaxKit("no-such-grammar"));
     }
 }

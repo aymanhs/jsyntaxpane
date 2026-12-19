@@ -126,7 +126,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 		caretMonitor = new CaretMonitor(jEdtTest, lblCaretPos);
 		try {
 			// Try to load a relatively big Java file
-			loadFile("./target/generated-sources/jflex/jsyntaxpane/lexers/ClojureLexer.java");
+			loadFile("./src/main/java/jsyntaxpane/lexers/RuleLexer.java");
 		} catch (IOException ex) {
 			// This happens when not building from source - ignore
 		}
