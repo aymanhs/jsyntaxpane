@@ -1,0 +1,71 @@
+# Bash. The first rule that matches wins. Strings span lines (their states persist); here-documents
+# (<<EOF, <<-EOF, <<'EOF') are highlighted as strings until the delimiter line, which the former
+# JFlex lexer did not do.
+language "Bash"
+initial CODE
+
+state CODE:
+  /[ \t\f]+/ -> skip
+  # a here-string (<<<) is not a here-document
+  "<<<" -> skip
+  # here-documents: the delimiter is remembered; a quoted one means no expansions in the body
+  /<<-?[ \t]*(?:"([^"\r\n]+)"|'([^'\r\n]+)')/ -> OPERATOR, push HEREDOC_RAW(1, 2)
+  /<<-?[ \t]*\\?([A-Za-z_][A-Za-z0-9_]*)/ -> OPERATOR, push HEREDOC(1)
+  /#!.*/ -> COMMENT2
+  /#.*/ -> COMMENT
+  "$((" -> KEYWORD, pair 6
+  "))" -> KEYWORD, pair -6
+  words "if" -> KEYWORD, pair 5
+  words "fi" -> KEYWORD, pair -5
+  words "do" -> KEYWORD, pair 4
+  words "done" -> KEYWORD, pair -4
+  words "case" -> KEYWORD, pair 5
+  words "esac" -> KEYWORD, pair -5
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2
+  /\$\{[^}\r\n]*\}|\$[A-Za-z_][A-Za-z0-9_]*/ -> STRING2
+  /-eq|-ne|-lt|-gt|-ge|-le|>=|<=|==|!=|-z|-n|=~|\+\+|[$#&.;+\-=\/@]/ -> OPERATOR
+  words "continue yes" -> KEYWORD
+  words "then else elif for in until while break local continue" -> KEYWORD
+  words "alias apropos apt aspell awk bash basename bc bg builtin bzip2 cal cat cd cfdisk chgrp chmod chown" -> KEYWORD
+  words "chroot chkconfig cksum clear cmp comm command continue cp cron crontab csplit cut date dc dd" -> KEYWORD
+  words "ddrescue declare df diff diff3 dig dir dircolors dirname dirs dmesg du echo egrep eject enable env" -> KEYWORD
+  words "ethtool eval exec exit expect expand export expr false fdformat fdisk fg fgrep file find fmt fold" -> KEYWORD
+  words "format free fsck ftp function gawk getopts grep groups gzip hash head history hostname id ifconfig" -> KEYWORD
+  words "ifdown ifup import install join kill killall less let ln locate logname logout look lpc lpr lprint" -> KEYWORD
+  words "lprintd lprintq lprm ls lsof man mkdir mkfifo mkisofs mknod more mount mtools mv mmv netstat nice" -> KEYWORD
+  words "nl nohup nslookup open op passwd paste pathchk ping popd pr printcap printenv printf ps pushd pwd" -> KEYWORD
+  words "quota quotacheck quotactl ram rcp read readonly reboot renice remsync return rev rm rmdir rsync" -> KEYWORD
+  words "screen scp sdiff sed select seq set sftp shift shopt shutdown sleep slocate sort source split ssh" -> KEYWORD
+  words "strace su sudo sum symlink sync tail tar tee test time times touch top traceroute trap tr true" -> KEYWORD
+  words "tsort tty type ulimit umask umount unalias uname unexpand uniq units unset unshar useradd usermod" -> KEYWORD
+  words "users uuencode uudecode v vdir vi vmstat watch wc whereis which who whoami Wget write xargs yes" -> KEYWORD
+  "\"" -> STRING, push DQ_STRING
+  "'" -> STRING, push SQ_STRING
+  /`[^\r\n`\\]+`/ -> STRING2
+  /:[a-zA-Z][a-zA-Z0-9_]*/ -> TYPE
+  /[a-zA-Z_][a-zA-Z0-9_]*/ -> IDENTIFIER
+  otherwise -> skip
+
+state DQ_STRING:
+  /\\./ -> STRING
+  "\"" -> STRING, pop
+  otherwise -> STRING
+
+state SQ_STRING:
+  "'" -> STRING, pop
+  otherwise -> STRING
+
+# the body of an unquoted here-document still expands $variables
+state HEREDOC:
+  /^\t*${1}[ \t]*$/ -> OPERATOR, pop
+  /\$\{[^}\r\n]*\}|\$[A-Za-z_][A-Za-z0-9_]*/ -> STRING2
+  otherwise -> STRING
+
+state HEREDOC_RAW:
+  /^\t*${1}${2}[ \t]*$/ -> OPERATOR, pop
+  otherwise -> STRING

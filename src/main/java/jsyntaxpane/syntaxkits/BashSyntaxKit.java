@@ -14,7 +14,6 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.BashLexer;
 
 /**
  *
@@ -23,6 +22,6 @@ import jsyntaxpane.lexers.BashLexer;
 public class BashSyntaxKit extends DefaultSyntaxKit {
 
     public BashSyntaxKit() {
-        super(new BashLexer());
+        super(); // jsyntaxpane/bash.syntax
     }
 }

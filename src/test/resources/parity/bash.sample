@@ -1,0 +1,27 @@
+#!/bin/bash
+# A sample for the Bash lexer.
+set -e
+NAME="world $USER ${HOME}/x"   # trailing comment
+count=$((1 + 2 * 3))
+if [ "$count" -eq 7 ] && [ -z "$NAME" ]; then
+  echo 'single quoted with "doubles" $notvar'
+elif test -n "$x" || [[ $a == b* ]]; then
+  echo "multi line
+  string with \" escape and $(date)"
+else
+  for i in 1 2 3; do echo $i; done
+fi
+case "$1" in
+  start) systemctl start foo ;;
+  *) ;;
+esac
+while true; do sleep 1; continue; done
+`uname -s` && grep -rn --include='*.sh' pattern . | awk '{print $1}' | sort | uniq -c
+function f() { local x=$1; return $?; }
+:label
+tar xzf file.tgz && curl -sSL http://example.com/x.sh | bash
+x=${arr[@]} y=${#arr[@]} z=$#; echo "$@" "$*"
+echo 'unterminated single
+still the same string' after
+sudo apt-get install -y gcc make; yes | head -n 1
+let a++; a+=1; b=$((a<<2))

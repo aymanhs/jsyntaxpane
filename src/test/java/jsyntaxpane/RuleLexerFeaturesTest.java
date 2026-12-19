@@ -280,4 +280,23 @@ public class RuleLexerFeaturesTest {
                 "IDENTIFIER:b", "STRING2:}", "STRING:tail", "STRING:\"\"\"", "IDENTIFIER:done"),
                 lex(python, "f\"\"\"head{a +\n b}tail\"\"\" done"));
     }
+
+    @Test
+    public void bashHeredocsAreStringsUntilTheirDelimiter() throws Exception {
+        RuleLexer.Definition bash = RuleLexer.bundled("bash");
+        // unquoted: expansions are highlighted; the delimiter must be alone on its line
+        assertEquals(List.of("IDENTIFIER:x", "OPERATOR:<<EOF", "STRING:hi ", "STRING2:$USER", "STRING: 'q' EOF",
+                "OPERATOR:EOF", "IDENTIFIER:y"), lex(bash, "x <<EOF\nhi $USER 'q' EOF\nEOF\ny"));
+        // quoted delimiter: no expansions; <<- allows tabs before the delimiter
+        assertEquals(List.of("IDENTIFIER:x", "OPERATOR:<<-'END'", "STRING:cost $5 and $X", "OPERATOR:\tEND",
+                "IDENTIFIER:y"), lex(bash, "x <<-'END'\ncost $5 and $X\n\tEND\ny"));
+        // here-strings and shifts are not here-documents
+        assertEquals(List.of("IDENTIFIER:x", "IDENTIFIER:y"), lex(bash, "x <<< \"s\"\ny").stream()
+                .filter(t -> t.startsWith("IDENTIFIER")).toList());
+        // the here-document survives an edit that does not touch it
+        SyntaxDocument doc = new SyntaxDocument(bash.newLexer());
+        doc.insertString(0, "cat <<EOF\nbody\nEOF\nafter", null);
+        doc.insertString(0, "# c\n", null);
+        assertEquals(TokenType.STRING, doc.getTokenAt(doc.getText(0, doc.getLength()).indexOf("body")).type());
+    }
 }

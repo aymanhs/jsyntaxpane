@@ -7,7 +7,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
@@ -20,11 +19,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>The committed samples (src/test/resources/parity/&lt;lang&gt;.sample) must match exactly. To look
  * for differences on real code, run for example
  * {@code ./test -Dtest=LexerParityTest#report -Dparity.lang=rust -Dparity.dir=/usr/src -Dparity.ext=rs}
- * (optional {@code -Dparity.files=2000 -Dparity.show=40}).
+ * (optional {@code -Dparity.files=2000 -Dparity.show=40}; {@code -Dparity.ignore=REGEX} does not count
+ * differences on matching lines, {@code -Dparity.skipfile=REGEX} skips matching files).
  */
 public class LexerParityTest {
     /** Languages whose rule grammar must match their JFlex lexer on the committed sample. */
-    private static final List<String> MIGRATED = List.of("rust", "sql", "python");
+    private static final List<String> MIGRATED = List.of("rust", "sql", "python", "bash");
 
     @Test
     public void samplesMatchJFlex() throws Exception {
@@ -46,12 +46,25 @@ public class LexerParityTest {
         int limit = Integer.getInteger("parity.files", 500);
         int show = Integer.getInteger("parity.show", 30);
         List<Path> files = new ArrayList<>();
-        try (Stream<Path> walk = Files.walk(Path.of(dir))) {
-            walk.filter(p -> p.toString().endsWith("." + ext)).filter(Files::isRegularFile)
-                    .filter(p -> p.toFile().length() < 400_000).limit(limit).forEach(files::add);
-        }
+        Files.walkFileTree(Path.of(dir), new java.nio.file.SimpleFileVisitor<>() {
+            @Override
+            public java.nio.file.FileVisitResult visitFile(Path file, java.nio.file.attribute.BasicFileAttributes attrs) {
+                if (attrs.isRegularFile() && attrs.size() < 400_000 && file.toString().endsWith("." + ext)) {
+                    files.add(file);
+                }
+                return files.size() >= limit ? java.nio.file.FileVisitResult.TERMINATE
+                        : java.nio.file.FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public java.nio.file.FileVisitResult visitFileFailed(Path file, IOException ex) {
+                return java.nio.file.FileVisitResult.CONTINUE; // unreadable entries are not interesting
+            }
+        });
         String ignoreRegex = System.getProperty("parity.ignore");
         java.util.regex.Pattern ignore = ignoreRegex == null ? null : java.util.regex.Pattern.compile(ignoreRegex);
+        String skipRegex = System.getProperty("parity.skipfile");
+        java.util.regex.Pattern skipFile = skipRegex == null ? null : java.util.regex.Pattern.compile(skipRegex);
         LexerParity.Result total = new LexerParity.Result(0, 0, new ArrayList<>());
         List<String> worst = new ArrayList<>();
         int skipped = 0;
@@ -60,6 +73,10 @@ public class LexerParityTest {
             try {
                 text = Files.readString(file, StandardCharsets.UTF_8);
             } catch (IOException ex) {
+                skipped++;
+                continue;
+            }
+            if (skipFile != null && skipFile.matcher(text).find()) {
                 skipped++;
                 continue;
             }
