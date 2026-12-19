@@ -89,6 +89,11 @@ final class RuleLexerParser {
                 if (state == null) {
                     throw new IllegalArgumentException("Rule before first state");
                 }
+                if (c.take("include")) {
+                    state.include(c.identifier());
+                    c.end();
+                    continue;
+                }
                 String form;
                 String expression = null;
                 if (c.take("otherwise")) {

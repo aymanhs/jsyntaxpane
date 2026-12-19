@@ -10,6 +10,7 @@ import java.io.Reader;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collection;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -134,11 +135,12 @@ public final class RuleLexer extends LineLexer {
                 throw new IllegalArgumentException("Unknown initial state: " + initial);
             }
             Map<String, Dispatch> compiled = new LinkedHashMap<>();
+            Map<RuleBuilder, Rule> built = new IdentityHashMap<>();
             int index = 0;
             for (Map.Entry<String, List<RuleBuilder>> entry : states.entrySet()) {
                 List<Rule> rules = new ArrayList<>();
                 boolean seenOtherwise = false;
-                for (RuleBuilder builder : entry.getValue()) {
+                for (RuleBuilder builder : expand(entry.getKey(), new ArrayList<>())) {
                     if (seenOtherwise) {
                         throw new IllegalArgumentException("Rule after otherwise in state " + entry.getKey());
                     }
@@ -147,11 +149,36 @@ public final class RuleLexer extends LineLexer {
                             && !states.containsKey(builder.target)) {
                         throw new IllegalArgumentException("Unknown state: " + builder.target);
                     }
-                    rules.add(builder.build(index++));
+                    Rule rule = built.get(builder);
+                    if (rule == null) {
+                        rule = builder.build(index++);
+                        built.put(builder, rule);
+                    }
+                    rules.add(rule);
                 }
                 compiled.put(entry.getKey(), dispatch(rules));
             }
             return new Definition(initial, Map.copyOf(compiled), Map.copyOf(kinds), index);
+        }
+
+        /** The rules of a state with each {@code include} replaced, in place, by the included state's rules. */
+        private List<RuleBuilder> expand(String state, List<String> path) {
+            if (path.contains(state)) {
+                throw new IllegalArgumentException("Circular include: " + String.join(" -> ", path) + " -> " + state);
+            }
+            path.add(state);
+            List<RuleBuilder> result = new ArrayList<>();
+            for (RuleBuilder builder : states.get(state)) {
+                if (builder.include == null) {
+                    result.add(builder);
+                } else if (!states.containsKey(builder.include)) {
+                    throw new IllegalArgumentException("Unknown state: " + builder.include);
+                } else {
+                    result.addAll(expand(builder.include, path));
+                }
+            }
+            path.remove(path.size() - 1);
+            return result;
         }
 
         private static Dispatch dispatch(List<Rule> rules) {
@@ -224,6 +251,15 @@ public final class RuleLexer extends LineLexer {
             return rule;
         }
 
+        /**
+         * Inserts, at this point, every rule of another state (which may itself include others),
+         * so that states can share rules. Rules after the include are tried after the included ones.
+         */
+        public void include(String state) {
+            RuleBuilder rule = add(null, null, false, false, null);
+            rule.include = name(state);
+        }
+
         /** Consumes one character without a token if no earlier rule matches. */
         public RuleBuilder otherwiseSkip() {
             return otherwise(null).skip();
@@ -263,6 +299,7 @@ public final class RuleLexer extends LineLexer {
         private final boolean otherwise;
         private final TokenType type;
         private WordSet words;
+        private String include;
         private boolean skip;
         private short kind;
         private byte flags;
