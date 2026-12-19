@@ -14,7 +14,6 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.XHTMLLexer;
 
 /**
  *
@@ -23,6 +22,6 @@ import jsyntaxpane.lexers.XHTMLLexer;
 public class XHTMLSyntaxKit extends DefaultSyntaxKit {
 
     public XHTMLSyntaxKit() {
-        super(new XHTMLLexer());
+        super(); // jsyntaxpane/xhtml.syntax
     }
 }

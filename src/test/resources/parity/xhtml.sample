@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<!-- A sample for the XHTML lexer,
+     spanning lines -->
+<html xmlns="http://www.w3.org/1999/xhtml" lang='en'>
+<HEAD>
+  <meta charset="utf-8"/>
+  <link rel="stylesheet" href="a.css" />
+  <title>Sample &amp; test &#169; &nbsp;</title>
+  <script type="text/javascript">var x = 1 < 2;</script>
+</HEAD>
+<body class="main" data-role="page" aria-label = "x" onclick='go()'>
+  <header id="top"><nav><a href="#">Home</a></nav></header>
+  <article><section><h1>Title</h1><h2 hidden>Sub</h2></section></article>
+  <p style="color: red">Text <b>bold</b> and <custom-tag attr="v">custom</custom-tag>.</p>
+  <![CDATA[ raw < data & stuff ]]>
+  <img src="x.png" alt="x" width=5 /><br/>
+  <video controls src="v.mp4"></video>
+  <articles>not html5</articles>
+  <input type="text" required placeholder="p" />
+</body>
+</html>

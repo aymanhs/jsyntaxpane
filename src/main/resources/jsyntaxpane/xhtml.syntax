@@ -1,0 +1,56 @@
+# XHTML/HTML. Known HTML5 tag and attribute names are highlighted differently from other names.
+# Everything is case-insensitive. Tags and attributes must fit on one line.
+language "XHTML"
+initial CODE
+
+state CODE:
+  /&(?:[a-z]+|#[0-9]+);/i -> KEYWORD2
+  /<!\[cdata\[/i -> COMMENT2, pair 3, push CDATA
+  /<!--/ -> COMMENT2, pair 4, push COMMENT
+  /<\?[:_A-Za-z][:_A-Za-z0-9.\-\u00B7]*/ -> TYPE2, pair 2, push INSTR
+  /<!doctype/i -> TYPE2, pair 2, push DOCTYPE
+  # a known HTML name only counts if it is the whole name
+  /<(?:h[1-6]|link|meta|figcaption|blockquote|progress|template|noscript|textarea|basefont|datalist|details|summary|isindex|article|address|section|picture|caption|source|figure|footer|canvas|header|dialog|output|script|select|applet|center|strike|option|video|small|title|audio|track|style|table|input|aside|meter|param|area|form|link|menu|time|data|samp|base|cite|span|body|font|mark|html|code|meta|head|main|pre|img|sup|sub|div|kbd|dfn|var|map|big|dir|xmp|nav|td|br|li|tr|ul|ol|th|dl|dt|dd|hr|tt|b|p|a|h)(?![:_A-Za-z0-9.\-\u00B7])/i -> KEYWORD2, pair 1, push TAG
+  /<\/(?:h[1-6]|link|meta|figcaption|blockquote|progress|template|noscript|textarea|basefont|datalist|details|summary|isindex|article|address|section|picture|caption|source|figure|footer|canvas|header|dialog|output|script|select|applet|center|strike|option|video|small|title|audio|track|style|table|input|aside|meter|param|area|form|link|menu|time|data|samp|base|cite|span|body|font|mark|html|code|meta|head|main|pre|img|sup|sub|div|kbd|dfn|var|map|big|dir|xmp|nav|td|br|li|tr|ul|ol|th|dl|dt|dd|hr|tt|b|p|a|h)[ \t\r\n]*>/i -> KEYWORD2, pair -1
+  # a close tag whose > is on a later line
+  /<\/(?:h[1-6]|link|meta|figcaption|blockquote|progress|template|noscript|textarea|basefont|datalist|details|summary|isindex|article|address|section|picture|caption|source|figure|footer|canvas|header|dialog|output|script|select|applet|center|strike|option|video|small|title|audio|track|style|table|input|aside|meter|param|area|form|link|menu|time|data|samp|base|cite|span|body|font|mark|html|code|meta|head|main|pre|img|sup|sub|div|kbd|dfn|var|map|big|dir|xmp|nav|td|br|li|tr|ul|ol|th|dl|dt|dd|hr|tt|b|p|a|h)[ \t]*$/i -> KEYWORD2, pair -1, push CLOSE_HTML
+  /<[:_A-Za-z][:_A-Za-z0-9.\-\u00B7]*/ -> KEYWORD, pair 1, push TAG
+  /<\/[:_A-Za-z][:_A-Za-z0-9.\-\u00B7]*[ \t\r\n]*>/ -> KEYWORD, pair -1
+  /<\/[:_A-Za-z][:_A-Za-z0-9.\-\u00B7]*[ \t]*$/ -> KEYWORD, pair -1, push CLOSE_TAG
+  otherwise -> skip
+
+state INSTR:
+  /[:_A-Za-z][:_A-Za-z0-9.\-\u00B7]*[ \t]*=/ -> IDENTIFIER
+  /"[^\r\n"]*"|'[^\r\n']*'/ -> STRING
+  "?>" -> TYPE2, pair -2, pop
+  otherwise -> skip
+
+state DOCTYPE:
+  ">" -> TYPE2, pair -2, pop
+  otherwise -> skip
+
+state TAG:
+  /(?:aria-[a-z0-9_.\-]+|data-[a-z0-9_.\-]+|marginheight|placeholder|cellpadding|bordercolor|cellspacing|marginwidth|background|valuetype|autofocus|accesskey|maxlength|scrolling|codetype|download|required|hreflang|datetime|longdesc|selected|language|tabindex|disabled|multiple|controls|readonly|codebase|compact|charoff|enctype|loading|summary|charset|headers|standby|profile|rowspan|content|checked|version|classid|archive|declare|bgcolor|colspan|hidden|gutter|vspace|nowrap|method|object|nohref|valign|action|target|accept|usemap|lowsrc|scheme|hspace|prompt|height|coords|border|start|shape|ismap|defer|width|async|clear|class|vlink|color|style|value|rules|scope|align|frame|alink|wrap|rows|href|lang|link|size|face|data|text|name|cols|abbr|cite|span|char|type|code|axis|url|alt|rel|for|rev|src|dir|id)[ \t]*=/i -> KEYWORD2
+  /[:_A-Za-z][:_A-Za-z0-9.\-\u00B7]*[ \t]*=/ -> IDENTIFIER
+  /"[^\r\n"]*"|'[^\r\n']*'/ -> STRING
+  "/>" -> KEYWORD, pair -1, pop
+  ">" -> KEYWORD, pop
+  otherwise -> skip
+
+state COMMENT:
+  "-->" -> COMMENT2, pair -4, pop
+  otherwise -> COMMENT
+
+state CDATA:
+  "]]>" -> COMMENT2, pair -3, pop
+  otherwise -> COMMENT
+
+state CLOSE_HTML:
+  /[ \t]*>/ -> KEYWORD2, pop
+  /[ \t]+/ -> skip
+  otherwise -> pop, retry
+
+state CLOSE_TAG:
+  /[ \t]*>/ -> KEYWORD, pop
+  /[ \t]+/ -> skip
+  otherwise -> pop, retry
