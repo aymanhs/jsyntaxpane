@@ -29,31 +29,42 @@ import javax.swing.text.Segment;
  * per document can be large, you may end up with twice the memory
  * in a SyntaxDocument with Tokens than a simple PlainDocument.
  *
- * Equality and ordering use type, start and length, but not pairValue.
+ * Equality and ordering use type, start, length and kind, but not pairValue
+ * or symbolFlags.
  *
  * @param type token type
  * @param start starting offset in the document
  * @param length token length
  * @param pairValue positive for an opening token, negative for its matching
  *                  closing token, or zero when not paired
+ * @param kind language-specific subtype, or zero for the base type
+ * @param symbolFlags optional, combinable symbol hints; zero means unspecified
  * @author Ayman Al-Sairafi
  */
-public record Token(TokenType type, int start, int length, byte pairValue)
+public record Token(TokenType type, int start, int length, byte pairValue, short kind, byte symbolFlags)
         implements Serializable, Comparable<Token> {
 
-    /**
-     * Returns the legacy document kind, which is always zero.
-     * @return zero
-     */
-    public short kind() {
-        return 0;
-    }
+    /** The token may declare a symbol. */
+    public static final byte SYMBOL_DEFINITION = 1;
+    /** The token may refer to a symbol. */
+    public static final byte SYMBOL_REFERENCE = 2;
+    /** The symbol may be a function. */
+    public static final byte SYMBOL_FUNCTION = 4;
+    /** The symbol may be a class. */
+    public static final byte SYMBOL_CLASS = 8;
 
     /**
      * Constructs a new token
      */
     public Token(TokenType type, int start, int length) {
-        this(type, start, length, (byte) 0);
+        this(type, start, length, (byte) 0, (short) 0, (byte) 0);
+    }
+
+    /**
+     * Constructs a token, optionally identifying a matching pair.
+     */
+    public Token(TokenType type, int start, int length, byte pairValue) {
+        this(type, start, length, pairValue, (short) 0, (byte) 0);
     }
 
     @Override
@@ -61,7 +72,8 @@ public record Token(TokenType type, int start, int length, byte pairValue)
 		return obj instanceof Token token
                 && this.start == token.start
                 && this.length == token.length
-                && this.type.equals(token.type);
+                && this.type.equals(token.type)
+                && this.kind == token.kind;
     }
 
     @Override
@@ -71,11 +83,14 @@ public record Token(TokenType type, int start, int length, byte pairValue)
 
     @Override
     public String toString() {
-        if (pairValue == 0) {
-            return String.format("%s (%d, %d)", type, start, length);
-        } else {
-            return String.format("%s (%d, %d) (%d)", type, start, length, pairValue);
+        String text = String.format("%s (%d, %d)", type, start, length);
+        if (pairValue != 0) {
+            text += String.format(" (%d)", pairValue);
         }
+        if (kind != 0 || symbolFlags != 0) {
+            text += String.format(" [kind=%d, symbolFlags=%d]", kind, Byte.toUnsignedInt(symbolFlags));
+        }
+        return text;
     }
 
     @Override
@@ -85,7 +100,8 @@ public record Token(TokenType type, int start, int length, byte pairValue)
         } else if (this.length != t.length) {
             return (this.length - t.length);
         } else {
-            return this.type.compareTo(t.type);
+            int typeOrder = this.type.compareTo(t.type);
+            return typeOrder != 0 ? typeOrder : Short.compare(this.kind, t.kind);
         }
     }
 

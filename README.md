@@ -236,6 +236,112 @@ lines an edit can affect. A JFlex lexer can do the same by extending
 `IncrementalLexingTest` is where to check them. Register the kit in
 `kitsfortypes.properties` (or the same file of your own JAR) to make it a content type.
 
+Tokens can also carry a language-specific `short` kind and a byte of symbol
+hints. Existing constructors set both to zero. A lexer can combine the
+`Token.SYMBOL_DEFINITION`, `SYMBOL_REFERENCE`, `SYMBOL_FUNCTION`, and
+`SYMBOL_CLASS` flags; the remaining four bits are available to applications.
+These are hints, not resolved symbols. For example:
+
+```java
+Token name = new Token(TokenType.IDENTIFIER, start, length, (byte) 0,
+        (short) 1, (byte) (Token.SYMBOL_DEFINITION | Token.SYMBOL_FUNCTION));
+```
+
+Nonzero kinds distinguish subtypes within a `TokenType`; their meaning belongs
+to the language. Set `Style.IDENTIFIER.1` and optionally
+`DarkStyle.IDENTIFIER.1` in the kit's configuration to style kind 1. Kinds
+without a specific style use their base token type's style. Kind zero always
+uses the base style. Dark styles overlay light styles, including kind styles.
+Equality and ordering include kind but ignore the pair value and symbol hints.
+Bundled lexers do not yet emit symbol hints or provide definition navigation.
+
+### Rule-based lexers
+
+For custom languages, `jsyntaxpane.lexers.RuleLexer` can read an ordered
+definition without JFlex or a code-generation step:
+
+```text
+language "Example"
+kind "doc.tag" = 1
+initial CODE
+
+# Rules are tried in order.
+state CODE:
+  word "function" -> KEYWORD, push FUNCTION_NAME
+  word "if" -> KEYWORD
+  "/*" -> COMMENT, push DOC_COMMENT
+  "\"" -> STRING, push STRING
+  "{" -> OPERATOR, pair 3, balanceOpen
+  "}" -> OPERATOR, pair -3, balanceClose
+  /[A-Za-z_]\w*/ -> IDENTIFIER
+  /[0-9]+/ -> NUMBER
+  otherwise -> DEFAULT
+
+state FUNCTION_NAME:
+  /[ \t]+/ -> DEFAULT
+  /[A-Za-z_]\w*/ -> IDENTIFIER, symbol DEFINITION FUNCTION, pop
+  otherwise -> pop, retry
+
+state DOC_COMMENT: # Highlight tags inside comments.
+  "*/" -> COMMENT, pop
+  /@[A-Za-z_]\w*/ -> COMMENT, kind "doc.tag"
+  otherwise -> COMMENT
+
+state STRING: # Interpolations temporarily return to CODE.
+  "\"" -> STRING, pop
+  /\\./ -> STRING2
+  "${" -> STRING2, push CODE balanced
+  otherwise -> STRING
+```
+
+Load a UTF-8 resource or file with a `Reader`:
+
+```java
+try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+    RuleLexer.Definition language = RuleLexer.read(reader);
+    editor.setEditorKit(new DefaultSyntaxKit(language.newLexer()));
+}
+```
+
+Import `RuleLexer`, `DefaultSyntaxKit`, `Reader`, `Files`, and `StandardCharsets`.
+A definition is immutable and shareable; create a lexer for each editor. The first
+state is initial if `initial` is omitted. `#` starts a line comment outside
+quoted literals and regexes.
+Quoted literals use `\\`, `\"`, `\n`, `\r`, and `\t` escapes. Regexes use Java
+`Pattern` syntax between `/` delimiters; escape a delimiter as `\/`.
+
+Rules are tried in order **at the current position**; the first match wins.
+`word` requires Java identifier boundaries. `otherwise` consumes one character,
+and text with no matching rule is left unstyled. Rules match within one line;
+use pushed states for multiline constructs. An unclosed state remains active
+across lines and incremental edits. Empty matches are rejected, including
+zero-width matches detected at runtime. Avoid pathological regexes: Java regex
+backtracking has no built-in execution timeout.
+
+`push` and `pop` manage states; `otherwise -> pop, retry` returns without
+consuming the current character. Popping the initial state is an error.
+A balanced push counts braces using rules
+explicitly marked `balanceOpen` and `balanceClose`: the close at depth zero
+pops the balanced state. Strings and comments pushed inside it keep their own
+state, so their braces don't alter its depth. Mark paired delimiters separately
+with `pair` for the editor's matching-bracket actions.
+
+Kinds can be numbers or declared names with stable nonzero `short` IDs.
+`language.kind("doc.tag")` returns the ID for programmatic style configuration;
+the example uses `Style.COMMENT.1` for the tag. Symbol flags are optional hints.
+Custom flag bits can be combined with named flags, for example
+`symbol DEFINITION FUNCTION 16`.
+The same engine can be defined in Java, for example:
+
+```java
+RuleLexer.Builder language = RuleLexer.builder("CODE");
+RuleLexer.StateBuilder code = language.state("CODE");
+code.word("if", TokenType.KEYWORD);
+code.regex("[A-Za-z_]\\w*", TokenType.IDENTIFIER);
+code.otherwise(TokenType.DEFAULT);
+editor.setEditorKit(new DefaultSyntaxKit(language.build().newLexer()));
+```
+
 ## Localization
 
 The interface follows the Java default locale at startup. English, German,

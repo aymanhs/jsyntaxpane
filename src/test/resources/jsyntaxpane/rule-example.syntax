@@ -1,0 +1,31 @@
+language "Example"
+kind "doc.tag" = 1
+initial CODE
+
+# Rules are tried in order.
+state CODE:
+  word "function" -> KEYWORD, push FUNCTION_NAME
+  word "if" -> KEYWORD
+  "/*" -> COMMENT, push DOC_COMMENT
+  "\"" -> STRING, push STRING
+  "{" -> OPERATOR, pair 3, balanceOpen
+  "}" -> OPERATOR, pair -3, balanceClose
+  /[A-Za-z_]\w*/ -> IDENTIFIER
+  /[0-9]+/ -> NUMBER
+  otherwise -> DEFAULT
+
+state FUNCTION_NAME:
+  /[ \t]+/ -> DEFAULT
+  /[A-Za-z_]\w*/ -> IDENTIFIER, symbol DEFINITION FUNCTION, pop
+  otherwise -> pop, retry
+
+state DOC_COMMENT: # Highlight tags inside comments.
+  "*/" -> COMMENT, pop
+  /@[A-Za-z_]\w*/ -> COMMENT, kind "doc.tag"
+  otherwise -> COMMENT
+
+state STRING: # Interpolations temporarily return to CODE.
+  "\"" -> STRING, pop
+  /\\./ -> STRING2
+  "${" -> STRING2, push CODE balanced
+  otherwise -> STRING

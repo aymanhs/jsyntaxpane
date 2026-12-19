@@ -169,7 +169,8 @@ public class SyntaxDocument extends PlainDocument {
 				int from = firstToken + collector.tokens.size();
 				for (int i = from; i < tokens.size(); i++) {
 					Token t = tokens.get(i);
-					tokens.set(i, new Token(t.type(), t.start() + delta, t.length(), t.pairValue()));
+					tokens.set(i, new Token(t.type(), t.start() + delta, t.length(), t.pairValue(),
+							t.kind(), t.symbolFlags()));
 				}
 				safePoints.shift(restart + collector.points.size(), delta);
 			}

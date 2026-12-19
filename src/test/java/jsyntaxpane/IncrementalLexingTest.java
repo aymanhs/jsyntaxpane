@@ -1,5 +1,6 @@
 package jsyntaxpane;
 
+import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -9,6 +10,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Segment;
+import jsyntaxpane.lexers.DefaultJFlexLexer;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -94,6 +96,63 @@ public class IncrementalLexingTest {
         for (long seed = 1; seed <= 6; seed++) {
             fuzz("ToyLineLexer", ToyLexer::new, seed, "a b {- c\n d -} e -- f\r\ng {- h\n" + seedText(seed));
         }
+    }
+
+    @Test
+    public void tokenMetadataSurvivesOffsetAndIncrementalTailShift() throws Exception {
+        LineLexer lexer = new LineLexer() {
+            @Override
+            protected Object lexLine(CharSequence text, int start, int end, Object state, Consumer<Token> out) {
+                if (start < end) {
+                    out.accept(new Token(TokenType.IDENTIFIER, start, end - start, (byte) 0,
+                            (short) 23, (byte) (Token.SYMBOL_DEFINITION | Token.SYMBOL_FUNCTION)));
+                }
+                return null;
+            }
+        };
+        List<Token> offsetTokens = new ArrayList<>();
+        lexer.parse(new Segment("name".toCharArray(), 0, 4), 7, offsetTokens);
+        assertEquals(7, offsetTokens.getFirst().start());
+        assertEquals(23, offsetTokens.getFirst().kind());
+        assertEquals(Token.SYMBOL_DEFINITION | Token.SYMBOL_FUNCTION, offsetTokens.getFirst().symbolFlags());
+
+        SyntaxDocument doc = new SyntaxDocument(lexer);
+        doc.insertString(0, "name\n".repeat(40), null);
+        Token tail = doc.getTokenAt(150);
+        doc.insertString(25, "x", null);
+        assertTrue(doc.lastParseIncremental);
+        Token shifted = doc.getTokenAt(151);
+        assertNotSame(tail, shifted);
+        assertEquals(tail.start() + 1, shifted.start());
+        assertEquals(tail.kind(), shifted.kind());
+        assertEquals(tail.symbolFlags(), shifted.symbolFlags());
+    }
+
+    @Test
+    public void jflexTokenMetadataSurvivesOffsetParsing() {
+        DefaultJFlexLexer lexer = new DefaultJFlexLexer() {
+            private boolean emitted;
+            @Override public void yyreset(Reader reader) { emitted = false; }
+            @Override public Token yylex() {
+                if (emitted) {
+                    return null;
+                }
+                emitted = true;
+                return token(TokenType.IDENTIFIER, 1, (short) 12, Token.SYMBOL_CLASS);
+            }
+            @Override public char yycharat(int pos) { return "name".charAt(pos); }
+            @Override public int yylength() { return 4; }
+            @Override public void yybegin(int state) {}
+            @Override public int yystate() { return 0; }
+            @Override public String yytext() { return "name"; }
+            @Override public long yychar() { return 0; }
+        };
+        List<Token> tokens = new ArrayList<>();
+        lexer.parse(new Segment("name".toCharArray(), 0, 4), 9, tokens);
+        assertEquals(9, tokens.getFirst().start());
+        assertEquals(1, tokens.getFirst().pairValue());
+        assertEquals(12, tokens.getFirst().kind());
+        assertEquals(Token.SYMBOL_CLASS, tokens.getFirst().symbolFlags());
     }
 
     @Test
@@ -192,7 +251,8 @@ public class IncrementalLexingTest {
             Token e = expected.get(i);
             Token a = actual.get(i);
             if (!e.type().equals(a.type()) || e.start() != a.start() || e.length() != a.length()
-                    || e.pairValue() != a.pairValue()) {
+                    || e.pairValue() != a.pairValue() || e.kind() != a.kind()
+                    || e.symbolFlags() != a.symbolFlags()) {
                 fail("token " + i + " differs: expected " + e + " but was " + a + " near "
                         + context(text, e.start()) + " (incremental from " + doc.lastLexedFrom + ")");
             }

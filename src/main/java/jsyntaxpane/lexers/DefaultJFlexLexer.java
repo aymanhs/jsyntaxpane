@@ -146,6 +146,13 @@ public abstract class DefaultJFlexLexer implements IncrementalLexer {
     }
 
     /**
+     * Creates a token for the current match with a pair value, kind and symbol hints.
+     */
+    protected Token token(TokenType type, int pairValue, short kind, byte symbolFlags) {
+        return new Token(type, matchStart() + offset, yylength(), (byte) pairValue, kind, symbolFlags);
+    }
+
+    /**
      * The DefaultJFlexLexer simply calls the yylex method of a JFlex compatible
      * Lexer and adds the tokens obtained to the list.
      */
@@ -155,7 +162,8 @@ public abstract class DefaultJFlexLexer implements IncrementalLexer {
             @Override
             public boolean token(Token token) {
                 tokens.add(ofst == 0 ? token
-                        : new Token(token.type(), token.start() + ofst, token.length(), token.pairValue()));
+                        : new Token(token.type(), token.start() + ofst, token.length(), token.pairValue(),
+                                token.kind(), token.symbolFlags()));
                 return true;
             }
 

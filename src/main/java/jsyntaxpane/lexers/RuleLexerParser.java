@@ -1,0 +1,324 @@
+/*
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+ */
+package jsyntaxpane.lexers;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.Reader;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import jsyntaxpane.Token;
+import jsyntaxpane.TokenType;
+
+/** Parser for the resource form of {@link RuleLexer}. */
+final class RuleLexerParser {
+    private record Line(int number, String text) {}
+
+    static RuleLexer.Definition read(Reader reader) throws IOException {
+        BufferedReader input = reader instanceof BufferedReader buffered ? buffered : new BufferedReader(reader);
+        List<Line> lines = new ArrayList<>();
+        Map<String, Short> kinds = new LinkedHashMap<>();
+        String initial = null;
+        String firstState = null;
+        String line;
+        int number = 0;
+        while ((line = input.readLine()) != null) {
+            number++;
+            String text = line.trim();
+            if (text.isEmpty() || text.startsWith("#")) {
+                continue;
+            }
+            Line source = new Line(number, text);
+            try {
+                Cursor c = new Cursor(text);
+                if (c.take("initial")) {
+                    if (initial != null) {
+                        throw new IllegalArgumentException("Duplicate initial state");
+                    }
+                    initial = c.identifier();
+                    c.end();
+                } else if (c.take("kind")) {
+                    String name = c.quoted();
+                    c.require("=");
+                    short value = Short.parseShort(c.integer());
+                    c.end();
+                    if (name.isEmpty() || value == 0 || kinds.putIfAbsent(name, value) != null) {
+                        throw new IllegalArgumentException("Invalid or duplicate kind: " + name);
+                    }
+                } else if (c.take("language")) {
+                    c.quoted();
+                    c.end();
+                } else {
+                    if (c.take("state")) {
+                        String state = c.identifier();
+                        c.require(":");
+                        c.end();
+                        if (firstState == null) {
+                            firstState = state;
+                        }
+                    }
+                    lines.add(source);
+                }
+            } catch (IllegalArgumentException ex) {
+                throw error(source, ex);
+            }
+        }
+        if (initial == null) {
+            initial = firstState;
+        }
+        if (initial == null) {
+            throw new IllegalArgumentException("Lexer definition has no initial state");
+        }
+        RuleLexer.Builder builder = RuleLexer.builder(initial);
+        kinds.forEach(builder::kind);
+        RuleLexer.StateBuilder state = null;
+        for (Line source : lines) {
+            try {
+                Cursor c = new Cursor(source.text());
+                if (c.take("state")) {
+                    state = builder.state(c.identifier());
+                    c.require(":");
+                    c.end();
+                    continue;
+                }
+                if (state == null) {
+                    throw new IllegalArgumentException("Rule before first state");
+                }
+                String form;
+                String expression = null;
+                if (c.take("otherwise")) {
+                    form = "otherwise";
+                } else if (c.take("word")) {
+                    form = "word";
+                    expression = c.quoted();
+                } else if (c.peek('"')) {
+                    form = "literal";
+                    expression = c.quoted();
+                } else {
+                    form = "regex";
+                    expression = c.regex();
+                }
+                c.require("->");
+                if (form.equals("otherwise") && c.take("pop")) {
+                    c.require(",");
+                    c.require("retry");
+                    c.end();
+                    state.popRetry();
+                    continue;
+                }
+                TokenType type = TokenType.valueOf(c.identifier());
+                RuleLexer.RuleBuilder rule = switch (form) {
+                    case "otherwise" -> state.otherwise(type);
+                    case "word" -> state.word(expression, type);
+                    case "literal" -> state.literal(expression, type);
+                    default -> state.regex(expression, type);
+                };
+                while (c.take(",")) {
+                    String action = c.identifier();
+                    switch (action) {
+                        case "kind" -> {
+                            if (c.peek('"')) {
+                                String kind = c.quoted();
+                                Short id = kinds.get(kind);
+                                if (id == null) {
+                                    throw new IllegalArgumentException("Unknown kind: " + kind);
+                                }
+                                rule.kind(id);
+                            } else {
+                                rule.kind(Short.parseShort(c.integer()));
+                            }
+                        }
+                        case "symbol" -> {
+                            int flags = 0;
+                            do {
+                                if (c.numberAhead()) {
+                                    int bits = Integer.parseInt(c.integer());
+                                    if (bits < 0 || bits > 255) {
+                                        throw new IllegalArgumentException("Symbol bits must be between 0 and 255");
+                                    }
+                                    flags |= bits;
+                                } else {
+                                    String flag = c.identifier();
+                                    flags |= switch (flag) {
+                                        case "DEFINITION" -> Token.SYMBOL_DEFINITION;
+                                        case "REFERENCE" -> Token.SYMBOL_REFERENCE;
+                                        case "FUNCTION" -> Token.SYMBOL_FUNCTION;
+                                        case "CLASS" -> Token.SYMBOL_CLASS;
+                                        default -> throw new IllegalArgumentException("Unknown symbol flag: " + flag);
+                                    };
+                                }
+                            } while (!c.atEnd() && !c.peek(','));
+                            rule.symbolFlags((byte) flags);
+                        }
+                        case "pair" -> rule.pair(Byte.parseByte(c.integer()));
+                        case "push" -> {
+                            String target = c.identifier();
+                            if (c.take("balanced")) {
+                                rule.pushBalanced(target);
+                            } else {
+                                rule.push(target);
+                            }
+                        }
+                        case "pop" -> rule.pop();
+                        case "balanceOpen" -> rule.balanceOpen();
+                        case "balanceClose" -> rule.balanceClose();
+                        default -> throw new IllegalArgumentException("Unknown rule action: " + action);
+                    }
+                }
+                c.end();
+            } catch (IllegalArgumentException | IllegalStateException ex) {
+                throw error(source, ex);
+            }
+        }
+        return builder.build();
+    }
+
+    private static IllegalArgumentException error(Line line, RuntimeException cause) {
+        return new IllegalArgumentException("Line " + line.number() + ": " + cause.getMessage(), cause);
+    }
+
+    private static final class Cursor {
+        private final String text;
+        private int at;
+
+        Cursor(String text) {
+            this.text = text;
+        }
+
+        private void space() {
+            while (at < text.length() && Character.isWhitespace(text.charAt(at))) {
+                at++;
+            }
+        }
+
+        boolean atEnd() {
+            space();
+            return at == text.length() || text.charAt(at) == '#';
+        }
+
+        boolean peek(char value) {
+            space();
+            return at < text.length() && text.charAt(at) == value;
+        }
+
+        boolean numberAhead() {
+            space();
+            return at < text.length() && (text.charAt(at) == '-' || Character.isDigit(text.charAt(at)));
+        }
+
+        boolean take(String value) {
+            space();
+            if (!text.startsWith(value, at)) {
+                return false;
+            }
+            int end = at + value.length();
+            if (Character.isLetter(value.charAt(value.length() - 1))
+                    && end < text.length() && Character.isJavaIdentifierPart(text.charAt(end))) {
+                return false;
+            }
+            at = end;
+            return true;
+        }
+
+        void require(String value) {
+            if (!take(value)) {
+                throw new IllegalArgumentException("Expected " + value);
+            }
+        }
+
+        String identifier() {
+            space();
+            int start = at;
+            if (at >= text.length() || !Character.isJavaIdentifierStart(text.charAt(at))) {
+                throw new IllegalArgumentException("Expected identifier");
+            }
+            at++;
+            while (at < text.length() && Character.isJavaIdentifierPart(text.charAt(at))) {
+                at++;
+            }
+            return text.substring(start, at);
+        }
+
+        String integer() {
+            space();
+            int start = at;
+            if (at < text.length() && text.charAt(at) == '-') {
+                at++;
+            }
+            int digits = at;
+            while (at < text.length() && Character.isDigit(text.charAt(at))) {
+                at++;
+            }
+            if (at == digits) {
+                throw new IllegalArgumentException("Expected integer");
+            }
+            return text.substring(start, at);
+        }
+
+        String quoted() {
+            space();
+            if (at == text.length() || text.charAt(at++) != '"') {
+                throw new IllegalArgumentException("Expected quoted string");
+            }
+            StringBuilder result = new StringBuilder();
+            while (at < text.length()) {
+                char ch = text.charAt(at++);
+                if (ch == '"') {
+                    return result.toString();
+                }
+                if (ch == '\\') {
+                    if (at == text.length()) {
+                        break;
+                    }
+                    ch = switch (text.charAt(at++)) {
+                        case '"' -> '"';
+                        case '\\' -> '\\';
+                        case 'n' -> '\n';
+                        case 'r' -> '\r';
+                        case 't' -> '\t';
+                        default -> throw new IllegalArgumentException("Invalid string escape");
+                    };
+                }
+                result.append(ch);
+            }
+            throw new IllegalArgumentException("Unterminated quoted string");
+        }
+
+        String regex() {
+            space();
+            if (at == text.length() || text.charAt(at++) != '/') {
+                throw new IllegalArgumentException("Expected literal, word, regex, or otherwise");
+            }
+            StringBuilder result = new StringBuilder();
+            while (at < text.length()) {
+                char ch = text.charAt(at++);
+                if (ch == '/') {
+                    return result.toString();
+                }
+                if (ch == '\\' && at < text.length()) {
+                    char next = text.charAt(at++);
+                    if (next != '/') {
+                        result.append('\\');
+                    }
+                    result.append(next);
+                } else {
+                    result.append(ch);
+                }
+            }
+            throw new IllegalArgumentException("Unterminated regex");
+        }
+
+        void end() {
+            if (!atEnd()) {
+                throw new IllegalArgumentException("Unexpected text: " + text.substring(at));
+            }
+        }
+    }
+
+    private RuleLexerParser() {}
+}

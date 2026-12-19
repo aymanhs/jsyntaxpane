@@ -99,7 +99,8 @@ public interface IncrementalLexer extends Lexer {
             @Override
             public boolean token(Token token) {
                 tokens.add(ofst == 0 ? token
-                        : new Token(token.type(), token.start() + ofst, token.length(), token.pairValue()));
+                        : new Token(token.type(), token.start() + ofst, token.length(), token.pairValue(),
+                                token.kind(), token.symbolFlags()));
                 return true;
             }
 

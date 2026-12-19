@@ -58,8 +58,26 @@ public class SyntaxDocumentTest {
     }
 
     @Test
+    public void tokenEqualityAndComparatorsIncludeKindButIgnoreSymbolFlags() {
+        Token token = new Token(TokenType.IDENTIFIER, 3, 1, (byte) 0, (short) 2, Token.SYMBOL_DEFINITION);
+        Token otherFlags = new Token(TokenType.IDENTIFIER, 3, 1, (byte) 1, (short) 2, Token.SYMBOL_REFERENCE);
+        Token otherKind = new Token(TokenType.IDENTIFIER, 3, 1, (byte) 0, (short) 3, Token.SYMBOL_DEFINITION);
+
+        assertEquals(token, otherFlags);
+        assertEquals(token.hashCode(), otherFlags.hashCode());
+        assertNotEquals(token, otherKind);
+        assertTrue(token.compareTo(otherKind) < 0);
+        assertTrue(TokenComparators.LONGEST_FIRST.compare(token, otherKind) < 0);
+        assertTrue(TokenComparators.SHORTEST_FIRST.compare(token, otherKind) < 0);
+        assertEquals(0, token.compareTo(otherFlags));
+        assertEquals(0, new Token(TokenType.IDENTIFIER, 0, 1).kind());
+        assertEquals(0, new Token(TokenType.IDENTIFIER, 0, 1, (byte) 1).symbolFlags());
+    }
+
+    @Test
     public void serializedTokenRetainsPairValue() throws Exception {
-        Token original = new Token(TokenType.OPERATOR, 3, 1, (byte) -2);
+        Token original = new Token(TokenType.OPERATOR, 3, 1, (byte) -2, (short) 12,
+                (byte) (Token.SYMBOL_DEFINITION | Token.SYMBOL_FUNCTION));
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
             out.writeObject(original);
@@ -68,6 +86,8 @@ public class SyntaxDocumentTest {
             Token restored = (Token) in.readObject();
             assertEquals(original, restored);
             assertEquals(original.pairValue(), restored.pairValue());
+            assertEquals(original.kind(), restored.kind());
+            assertEquals(original.symbolFlags(), restored.symbolFlags());
         }
     }
 

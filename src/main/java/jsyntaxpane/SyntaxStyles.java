@@ -43,6 +43,8 @@ public class SyntaxStyles {
     public static final Pattern STYLE_PATTERN = Pattern.compile("Style\\.(\\w+)");
     /** Styles used instead of the normal ones when the editor has a dark background */
     public static final Pattern DARK_STYLE_PATTERN = Pattern.compile("DarkStyle\\.(\\w+)");
+    private static final Pattern KIND_STYLE_PATTERN = Pattern.compile("Style\\.(\\w+)\\.(-?\\d+)");
+    private static final Pattern DARK_KIND_STYLE_PATTERN = Pattern.compile("DarkStyle\\.(\\w+)\\.(-?\\d+)");
 
     /**
      * Returns true if the given background color is dark, meaning light text
@@ -77,15 +79,21 @@ public class SyntaxStyles {
             String tokenType = e.getKey().toString();
             String style = e.getValue().toString();
             try {
-                TokenType tt = TokenType.valueOf(tokenType);
                 SyntaxStyle tokenStyle = new SyntaxStyle(style);
-                put(tt, tokenStyle);
+                int separator = tokenType.indexOf('.');
+                if (separator < 0) {
+                    put(TokenType.valueOf(tokenType), tokenStyle);
+                } else {
+                    TokenType type = TokenType.valueOf(tokenType.substring(0, separator));
+                    put(type, Short.parseShort(tokenType.substring(separator + 1)), tokenStyle);
+                }
             } catch (IllegalArgumentException ex) {
                 LOG.warning("illegal token type or style for: " + tokenType);
             }
         }
     }
     Map<TokenType, SyntaxStyle> styles;
+    private Map<TokenType, Map<Short, SyntaxStyle>> kindStyles;
     private static SyntaxStyles instance = createInstance();
     private static final Logger LOG = Logger.getLogger(SyntaxStyles.class.getName());
     private static SyntaxStyle DEFAULT_STYLE = new SyntaxStyle(Color.BLACK, Font.PLAIN);
@@ -121,8 +129,10 @@ public class SyntaxStyles {
     public static SyntaxStyles read(Configuration config, boolean dark) {
         SyntaxStyles ss = createInstance();
         ss.readStyles(config, STYLE_PATTERN);
+        ss.readKindStyles(config, KIND_STYLE_PATTERN);
         if (dark) {
             ss.readStyles(config, DARK_STYLE_PATTERN);
+            ss.readKindStyles(config, DARK_KIND_STYLE_PATTERN);
         }
         return ss;
     }
@@ -138,11 +148,35 @@ public class SyntaxStyles {
         }
     }
 
+    private void readKindStyles(Configuration config, Pattern pattern) {
+        for (Configuration.StringKeyMatcher m : config.getKeys(pattern)) {
+            try {
+                put(TokenType.valueOf(m.group1), Short.parseShort(m.matcher.group(2)), new SyntaxStyle(m.value));
+            } catch (IllegalArgumentException e) {
+                LOG.warning("Invalid token subtype or style for: " + m.key);
+            }
+        }
+    }
+
     public void put(TokenType type, SyntaxStyle style) {
         if (styles == null) {
             styles = new HashMap<TokenType, SyntaxStyle>();
         }
         styles.put(type, style);
+    }
+
+    /**
+     * Adds a style for a nonzero, language-specific token kind.
+     * Kind zero uses the base type's style.
+     */
+    public void put(TokenType type, short kind, SyntaxStyle style) {
+        if (kind == 0) {
+            throw new IllegalArgumentException("kind zero uses the base type's style");
+        }
+        if (kindStyles == null) {
+            kindStyles = new HashMap<>();
+        }
+        kindStyles.computeIfAbsent(type, ignored -> new HashMap<>()).put(kind, style);
     }
 
     /**
@@ -160,13 +194,29 @@ public class SyntaxStyles {
     }
 
     /**
+     * Returns the kind's style, falling back to the base type when unspecified.
+     */
+    public SyntaxStyle getStyle(TokenType type, short kind) {
+        if (kind != 0 && kindStyles != null) {
+            Map<Short, SyntaxStyle> byKind = kindStyles.get(type);
+            if (byKind != null) {
+                SyntaxStyle style = byKind.get(kind);
+                if (style != null) {
+                    return style;
+                }
+            }
+        }
+        return getStyle(type);
+    }
+
+    /**
      * Draws the given Token.  This will simply find the proper SyntaxStyle for
      * the TokenType and then asks the proper Style to draw the text of the
      * Token.
      */
     public int drawText(Segment segment, int x, int y,
             Graphics graphics, TabExpander e, Token token) {
-        SyntaxStyle s = getStyle(token.type());
+        SyntaxStyle s = getStyle(token.type(), token.kind());
         return s.drawText(segment, x, y, graphics, e, token.start());
     }
 
@@ -175,6 +225,6 @@ public class SyntaxStyles {
      */
     public float drawText2D(Segment segment, float x, float y,
             Graphics2D graphics, TabExpander e, Token token) {
-        return getStyle(token.type()).drawText2D(segment, x, y, graphics, e, token.start());
+        return getStyle(token.type(), token.kind()).drawText2D(segment, x, y, graphics, e, token.start());
     }
 }

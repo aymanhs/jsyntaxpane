@@ -24,10 +24,12 @@ public class TokenComparators {
 	public static final Comparator<Token> LONGEST_FIRST =
 			Comparator.comparingInt(Token::start)
 					.thenComparing(Comparator.comparingInt(Token::length).reversed())
-					.thenComparing(Token::type);
+					.thenComparing(Token::type)
+					.thenComparingInt(Token::kind);
 
 	public static final Comparator<Token> SHORTEST_FIRST =
 			Comparator.comparingInt(Token::start)
 					.thenComparingInt(Token::length)
-					.thenComparing(Token::type);
+					.thenComparing(Token::type)
+					.thenComparingInt(Token::kind);
 }
