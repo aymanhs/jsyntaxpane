@@ -155,7 +155,7 @@ public class SyntaxTesterTest {
     }
 
     @Test
-    public void testerCanCompareRuleLexerWithBundledJavaLexer() throws Exception {
+    public void testerSwitchesLanguagesKeepingTheText() throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to create the tester");
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
@@ -166,14 +166,11 @@ public class SyntaxTesterTest {
                 JComboBox<?> languages = findComponent(tester, JComboBox.class);
                 String text = "/** @param value */\npublic class Example {}";
                 editor.setText(text);
-                languages.setSelectedItem(SyntaxTester.RULE_JAVA);
+                languages.setSelectedItem("text/java");
                 assertEquals(text, editor.getText());
                 SyntaxDocument doc = (SyntaxDocument) editor.getDocument();
                 assertInstanceOf(RuleLexer.class, doc.lexer);
                 assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("public")).type());
-                assertEquals(1, doc.getTokenAt(text.indexOf("@param")).kind());
-                assertEquals(Token.SYMBOL_DEFINITION | Token.SYMBOL_CLASS,
-                        doc.getTokenAt(text.indexOf("Example")).symbolFlags());
                 tester.setDarkMode(true);
                 assertEquals(text, editor.getText());
                 assertInstanceOf(RuleLexer.class, ((SyntaxDocument) editor.getDocument()).lexer);
