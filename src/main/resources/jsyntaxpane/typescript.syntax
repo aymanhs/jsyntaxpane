@@ -1,0 +1,88 @@
+# TypeScript. A regex literal is only possible where a value cannot end the previous token,
+# so every token that ends a value carries kind "value" and the regex rule says "unless after".
+# Template literals are one STRING, `${ }` expressions included.
+language "TypeScript"
+initial CODE
+identchars "$"
+kind "value" = 1
+kind "cont" = 2
+
+state CODE:
+  /[ \t\f]+/ -> skip
+  /(?:interface|type|namespace|module|enum|as|satisfies|extends|implements)(?=[ \t]+[\p{L}_$])/ -> KEYWORD2
+  words "asserts declare infer keyof override private protected public readonly static unique" -> KEYWORD2
+  words "abstract async await break case catch class const continue debugger default delete do else export finally for function if import in instanceof let new return switch throw try typeof var void while with yield" -> KEYWORD
+  words "true false null this super" -> KEYWORD, kind "value"
+  words "any bigint boolean never number object string symbol unknown" -> TYPE, kind "value"
+  /[\p{L}_$][\p{L}\p{Nd}_$]*/ -> IDENTIFIER, kind "value"
+  /(?:(?:[0-9](?:[0-9_]*[0-9])?\.(?:[0-9](?:[0-9_]*[0-9])?)?|\.[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?|[0-9](?:[0-9_]*[0-9])?[eE][+-]?[0-9](?:[0-9_]*[0-9])?|(?:0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?|0[bB][01](?:[01_]*[01])?|0[oO][0-7](?:[0-7_]*[0-7])?|[0-9](?:[0-9_]*[0-9])?)n?)/ -> NUMBER, kind "value"
+  /\/\/.*/ -> COMMENT
+  "/*" -> COMMENT, push BLOCK_COMMENT
+  /\/(?:[^*\/\\\[\r\n]|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])(?:[^\/\\\[\r\n]+|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])*+\/\p{L}*/ -> REGEX, kind "value", unless after kind "value"
+  "\"" -> STRING, push STRING
+  "'" -> STRING, push SQSTRING
+  "`" -> STRING, push TEMPLATE
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1, kind "value"
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2, kind "value"
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3, kind "value"
+  /\+\+|--/ -> OPERATOR, kind "value"
+  />>>=|===|!==|\*\*=|&&=|\|\|=|\?\?=|\.\.\.|<<=|>>=|>>>|=>|\?\.|\?\?|\*\*|==|!=|<=|>=|&&|\|\||<<|>>|[+\-*\/%&|^]=|[+\-*\/%&|^<>=!~.,;:?@]/ -> OPERATOR
+  otherwise -> skip
+
+state STRING:
+  /\\./ -> STRING, kind "value"
+  /\\$/ -> STRING, kind "cont"
+  "\"" -> STRING, kind "value", pop
+  /[^\\"]+/ -> STRING, kind "value"
+  eol -> pop, unless after kind "cont"
+
+state SQSTRING:
+  /\\./ -> STRING, kind "value"
+  /\\$/ -> STRING, kind "cont"
+  "'" -> STRING, kind "value", pop
+  /[^\\']+/ -> STRING, kind "value"
+  eol -> pop, unless after kind "cont"
+
+state BLOCK_COMMENT:
+  "*/" -> COMMENT, pop
+  /[^*]+/ -> COMMENT
+  otherwise -> COMMENT
+
+state TEMPLATE:
+  /\\./ -> STRING
+  "${" -> STRING, push EXPR
+  "`" -> STRING, kind "value", pop
+  /[^\\`$]+/ -> STRING
+  otherwise -> STRING
+
+state EXPR:
+  "\"" -> STRING, push XDQ
+  "'" -> STRING, push XSQ
+  "`" -> STRING, push TEMPLATE
+  /\/\/.*/ -> STRING
+  "/*" -> STRING, push XCOMMENT
+  /\/(?:[^*\/\\\[\r\n]|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])(?:[^\/\\\[\r\n]+|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])*+\/\p{L}*/ -> STRING
+  "{" -> STRING, push EXPR
+  "}" -> STRING, pop
+  /[^"'`\/{}]+/ -> STRING
+  otherwise -> STRING
+
+state XDQ:
+  /\\./ -> STRING
+  "\"" -> STRING, pop
+  /[^\\"]+/ -> STRING
+  otherwise -> STRING
+
+state XSQ:
+  /\\./ -> STRING
+  "'" -> STRING, pop
+  /[^\\']+/ -> STRING
+  otherwise -> STRING
+
+state XCOMMENT:
+  "*/" -> STRING, pop
+  /[^*]+/ -> STRING
+  otherwise -> STRING

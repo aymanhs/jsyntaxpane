@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class LexerParityTest {
     /** Languages whose rule grammar must match their JFlex lexer on the committed sample. */
-    private static final List<String> MIGRATED = List.of("rust", "sql", "python", "bash", "xhtml");
+    private static final List<String> MIGRATED = List.of("rust", "sql", "python", "bash", "xhtml", "typescript");
 
     @Test
     public void samplesMatchJFlex() throws Exception {

@@ -6,10 +6,9 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.TypeScriptLexer;
 
 public class TypeScriptSyntaxKit extends DefaultSyntaxKit {
     public TypeScriptSyntaxKit() {
-        super(new TypeScriptLexer());
+        super(); // jsyntaxpane/typescript.syntax
     }
 }
