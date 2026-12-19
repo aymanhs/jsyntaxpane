@@ -1,3 +1,10 @@
+Version 2.2.0
+    * Add RuleLexer: define a lexer in a small .syntax text file (states, ordered literal/regex/words rules, push/pop, brace balancing, token kinds, symbol flags and pair hints) or with RuleLexer.builder(); it is compiled when read, shared between documents, and incremental. jsyntaxpane/java-like.syntax is an example, and the tester has a "Java (RuleLexer)" entry. JFlex lexers are unchanged
+    * Rule syntax: "words" matches any of a list of whole words with one identifier scan and a hash lookup (use it instead of a keyword regex alternation); "-> skip" consumes text without emitting a token (leaving a gap, as JFlex does for whitespace)
+    * RuleLexer speed: rules are dispatched by first character, simple character-class regexes and "ident(?=\s*\()" style lookaheads are pre-checked without the regex engine; a 10,000 line full lex takes about 6-8 ms (JFlex 2-6 ms) and edits are incremental
+    * Token gains kind (a per-grammar subtype) and symbolFlags (SYMBOL_DEFINITION, SYMBOL_REFERENCE, SYMBOL_FUNCTION, SYMBOL_CLASS) next to pairValue; the old constructors still work
+    * LineLexer gets a lexEnded() hook called after each lex run; add ./benchmark-capture, which saves the RuleLexer vs JFlex benchmark with machine details under benchmarks/
+
 Version 2.1.0
     * Fix the right-click menu showing two empty entries for Cut and Copy (MultiCaretSupport's clipboard wrappers lost the action's name and menu text); the Java kit no longer lists the removed "reflect" action; the line and whitespace tools are a "Lines and Whitespace" sub menu (${EDIT_TOOLS_MENU}) in the Java, Python, JavaScript, JSON, XML and XHTML menus too
     * Add small edit actions (TextEditAction, TextEdits): move lines up/down (Alt+Up/Down), join lines (Ctrl+J), sort lines, trim trailing whitespace, tabs to spaces, leading spaces to tabs, ensure final newline; the last five are in the editor's right-click menu. Workspace.setTrimOnSave / setFinalNewlineOnSave apply the clean-ups when saving
