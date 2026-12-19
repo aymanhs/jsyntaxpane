@@ -1,0 +1,36 @@
+# YAML sample
+---
+name: demo
+version: 1.2.3
+count: 42
+ratio: -3.5e2
+hex: 0x1F
+flag: true
+none: ~
+url: http://example.com/a#b
+"quoted key": 'it''s'
+items:
+  - one
+  - two: 2
+    three: [1, 2, {a: b}]
+  - &anchor value
+  - *anchor
+text: |
+  line one
+    deeper
+
+  line three # not a comment
+folded: >-
+  folded text
+  more
+after: done
+nested:
+  deep:
+    script: |+ # trailing comment
+      echo hi
+      echo there
+    next: x
+- |
+  list block
+- key: "unterminated
+...

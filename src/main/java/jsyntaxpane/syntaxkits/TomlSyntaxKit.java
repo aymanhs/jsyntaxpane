@@ -6,10 +6,9 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.TomlLexer;
 
 public class TomlSyntaxKit extends DefaultSyntaxKit {
     public TomlSyntaxKit() {
-        super(new TomlLexer());
+        super(); // jsyntaxpane/toml.syntax
     }
 }

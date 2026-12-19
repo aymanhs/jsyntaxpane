@@ -234,18 +234,20 @@ final class RuleLexerParser {
                             rule.symbolFlags((byte) flags);
                         }
                         case "pair" -> rule.pair(Byte.parseByte(c.integer()));
-                        case "push" -> {
+                        case "push", "switch" -> {
                             String target = qualify(c.qualified(), prefix, aliasInitial);
                             int[] captures = new int[0];
                             if (c.take("(")) {
                                 List<Integer> groups = new ArrayList<>();
                                 do {
-                                    groups.add(Integer.parseInt(c.integer()));
+                                    groups.add(c.take("^") ? -Integer.parseInt(c.integer()) : Integer.parseInt(c.integer()));
                                 } while (c.take(","));
                                 c.require(")");
                                 captures = groups.stream().mapToInt(Integer::intValue).toArray();
                             }
-                            if (c.take("balanced")) {
+                            if (action.equals("switch")) {
+                                rule.switchTo(target, captures);
+                            } else if (c.take("balanced")) {
                                 rule.pushBalanced(target, captures);
                             } else {
                                 rule.push(target, captures);

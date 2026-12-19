@@ -14,7 +14,6 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.PropertiesLexer;
 
 /**
  *
@@ -23,6 +22,6 @@ import jsyntaxpane.lexers.PropertiesLexer;
 public class PropertiesSyntaxKit extends DefaultSyntaxKit {
 
     public PropertiesSyntaxKit() {
-        super(new PropertiesLexer());
+        super(); // jsyntaxpane/properties.syntax
     }
 }

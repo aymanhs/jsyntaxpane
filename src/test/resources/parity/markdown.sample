@@ -1,0 +1,27 @@
+# Heading one
+Some *emphasis*, **bold**, _under_, __dunder__ and `code` text.
+A [link](http://x.y/z) and ![img](a.png) here, * not emph * ok.
+
+> quote line
+- item one
++ item two
+1. numbered
+2) other
+   * indented item
+
+```go
+func main() {} // *not emph*
+# not heading
+~~~
+```
+~~~~
+tilde fence
+~~~
+still inside
+~~~~
+<!-- html
+   comment *x* -->
+done ## not heading
+##no space
+```unterminated fence
+last line

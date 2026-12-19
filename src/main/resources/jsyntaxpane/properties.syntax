@@ -1,0 +1,17 @@
+# Java .properties. Keys are KEYWORD; a line ending in a backslash continues on the next line.
+language "Properties"
+initial CODE
+kind "cont" = 1
+
+state CODE:
+  /^[ \t\f]*[#!].*/ -> COMMENT
+  /^[ \t\f]*(?:[^ \t\f\r\n:=\\]++|\\[^\r\n])++[ \t\f]*[=:]?/ -> KEYWORD
+  /\\$/ -> DEFAULT, kind "cont", push CONTINUED
+  /\\./ -> skip
+  otherwise -> skip
+
+state CONTINUED:
+  /\\$/ -> DEFAULT, kind "cont"
+  /\\./ -> skip
+  otherwise -> skip
+  eol -> pop, unless after kind "cont"

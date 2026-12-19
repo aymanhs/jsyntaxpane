@@ -122,7 +122,7 @@ public final class RuleLexer extends LineLexer {
         return new Builder(initialState);
     }
 
-    private enum Action { NONE, PUSH, PUSH_BALANCED, POP, POP_RETRY, BALANCE_OPEN, BALANCE_CLOSE }
+    private enum Action { NONE, PUSH, PUSH_BALANCED, SWITCH, POP, POP_RETRY, BALANCE_OPEN, BALANCE_CLOSE }
 
     private record Rule(int index, Pattern pattern, String literal, WordSet words, boolean word, boolean otherwise,
             TokenType type, boolean skip, short kind, byte flags, byte pair, Action action, String target,
@@ -246,7 +246,8 @@ public final class RuleLexer extends LineLexer {
                         throw new IllegalArgumentException("Rule after otherwise in state " + entry.getKey());
                     }
                     seenOtherwise |= builder.otherwise;
-                    if ((builder.action == Action.PUSH || builder.action == Action.PUSH_BALANCED)
+                    if ((builder.action == Action.PUSH || builder.action == Action.PUSH_BALANCED
+                            || builder.action == Action.SWITCH)
                             && !states.containsKey(builder.target)) {
                         throw new IllegalArgumentException("Unknown state: " + builder.target);
                     }
@@ -476,6 +477,11 @@ public final class RuleLexer extends LineLexer {
             this.captures = captures.clone();
             return transition(Action.PUSH, name(state));
         }
+        /** Replaces the current state with another (a pop and a push in one). */
+        public RuleBuilder switchTo(String state, int... captures) {
+            this.captures = captures.clone();
+            return transition(Action.SWITCH, name(state));
+        }
         /** Pushes a state with brace balancing enabled. */
         public RuleBuilder pushBalanced(String state, int... captures) {
             this.captures = captures.clone();
@@ -532,8 +538,9 @@ public final class RuleLexer extends LineLexer {
                     throw new IllegalArgumentException("Only a regex rule can capture arguments");
                 }
                 int groups = pattern == null ? 9 : pattern.matcher("").groupCount();
+                // a negative number passes on the argument of the state being left
                 for (int group : captures) {
-                    if (group < 1 || group > groups) {
+                    if (group == 0 || group > groups) {
                         throw new IllegalArgumentException("Rule has no group " + group);
                     }
                 }
@@ -824,8 +831,12 @@ public final class RuleLexer extends LineLexer {
     private static void apply(Rule rule, List<Frame> stack, Matcher groups) {
         Frame frame = stack.getLast();
         switch (rule.action()) {
-            case PUSH -> stack.add(new Frame(rule.target(), -1, arguments(rule, groups)));
-            case PUSH_BALANCED -> stack.add(new Frame(rule.target(), 0, arguments(rule, groups)));
+            case PUSH -> stack.add(new Frame(rule.target(), -1, arguments(rule, groups, frame.args())));
+            case SWITCH -> {
+                List<String> args = arguments(rule, groups, frame.args());
+                stack.set(stack.size() - 1, new Frame(rule.target(), -1, args));
+            }
+            case PUSH_BALANCED -> stack.add(new Frame(rule.target(), 0, arguments(rule, groups, frame.args())));
             case POP, POP_RETRY -> pop(stack);
             case BALANCE_OPEN -> {
                 if (frame.balance() >= 0) {
@@ -843,14 +854,16 @@ public final class RuleLexer extends LineLexer {
         }
     }
 
-    private static List<String> arguments(Rule rule, Matcher groups) {
+    private static List<String> arguments(Rule rule, Matcher groups, List<String> inherited) {
         int[] captures = rule.captures();
         if (captures.length == 0) {
             return List.of();
         }
         String[] values = new String[captures.length];
         for (int i = 0; i < values.length; i++) {
-            String value = groups.group(captures[i]);
+            int source = captures[i];
+            String value = source < 0 ? (-source <= inherited.size() ? inherited.get(-source - 1) : "")
+                    : groups.group(source);
             values[i] = value == null ? "" : value;
         }
         return List.of(values);

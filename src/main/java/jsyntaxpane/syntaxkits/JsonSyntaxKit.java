@@ -6,10 +6,9 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.JsonLexer;
 
 public class JsonSyntaxKit extends DefaultSyntaxKit {
     public JsonSyntaxKit() {
-        super(new JsonLexer());
+        super(); // jsyntaxpane/json.syntax
     }
 }

@@ -1,0 +1,29 @@
+# Markdown. Fenced code blocks last until a fence of the same character and at least the same length.
+language "Markdown"
+initial CODE
+
+state CODE:
+  /^ {0,3}(`{3,})[^\r\n]*/ -> STRING, push BACKTICK_FENCE(1)
+  /^ {0,3}(~{3,})[^\r\n]*/ -> STRING, push TILDE_FENCE(1)
+  /^ {0,3}#{1,6}[ \t]+.*/ -> KEYWORD
+  /^ {0,3}>/ -> KEYWORD2
+  /^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+/ -> OPERATOR
+  "<!--" -> COMMENT, push HTML_COMMENT
+  /`[^`\r\n]+`/ -> STRING
+  /!\[[^\]\r\n]*\]\([^)\r\n]*\)/ -> STRING2
+  /\[[^\]\r\n]+\]\([^)\r\n]*\)/ -> STRING2
+  /\*\*[^*\r\n]+\*\*|__[^_\r\n]+__/ -> KEYWORD2
+  /\*[^* \t\r\n][^*\r\n]*\*|_[^_ \t\r\n][^_\r\n]*_/ -> KEYWORD2
+  otherwise -> skip
+
+state BACKTICK_FENCE:
+  /^ {0,3}${1}`*[ \t]*$/ -> STRING, pop
+  otherwise -> STRING
+
+state TILDE_FENCE:
+  /^ {0,3}${1}~*[ \t]*$/ -> STRING, pop
+  otherwise -> STRING
+
+state HTML_COMMENT:
+  "-->" -> COMMENT, pop
+  otherwise -> COMMENT

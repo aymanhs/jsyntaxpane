@@ -6,10 +6,9 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.YamlLexer;
 
 public class YamlSyntaxKit extends DefaultSyntaxKit {
     public YamlSyntaxKit() {
-        super(new YamlLexer());
+        super(); // jsyntaxpane/yaml.syntax
     }
 }

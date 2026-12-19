@@ -363,6 +363,21 @@ state RAW:
   otherwise -> STRING
 ```
 
+`push NAME(^1)` hands on the current state's own argument instead of a group, and
+`switch NAME(...)` replaces the current state rather than stacking on it. Together they let a
+line-level state pass its context along (YAML block scalars carry the indentation of the line that
+opened them).
+
+**End of line.** An `eol` rule fires once at the end of every line in its state, after the other
+rules, and may carry conditions against the last token on that line. A single-line string pops
+itself back to code this way unless the line ended in a continuation:
+
+```text
+state STRING:
+  /\\$/ -> STRING, kind "cont"
+  eol -> pop, unless after kind "cont"
+```
+
 **Embedding another grammar.** `import "script" as js` (before the states) loads
 `jsyntaxpane/script.syntax` (or whatever your `RuleLexer.Imports` returns) and adds its states
 under the alias. Refer to them as `js.STATE`, or just `js` for its initial state, in `push` and

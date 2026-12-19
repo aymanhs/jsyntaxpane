@@ -1,0 +1,25 @@
+# comment
+! another comment
+key=value
+key2 : value2
+  spaced.key   value three
+long.key=one \
+   two \
+   three
+after=1
+blank.cont=a\
+
+next=2
+esc\ aped\:key=v
+=weird
+trailing\\
+plain=2
+# database settings
+db.url=jdbc:postgresql://localhost:5432/demo
+db.user = admin
+db.password: secret
+db.pool.size=10
+message.welcome=Welcome to the \
+    demo application, \
+    enjoy!
+! end of file

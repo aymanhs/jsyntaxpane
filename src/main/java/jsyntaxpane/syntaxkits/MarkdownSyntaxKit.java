@@ -6,10 +6,9 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.MarkdownLexer;
 
 public class MarkdownSyntaxKit extends DefaultSyntaxKit {
     public MarkdownSyntaxKit() {
-        super(new MarkdownLexer());
+        super(); // jsyntaxpane/markdown.syntax
     }
 }

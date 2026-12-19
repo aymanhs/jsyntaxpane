@@ -6,10 +6,9 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.GoLexer;
 
 public class GoSyntaxKit extends DefaultSyntaxKit {
     public GoSyntaxKit() {
-        super(new GoLexer());
+        super(); // jsyntaxpane/go.syntax
     }
 }
