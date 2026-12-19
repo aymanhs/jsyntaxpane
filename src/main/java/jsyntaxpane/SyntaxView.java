@@ -14,7 +14,6 @@
 package jsyntaxpane;
 
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Container;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -22,14 +21,11 @@ import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Toolkit;
 import java.awt.geom.Line2D;
-import java.util.Iterator;
 import java.util.Map;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Element;
 import javax.swing.text.PlainView;
-import javax.swing.text.Segment;
 import javax.swing.text.ViewFactory;
 import jsyntaxpane.util.Configuration;
 

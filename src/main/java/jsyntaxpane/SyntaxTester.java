@@ -16,11 +16,6 @@ package jsyntaxpane;
 import java.awt.event.ItemEvent;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Map;
@@ -47,7 +42,6 @@ import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.GutterMarkers.Marker;
 import jsyntaxpane.components.GutterMarkers.Shape;
 import jsyntaxpane.lexers.RuleLexer;
-import jsyntaxpane.util.Configuration;
 
 public class SyntaxTester extends javax.swing.JFrame {
 

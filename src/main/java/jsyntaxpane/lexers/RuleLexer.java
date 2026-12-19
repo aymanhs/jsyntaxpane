@@ -22,7 +22,6 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import javax.swing.text.Segment;
 import jsyntaxpane.LineLexer;
 import jsyntaxpane.Token;
 import jsyntaxpane.TokenType;

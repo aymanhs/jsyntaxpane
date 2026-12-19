@@ -13,9 +13,7 @@
  */
 package jsyntaxpane.actions.gui;
 
-import java.awt.Dimension;
 import java.awt.FontMetrics;
-import java.awt.GraphicsConfiguration;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Window;

@@ -10,7 +10,6 @@ import javax.swing.SwingUtilities;
 import jsyntaxpane.actions.ActionUtils;
 import jsyntaxpane.actions.CompletionAction;
 import jsyntaxpane.actions.gui.CompletionPopup;
-import jsyntaxpane.completion.KeywordCompletionProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

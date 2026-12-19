@@ -17,8 +17,6 @@ import java.awt.Component;
 import java.awt.Frame;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
-import java.awt.geom.Point2D;
-import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
