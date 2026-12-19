@@ -1,0 +1,38 @@
+RuleLexer vs JFlex benchmark
+Captured: 2026-12-19 13:56 +0300
+Commit: 7c836ec
+Host: AymansHP; Linux 6.18.58.1-microsoft-standard-WSL2
+CPU: 13th Gen Intel(R) Core(TM) i5-1335U (12 logical)
+Memory: 3.7Gi
+Power: AC
+
+== run 1 ==
+Java 21.0.13.1; max heap 384 MiB
+Java-like rules versus bundled JFlex Java; grammars and token counts differ.
+rules   1000 lines    7295 tokens  full    3.16/   4.98  insert    0.61/   1.42  remove    0.62/   1.52
+JFlex   1000 lines    7193 tokens  full    1.17/   9.38  insert    0.38/   1.88  remove    0.41/   1.39
+rules  10000 lines   79295 tokens  full    8.33/  15.51  insert    0.93/   1.10  remove    0.89/   0.94
+JFlex  10000 lines   79193 tokens  full    5.66/  14.60  insert    1.62/   3.45  remove    1.57/   3.04
+rules  50000 lines  399295 tokens  full   31.40/  58.94  insert    4.32/  27.15  remove    3.78/  26.70
+JFlex  50000 lines  399193 tokens  full   12.47/  48.85  insert    6.06/  21.43  remove    5.77/  13.33
+
+== run 2 ==
+Java 21.0.13.1; max heap 384 MiB
+Java-like rules versus bundled JFlex Java; grammars and token counts differ.
+rules   1000 lines    7295 tokens  full    2.61/   4.38  insert    1.04/   1.40  remove    0.48/   1.37
+JFlex   1000 lines    7193 tokens  full    0.41/   8.94  insert    0.30/   0.43  remove    0.19/   0.55
+rules  10000 lines   79295 tokens  full    5.79/  12.28  insert    0.75/   1.10  remove    0.74/   0.91
+JFlex  10000 lines   79193 tokens  full    3.71/  15.60  insert    1.12/   2.50  remove    1.08/   2.53
+rules  50000 lines  399295 tokens  full   33.58/  64.97  insert    3.29/   6.95  remove    5.87/  17.47
+JFlex  50000 lines  399193 tokens  full   12.23/  28.81  insert    3.05/  17.55  remove    3.23/  24.29
+
+== run 3 ==
+Java 21.0.13.1; max heap 384 MiB
+Java-like rules versus bundled JFlex Java; grammars and token counts differ.
+rules   1000 lines    7295 tokens  full    1.76/   3.49  insert    0.82/   1.07  remove    0.80/   1.05
+JFlex   1000 lines    7193 tokens  full    1.63/   9.68  insert    0.27/   0.54  remove    0.21/   0.53
+rules  10000 lines   79295 tokens  full    7.52/  16.81  insert    1.17/   3.19  remove    1.14/   1.51
+JFlex  10000 lines   79193 tokens  full    5.48/  13.12  insert    1.63/   1.92  remove    1.56/   2.02
+rules  50000 lines  399295 tokens  full   30.57/  49.50  insert    3.98/  15.75  remove    7.54/  30.80
+JFlex  50000 lines  399193 tokens  full   20.77/  28.29  insert    3.39/  13.33  remove    3.05/  17.35
+
