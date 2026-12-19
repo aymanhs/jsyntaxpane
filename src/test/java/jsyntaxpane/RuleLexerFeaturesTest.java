@@ -225,8 +225,6 @@ public class RuleLexerFeaturesTest {
     @Test
     public void kitsFindTheirGrammarByNameConvention() throws Exception {
         assertEquals("demo", DefaultSyntaxKit.syntaxName(DemoSyntaxKit.class));
-        assertEquals("dosbatch", DefaultSyntaxKit.syntaxName(jsyntaxpane.syntaxkits.DOSBatchSyntaxKit.class));
-        assertEquals("cpp", DefaultSyntaxKit.syntaxName(jsyntaxpane.syntaxkits.CppSyntaxKit.class));
         SyntaxDocument doc = (SyntaxDocument) new DemoSyntaxKit().createDefaultDocument();
         doc.insertString(0, "let x", null);
         assertEquals(TokenType.KEYWORD, doc.getTokenAt(0).type());

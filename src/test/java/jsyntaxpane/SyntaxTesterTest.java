@@ -19,8 +19,6 @@ import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.LineNumbersRuler;
 import jsyntaxpane.actions.CaretMonitor;
 import jsyntaxpane.lexers.RuleLexer;
-import jsyntaxpane.syntaxkits.JavaSyntaxKit;
-import jsyntaxpane.syntaxkits.SqlSyntaxKit;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
@@ -88,7 +86,7 @@ public class SyntaxTesterTest {
     public void changingOneEditorDoesNotBreakAnotherUsingTheSameKit() throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "A display is required to initialize the editor kit");
         SwingUtilities.invokeAndWait(() -> {
-            JavaSyntaxKit kit = new JavaSyntaxKit();
+            DefaultSyntaxKit kit = new DefaultSyntaxKit("java");
             JEditorPane first = new JEditorPane();
             JEditorPane second = new JEditorPane();
             new JScrollPane(first);
@@ -146,7 +144,7 @@ public class SyntaxTesterTest {
 
                 editor.setText("SELECT * FROM example");
                 languages.setSelectedItem("text/sql");
-                assertTrue(editor.getEditorKit() instanceof SqlSyntaxKit);
+                assertEquals("text/sql", ((DefaultSyntaxKit) editor.getEditorKit()).getContentType());
                 assertEquals("SELECT * FROM example", editor.getText());
                 SyntaxDocument document = (SyntaxDocument) editor.getDocument();
                 assertEquals(TokenType.KEYWORD, document.getTokenAt(1).type());
@@ -180,7 +178,7 @@ public class SyntaxTesterTest {
                 assertEquals(text, editor.getText());
                 assertInstanceOf(RuleLexer.class, ((SyntaxDocument) editor.getDocument()).lexer);
                 languages.setSelectedItem("text/java");
-                assertInstanceOf(JavaSyntaxKit.class, editor.getEditorKit());
+                assertEquals("text/java", ((DefaultSyntaxKit) editor.getEditorKit()).getContentType());
                 assertEquals(text, editor.getText());
                 assertEquals(TokenType.KEYWORD,
                         ((SyntaxDocument) editor.getDocument()).getTokenAt(text.indexOf("public")).type());

@@ -1,0 +1,5 @@
+language "Plain text"
+initial CODE
+
+state CODE:
+    otherwise -> skip

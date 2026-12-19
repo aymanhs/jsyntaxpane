@@ -100,6 +100,9 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	private static Boolean initialized = false;
 	private static String MENU_MASK_STRING = "control ";
 	private final Lexer lexer;
+	/** Grammar name when the kit is configured by grammar rather than by class, else null */
+	private final String syntax;
+	private final String contentType;
 	private static final Logger LOG = Logger.getLogger(DefaultSyntaxKit.class.getName());
 	private final Map<JEditorPane, List<SyntaxComponent>> editorComponents =
 		new WeakHashMap<JEditorPane, List<SyntaxComponent>>();
@@ -109,6 +112,8 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	 * Main Configuration of SyntaxPane EditorKits
 	 */
 	private static Map<Class<? extends DefaultSyntaxKit>, Configuration> CONFIGS;
+	private static final Map<String, Configuration> SYNTAX_CONFIGS = new HashMap<String, Configuration>();
+	private static final Set<String> COMPLETIONS_REGISTERED = new HashSet<String>();
 
     private static final String PLATFORM_KEY;
 
@@ -140,6 +145,8 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	public DefaultSyntaxKit(Lexer lexer) {
 		super();
 		this.lexer = lexer;
+		this.syntax = null;
+		this.contentType = contentTypeOf(getClass());
 	}
 
 	/**
@@ -152,7 +159,10 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	 * @throws IllegalArgumentException if the grammar does not exist
 	 */
 	public DefaultSyntaxKit(String syntaxName) {
-		this(RuleLexer.bundled(syntaxName).newLexer());
+		super();
+		this.lexer = RuleLexer.bundled(syntaxName).newLexer();
+		this.syntax = syntaxName;
+		this.contentType = "text/" + syntaxName;
 	}
 
 	/**
@@ -164,7 +174,15 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	 */
 	protected DefaultSyntaxKit() {
 		super();
-		this.lexer = RuleLexer.bundled(syntaxName(getClass())).newLexer();
+		if (getClass().getClassLoader() instanceof TypeLoader tl) {
+			this.syntax = tl.syntax;
+			this.contentType = tl.type;
+			this.lexer = tl.definition().newLexer();
+		} else {
+			this.syntax = null;
+			this.contentType = contentTypeOf(getClass());
+			this.lexer = RuleLexer.bundled(syntaxName(getClass())).newLexer();
+		}
 	}
 
 	/**
@@ -635,8 +653,12 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		Properties kitsForTypes = JarServiceProvider.readProperties("jsyntaxpane/kitsfortypes");
 		for (Map.Entry<Object, Object> e : kitsForTypes.entrySet()) {
 			String type = e.getKey().toString();
-			String className = e.getValue().toString();
-			registerContentType(type, className);
+			String value = e.getValue().toString();
+			if (value.indexOf('.') < 0) {
+				registerSyntax(type, value, null);
+			} else {
+				registerContentType(type, value);
+			}
 		}
 		initialized = true;
 		// bundled example completions; applications can change them with CompletionProviders
@@ -644,7 +666,70 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	}
 
 	/**
-	 * Registers the given content type to use the given class name as its kit
+	 * Registers a content type that uses the bundled grammar {@code jsyntaxpane/<syntaxName>.syntax},
+	 * for example {@code registerSyntax("text/python", "python")}. No kit class is needed.
+	 *
+	 * @throws IllegalArgumentException if the grammar does not exist
+	 */
+	public static void registerSyntax(String type, String syntaxName) {
+		registerSyntax(type, syntaxName, RuleLexer.bundled(syntaxName));
+	}
+
+	/**
+	 * Registers a content type that uses a grammar of your own, for example
+	 * {@code registerSyntax("text/mine", "mine", RuleLexer.read(reader))}. The name selects the
+	 * configuration ({@code META-INF/services/jsyntaxpane/syntaxkits/<name>syntaxkit/config.properties}).
+	 */
+	public static void registerSyntax(String type, String syntaxName, RuleLexer.Definition definition) {
+		JEditorPane.registerEditorKitForContentType(type, jsyntaxpane.syntaxkits.GrammarKit.class.getName(),
+			new TypeLoader(type, syntaxName, definition));
+		CONTENT_TYPES.add(type);
+	}
+
+	/**
+	 * JEditorPane creates a kit from a class name and gives it nothing else, so one copy of
+	 * GrammarKit is defined per content type by its own loader, which carries the grammar.
+	 */
+	private static final class TypeLoader extends ClassLoader {
+		private static final String KIT = jsyntaxpane.syntaxkits.GrammarKit.class.getName();
+		final String type;
+		final String syntax;
+		private final RuleLexer.Definition given;
+
+		TypeLoader(String type, String syntax, RuleLexer.Definition definition) {
+			super(DefaultSyntaxKit.class.getClassLoader());
+			this.type = type;
+			this.syntax = syntax;
+			this.given = definition;
+		}
+
+		RuleLexer.Definition definition() {
+			return given != null ? given : RuleLexer.bundled(syntax);
+		}
+
+		@Override
+		protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+			if (!name.equals(KIT)) {
+				return super.loadClass(name, resolve);
+			}
+			synchronized (getClassLoadingLock(name)) {
+				Class<?> c = findLoadedClass(name);
+				if (c == null) {
+					try (java.io.InputStream in = jsyntaxpane.syntaxkits.GrammarKit.class
+							.getResourceAsStream("GrammarKit.class")) {
+						byte[] bytes = in.readAllBytes();
+						c = defineClass(name, bytes, 0, bytes.length);
+					} catch (IOException ex) {
+						throw new ClassNotFoundException(name, ex);
+					}
+				}
+				return c;
+			}
+		}
+	}
+
+	/**
+	 * Registers the given content type to use the given class name as its kit.
 	 * When this is called, an entry is added into the private HashMap of the
 	 * registered editors kits.  This is needed so that the SyntaxPane library
 	 * has it's own registration of all the EditorKits
@@ -723,7 +808,36 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	 * Gets the configuration for this Object
 	 */
 	public Configuration getConfig() {
-		return getConfig(this.getClass());
+		if (syntax == null) {
+			return getConfig(this.getClass());
+		}
+		Configuration config = getConfig(syntax);
+		synchronized (DefaultSyntaxKit.class) {
+			if (COMPLETIONS_REGISTERED.add(contentType)) {
+				CompletionProviders.registerFromConfig(contentType, config);
+			}
+		}
+		return config;
+	}
+
+	/**
+	 * Returns the Configuration for a grammar: the default configuration, overridden by
+	 * {@code META-INF/services/jsyntaxpane/syntaxkits/<name>syntaxkit/config.properties}. A
+	 * {@code Extends = other} property in that file makes {@code other}'s configuration the parent
+	 * instead (C++ extends C, Groovy extends Java).
+	 */
+	public static synchronized Configuration getConfig(String syntaxName) {
+		Configuration config = SYNTAX_CONFIGS.get(syntaxName);
+		if (config == null) {
+			String path = "jsyntaxpane/syntaxkits/" + syntaxName.toLowerCase(Locale.ROOT) + "syntaxkit";
+			Properties p = JarServiceProvider.readProperties(path + "/config", Locale.getDefault());
+			String parentName = p.getProperty("Extends");
+			Configuration parent = parentName == null ? getConfig(DefaultSyntaxKit.class) : getConfig(parentName.trim());
+			config = new Configuration(path, syntaxName + "SyntaxKit", parent);
+			config.putAll(p);
+			SYNTAX_CONFIGS.put(syntaxName, config);
+		}
+		return config;
 	}
 
 	/**
@@ -775,7 +889,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 
 	@Override
 	public String getContentType() {
-		return contentTypeOf(getClass());
+		return contentType;
 	}
 
 	private static String contentTypeOf(Class<?> kit) {

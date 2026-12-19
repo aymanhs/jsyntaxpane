@@ -642,7 +642,7 @@ public class EditorRenderingTest {
     public void rainbowBracketsColorByNestingDepth() throws Exception {
         javax.swing.SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
-            Configuration cfg = DefaultSyntaxKit.getConfig(jsyntaxpane.syntaxkits.JavaSyntaxKit.class);
+            Configuration cfg = DefaultSyntaxKit.getConfig("java");
             cfg.put("RainbowBrackets", "true");
             try {
                 javax.swing.JEditorPane editor = new javax.swing.JEditorPane();

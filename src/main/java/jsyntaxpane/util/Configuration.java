@@ -44,7 +44,9 @@ public class Configuration implements Map<String, String> {
     /**
      * Our Class for the configuration
      */
-    Class<?> clazz;
+    String classPath;
+    String simpleName;
+    String description;
     /**
      * The properties we have, excluding the parents defaults
      */
@@ -67,8 +69,24 @@ public class Configuration implements Map<String, String> {
      * @param theClass
      */
     public Configuration(Class<?> theClass) {
+        this(theClass.getName().replace(".", "/").toLowerCase(), theClass.getSimpleName(), theClass.toString());
+    }
+
+    /**
+     * Creates a Configuration that is not tied to a class, for example one per grammar name.
+     * {@code ${class_path}} is replaced by {@code classPath} and {@code ${class_simpleName}}
+     * by {@code simpleName}.
+     */
+    public Configuration(String classPath, String simpleName, Configuration parent) {
+        this(classPath, simpleName, classPath);
+        this.parent = parent;
+    }
+
+    private Configuration(String classPath, String simpleName, String description) {
         super();
-        this.clazz = theClass;
+        this.classPath = classPath;
+        this.simpleName = simpleName;
+        this.description = description;
     }
 
     /**
@@ -100,9 +118,9 @@ public class Configuration implements Map<String, String> {
                 String p_key = m.group(1);
                 String p_value = getString(p_key);
                 if (p_key.equals("class_path")) {
-                    p_value = clazz.getName().replace(".", "/").toLowerCase();
+                    p_value = classPath;
                 } else if (p_key.equals("class_simpleName")) {
-                    p_value = clazz.getSimpleName();
+                    p_value = simpleName;
                 } else {
                     p_value = getString(p_key);
                     if (p_value == null) {
@@ -324,7 +342,7 @@ public class Configuration implements Map<String, String> {
 
     @Override
     public String toString() {
-        return "Configuration " + clazz + " for " + parent;
+        return "Configuration " + description + " for " + parent;
     }
 
     /**

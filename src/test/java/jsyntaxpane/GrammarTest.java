@@ -6,6 +6,7 @@
 package jsyntaxpane;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -163,5 +164,42 @@ public class GrammarTest {
         javax.swing.text.Document doc = kit.createDefaultDocument();
         assertTrue(doc instanceof SyntaxDocument);
         assertThrows(IllegalArgumentException.class, () -> new DefaultSyntaxKit("no-such-grammar"));
+    }
+
+    @Test
+    public void contentTypesMapToGrammarsWithoutKitClasses() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless());
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            javax.swing.JEditorPane editor = new javax.swing.JEditorPane();
+            editor.setContentType("text/cpp");
+            DefaultSyntaxKit cpp = (DefaultSyntaxKit) editor.getEditorKit();
+            assertEquals("text/cpp", cpp.getContentType());
+            assertEquals("jsyntaxpane.syntaxkits.GrammarKit", cpp.getClass().getName());
+            // C++ inherits C's configuration through "Extends"
+            assertEquals(DefaultSyntaxKit.getConfig("c").getString("Style.KEYWORD"),
+                    cpp.getConfig().getString("Style.KEYWORD"));
+            editor.setContentType("text/js");
+            assertEquals("text/js", editor.getContentType());
+            editor.setContentType("text/python");
+            assertNotEquals(cpp.getClass(), editor.getEditorKit().getClass());
+            editor.setText("def f(): pass");
+            assertEquals(TokenType.KEYWORD, ((SyntaxDocument) editor.getDocument()).getTokenAt(0).type());
+        });
+    }
+
+    @Test
+    public void userGrammarRegistersByContentType() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless());
+        RuleLexer.Definition mine = RuleLexer.read(new java.io.StringReader(
+                "state CODE:\n  word \"let\" -> KEYWORD\n  otherwise -> skip\n"));
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.registerSyntax("text/mine", "mine", mine);
+            javax.swing.JEditorPane editor = new javax.swing.JEditorPane();
+            editor.setContentType("text/mine");
+            editor.setText("let");
+            assertEquals(TokenType.KEYWORD, ((SyntaxDocument) editor.getDocument()).getTokenAt(0).type());
+            assertTrue(java.util.Arrays.asList(DefaultSyntaxKit.getContentTypes()).contains("text/mine"));
+        });
     }
 }

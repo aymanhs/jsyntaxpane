@@ -47,7 +47,6 @@ import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.GutterMarkers.Marker;
 import jsyntaxpane.components.GutterMarkers.Shape;
 import jsyntaxpane.lexers.RuleLexer;
-import jsyntaxpane.syntaxkits.JavaSyntaxKit;
 import jsyntaxpane.util.Configuration;
 
 public class SyntaxTester extends javax.swing.JFrame {
@@ -166,7 +165,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 
 		@Override
 		public Configuration getConfig() {
-			return DefaultSyntaxKit.getConfig(JavaSyntaxKit.class);
+			return DefaultSyntaxKit.getConfig("java");
 		}
 
 		private static RuleLexer.Definition loadDefinition() {

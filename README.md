@@ -135,7 +135,7 @@ DefaultSyntaxKit.initKit();
 Configuration all = DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class); // every kit
 all.put("Zoom.Enabled", "false");
 all.put("DefaultFont", "Consolas-PLAIN-14");
-DefaultSyntaxKit.getConfig(JavaSyntaxKit.class).put("RightMarginColumn", "100");
+DefaultSyntaxKit.getConfig("java").put("RightMarginColumn", "100");
 ```
 
 | Key | Default | |
@@ -234,15 +234,15 @@ lines an edit can affect (`IncrementalLexingTest` is where to check the conditio
 Most languages need no Java at all, see *Rule-based lexers* below. To make a kit a content type,
 register it in `kitsfortypes.properties` (or the same file of your own JAR).
 
-A kit needs no class of its own per language: `new DefaultSyntaxKit("python")` is a kit for the
-bundled `python.syntax`, and `new DefaultSyntaxKit(RuleLexer.read(reader).newLexer())` one for a
-grammar of yours, installed with `editor.setEditorKit(kit)` or
-`editor.setEditorKitForContentType("text/mine", kit)`. The `XxxSyntaxKit` classes of the bundled
-languages exist only because `JEditorPane.setContentType` creates a kit from a class name and
-tells it nothing else; they are all `super()` and find their grammar by name
-(`PythonSyntaxKit` uses `jsyntaxpane/python.syntax`).
-
-Tokens can also carry a language-specific `short` kind and a byte of symbol
+There is no class per language. `kitsfortypes.properties` maps a content type to a grammar name
+(`text/java=java`; a value with dots is a class name of your own). `new DefaultSyntaxKit("python")`
+is a kit for the bundled `python.syntax`. To add a content type:
+`DefaultSyntaxKit.registerSyntax("text/mine", "mine", RuleLexer.read(reader))`, then
+`editor.setContentType("text/mine")`. (`JEditorPane` creates kits from a class name and tells them
+nothing else, so each type gets its own copy of the tiny `GrammarKit` class from its own class loader,
+which carries the grammar.) Per-language settings are in
+`META-INF/services/jsyntaxpane/syntaxkits/<name>syntaxkit/config.properties`;
+`Extends = java` there makes another language's settings the parent (C++ extends C).
 hints. Existing constructors set both to zero. A lexer can combine the
 `Token.SYMBOL_DEFINITION`, `SYMBOL_REFERENCE`, `SYMBOL_FUNCTION`, and
 `SYMBOL_CLASS` flags; the remaining four bits are available to applications.
@@ -336,11 +336,9 @@ pops the balanced state. Strings and comments pushed inside it keep their own
 state, so their braces don't alter its depth. Mark paired delimiters separately
 with `pair` for the editor's matching-bracket actions.
 
-**Kits and file names.** A kit class that calls the no-argument `super()` of `DefaultSyntaxKit` gets
-its lexer from the bundled grammar named after the class: `PythonSyntaxKit` reads
-`jsyntaxpane/python.syntax`, `DOSBatchSyntaxKit` reads `jsyntaxpane/dosbatch.syntax`
-(the class name without `SyntaxKit`, in lower case; `DefaultSyntaxKit.syntaxName(Class)` gives it).
-`RuleLexer.bundled("python")` returns the shared definition. Imports use the same files.
+**Kits and file names.** A custom kit class that calls the no-argument `super()` of `DefaultSyntaxKit`
+gets its lexer from the bundled grammar named after the class (`PythonSyntaxKit` reads
+`jsyntaxpane/python.syntax`; `DefaultSyntaxKit.syntaxName(Class)` gives the name). `RuleLexer.bundled("python")` returns the shared definition. Imports use the same files.
 
 **Identifier characters.** `word` and `words` match whole identifiers: Unicode letters, digits,
 combining marks and `_`. A grammar adds more with `identchars "$"` (Java, JavaScript) or

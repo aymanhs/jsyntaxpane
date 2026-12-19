@@ -11,7 +11,6 @@ import jsyntaxpane.SyntaxDocument;
 import jsyntaxpane.SyntaxTester;
 import jsyntaxpane.TokenType;
 import jsyntaxpane.actions.DefaultSyntaxAction;
-import jsyntaxpane.syntaxkits.JavaSyntaxKit;
 import jsyntaxpane.util.JarServiceProvider;
 
 public class ModuleSmoke {
@@ -32,7 +31,7 @@ public class ModuleSmoke {
             new JScrollPane(editor);
             editor.setContentType("text/java");
             editor.setText("public class Example {}");
-            if (!(editor.getEditorKit() instanceof JavaSyntaxKit)
+            if (!("text/java".equals(((DefaultSyntaxKit) editor.getEditorKit()).getContentType()))
                     || ((SyntaxDocument) editor.getDocument()).getTokenAt(0).type() != TokenType.KEYWORD) {
                 throw new AssertionError("Java kit or lexer failed");
             }
