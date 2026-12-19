@@ -202,4 +202,15 @@ public class GrammarTest {
             assertTrue(java.util.Arrays.asList(DefaultSyntaxKit.getContentTypes()).contains("text/mine"));
         });
     }
+
+    @Test
+    public void playgroundTemplateIsAValidGrammar() throws Exception {
+        RuleLexer.Definition definition = RuleLexer.read(new java.io.StringReader(GrammarPlayground.TEMPLATE));
+        String text = "if x 1.5 # hi";
+        List<Token> tokens = new ArrayList<>();
+        definition.newLexer().parse(new Segment(text.toCharArray(), 0, text.length()), 0, tokens);
+        assertEquals(TokenType.KEYWORD, tokens.get(0).type());
+        assertTrue(tokens.stream().anyMatch(t -> t.type() == TokenType.NUMBER));
+        assertEquals(TokenType.COMMENT, tokens.get(tokens.size() - 1).type());
+    }
 }

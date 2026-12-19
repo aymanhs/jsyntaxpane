@@ -3,6 +3,7 @@ Version 3.0.0
     * Grammars follow the languages instead of the old lexers: interpolations (${} in Groovy/Scala/Kotlin/JavaScript templates, {} in Python f-strings, #{} in Ruby) are highlighted as code, Ruby heredocs/%-literals/regex, Lua long brackets, Python and Rust nested constructs, XML tags and attributes across lines, DOCTYPE subsets, XPath operator words only after a value, TypeScript regex versus division, JavaDoc/ScalaDoc/Groovydoc tags (COMMENT2).
     * RuleLexer gains include, captured state arguments (push NAME(1,2), ${n}, ^n to pass the current state's own), switch, import (embed another grammar), ignorecase, identchars, after/unless after conditions on the previous token's type or kind, and eol rules; adjacent text of one type is emitted as one token per line.
     * No class per language: all XxxSyntaxKit classes are removed (breaking). kitsfortypes.properties maps content types to grammar names, DefaultSyntaxKit(String) and DefaultSyntaxKit.registerSyntax(type, name[, definition]) need no class, configuration is per grammar name (DefaultSyntaxKit.getConfig("java"); `Extends = java` in config.properties replaces class inheritance), and plain text is plain.syntax.
+    * SyntaxTester gets a Grammar button: a live editor for .syntax grammars (starts from the current language or a template) that re-highlights the main editor as you type; README has an Adding a language section.
     * New kit for .syntax files (text/syntax). GrammarTest states what each grammar must produce.
 
 Version 2.2.0

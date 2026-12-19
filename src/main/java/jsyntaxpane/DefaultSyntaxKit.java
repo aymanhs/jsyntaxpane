@@ -892,6 +892,11 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		return contentType;
 	}
 
+	/** Name of the grammar this kit was created for, or null when it was built from a lexer or class. */
+	public String getSyntaxName() {
+		return syntax;
+	}
+
 	private static String contentTypeOf(Class<?> kit) {
 		return "text/" + kit.getSimpleName().replace("SyntaxKit", "").toLowerCase();
 	}

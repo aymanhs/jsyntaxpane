@@ -66,6 +66,25 @@ public class SyntaxTester extends javax.swing.JFrame {
 	private javax.swing.JToggleButton rainbowToggle;
 	private JButton keysButton;
 	private CaretMonitor caretMonitor;
+	private JButton grammarButton;
+	private GrammarPlayground playground;
+
+	/** The button that opens the live grammar editor for the current language. */
+	private JButton grammarButton() {
+		if (grammarButton == null) {
+			grammarButton = new JButton("Grammar");
+			grammarButton.setFocusable(false);
+			grammarButton.setToolTipText("Edit the grammar of this language, or write a new one, and see changes live");
+			grammarButton.addActionListener(e -> {
+				if (playground == null || !playground.isDisplayable()) {
+					playground = new GrammarPlayground(jEdtTest);
+				}
+				playground.setVisible(true);
+				playground.toFront();
+			});
+		}
+		return grammarButton;
+	}
 
 	/** Creates new form Tester */
 	public SyntaxTester() {
@@ -434,6 +453,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 			jToolBar1.add(wrapToggle);
 			jToolBar1.add(rainbowToggle);
 			jToolBar1.add(keysButton);
+			jToolBar1.add(grammarButton());
 			updateHotkeyHints();
 			jToolBar1.validate();
 			try {

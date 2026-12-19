@@ -261,6 +261,53 @@ uses the base style. Dark styles overlay light styles, including kind styles.
 Equality and ordering include kind but ignore the pair value and symbol hints.
 Bundled lexers do not yet emit symbol hints or provide definition navigation.
 
+### Adding a language
+
+No Java class is needed, just a grammar. Save this as `example.syntax` and adapt it:
+
+```text
+language "Example"
+initial CODE
+
+# Rules are tried in order at the current position; the first match wins.
+state CODE:
+  /[ \t]+/ -> skip
+  "#" -> COMMENT, push LINE_COMMENT
+  "\"" -> STRING, push STRING
+  words "if else while return function" -> KEYWORD
+  /[A-Za-z_]\w*/ -> IDENTIFIER
+  /[0-9]+(?:\.[0-9]+)?/ -> NUMBER
+  "{" -> OPERATOR, pair 1
+  "}" -> OPERATOR, pair -1
+  otherwise -> OPERATOR
+
+state LINE_COMMENT:
+  otherwise -> COMMENT
+  eol -> pop
+
+state STRING:
+  "\"" -> STRING, pop
+  /\\./ -> STRING2
+  otherwise -> STRING
+```
+
+Register it and use it as a content type:
+
+```java
+DefaultSyntaxKit.initKit();
+try (Reader reader = Files.newBufferedReader(Path.of("example.syntax"), StandardCharsets.UTF_8)) {
+    DefaultSyntaxKit.registerSyntax("text/example", "example", RuleLexer.read(reader));
+}
+editor.setContentType("text/example");
+```
+
+To ship it in your own JAR instead, put the file at `jsyntaxpane/<name>.syntax` and add
+`text/example=example` to `META-INF/services/jsyntaxpane/kitsfortypes.properties`.
+
+To see changes live, run the `SyntaxTester` demo and press **Grammar**: it opens the grammar of the
+current language (or a template) in an editor, re-highlights the main editor as you type, and shows
+syntax errors under the text. **Open...** and **Save...** load and store `.syntax` files.
+
 ### Rule-based lexers
 
 For custom languages, `jsyntaxpane.lexers.RuleLexer` can read an ordered
