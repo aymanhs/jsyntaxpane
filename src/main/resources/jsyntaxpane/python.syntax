@@ -1,0 +1,113 @@
+# Python. Rules are tried in order. Strings, with their r/u/b/f prefixes, end at the end of the
+# line unless it is continued with a backslash, except triple-quoted ones.
+language "Python"
+initial CODE
+kind "cont" = 1
+
+state CODE:
+  /[ \t\f]+/ -> skip
+  /#.*/ -> COMMENT
+  # soft keywords: only when the rest of the line looks like a match/case/type statement
+  /(?:match|case)(?=[ \t]+[^\r\n:]+:)/ -> KEYWORD
+  /type(?=[ \t]+[\p{L}_][\p{L}\p{Nd}_]*[ \t]*=)/ -> KEYWORD
+  words "and as assert async await break class continue def del elif else except exec finally for from" -> KEYWORD
+  words "global if import in is lambda not nonlocal or pass print self raise return try while with yield" -> KEYWORD
+  words "yield Ellipsis False None NotImplemented True __import__ __name__ abs apply bool buffer callable" -> TYPE
+  words "chr classmethod cmp coerce compile complex delattr dict dir divmod enumerate eval execfile file" -> TYPE
+  words "filter float frozenset getattr globals hasattr hash help hex id input int intern isinstance" -> TYPE
+  words "issubclass iter len list locals long map max min object oct open ord pow property range raw_input" -> TYPE
+  words "reduce reload repr reversed round set setattr slice sorted staticmethod str sum super tuple type" -> TYPE
+  words "unichr unicode vars xrange zip" -> TYPE
+  # numbers before operators: .5 is a number, not a dot and a 5
+  /(?:0[xX]_?[0-9a-fA-F][0-9a-fA-F_]*|0[oO]_?[0-7][0-7_]*|0[bB]_?[01][01_]*|(?:[0-9][0-9_]*\.(?:[0-9][0-9_]*)?|\.[0-9][0-9_]*|[0-9][0-9_]*)(?:[eE][+-]?[0-9][0-9_]*)?)[jJlLfF]?/ -> NUMBER
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2
+  /\.\.\.|\*\*=|\/\/=|>>=|<<=|:=|->|@=|\*\*|\/\/|<<|>>|<=|>=|==|!=|<>|[+\-*\/%&|^]=|[+\-*\/%&|^~<>@,:.`=;]/ -> OPERATOR
+  # strings: the prefix is part of the opening quotes
+  # f-strings: the {expressions} inside are code
+  /(?:[fF][rR]?|[rR][fF])"""/ -> STRING, push FML_STRING
+  /(?:[fF][rR]?|[rR][fF])"/ -> STRING, push FSTRING
+  /(?:[fF][rR]?|[rR][fF])'''/ -> STRING, push FSQML_STRING
+  /(?:[fF][rR]?|[rR][fF])'/ -> STRING, push FSQSTRING
+  /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?"""/ -> STRING, push ML_STRING
+  /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?"/ -> STRING, push STRING
+  /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?'''/ -> STRING, push SQML_STRING
+  /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?'/ -> STRING, push SQSTRING
+  /[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER
+  /[$?]/ -> ERROR
+  otherwise -> skip
+
+state STRING:
+  /\\./ -> STRING
+  /\\$/ -> STRING, kind "cont"
+  "\"" -> STRING, pop
+  otherwise -> STRING
+  eol -> pop, unless after kind "cont"
+
+state SQSTRING:
+  /\\./ -> STRING
+  /\\$/ -> STRING, kind "cont"
+  "'" -> STRING, pop
+  otherwise -> STRING
+  eol -> pop, unless after kind "cont"
+
+state ML_STRING:
+  /\\./ -> STRING
+  "\"\"\"" -> STRING, pop
+  otherwise -> STRING
+
+state SQML_STRING:
+  /\\./ -> STRING
+  "'''" -> STRING, pop
+  otherwise -> STRING
+
+# --- f-strings: like the plain string states, plus {expression} parts that are code ---
+state FSTRING:
+  /\{\{|\}\}/ -> STRING
+  "{" -> STRING2, push FEXPR
+  include STRING
+
+state FSQSTRING:
+  /\{\{|\}\}/ -> STRING
+  "{" -> STRING2, push FEXPR
+  include SQSTRING
+
+state FML_STRING:
+  /\{\{|\}\}/ -> STRING
+  "{" -> STRING2, push FEXPR_ML
+  include ML_STRING
+
+state FSQML_STRING:
+  /\{\{|\}\}/ -> STRING
+  "{" -> STRING2, push FEXPR_ML
+  include SQML_STRING
+
+# An expression ends at its closing brace; braces of dict/set literals inside it have their own
+# states. One-line f-strings cannot outlive their line, triple-quoted ones can.
+state FEXPR:
+  eol -> pop
+  "{" -> OPERATOR, pair 3, push BRACES
+  include FEXPR_END
+
+state BRACES:
+  eol -> pop
+  "{" -> OPERATOR, pair 3, push BRACES
+  "}" -> OPERATOR, pair -3, pop
+  include CODE
+
+state FEXPR_ML:
+  "{" -> OPERATOR, pair 3, push BRACES_ML
+  include FEXPR_END
+
+state BRACES_ML:
+  "{" -> OPERATOR, pair 3, push BRACES_ML
+  "}" -> OPERATOR, pair -3, pop
+  include CODE
+
+state FEXPR_END:
+  "}" -> STRING2, pop
+  include CODE

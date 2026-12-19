@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class LexerParityTest {
     /** Languages whose rule grammar must match their JFlex lexer on the committed sample. */
-    private static final List<String> MIGRATED = List.of("rust", "sql");
+    private static final List<String> MIGRATED = List.of("rust", "sql", "python");
 
     @Test
     public void samplesMatchJFlex() throws Exception {
@@ -50,6 +50,8 @@ public class LexerParityTest {
             walk.filter(p -> p.toString().endsWith("." + ext)).filter(Files::isRegularFile)
                     .filter(p -> p.toFile().length() < 400_000).limit(limit).forEach(files::add);
         }
+        String ignoreRegex = System.getProperty("parity.ignore");
+        java.util.regex.Pattern ignore = ignoreRegex == null ? null : java.util.regex.Pattern.compile(ignoreRegex);
         LexerParity.Result total = new LexerParity.Result(0, 0, new ArrayList<>());
         List<String> worst = new ArrayList<>();
         int skipped = 0;
@@ -61,17 +63,18 @@ public class LexerParityTest {
                 skipped++;
                 continue;
             }
-            LexerParity.Result result = LexerParity.compare(lang, text);
+            LexerParity.Result result = LexerParity.compare(lang, text, ignore);
             total = new LexerParity.Result(total.chars() + result.chars(), total.differing() + result.differing(),
-                    total.diffs());
+                    total.diffs(), total.ignored() + result.ignored());
             if (result.differing() > 0) {
                 worst.add(String.format("%7d %6.2f%%  %s  first: %s", result.differing(), 100 * result.fraction(),
                         file, result.diffs().get(0)));
             }
         }
         worst.sort(Comparator.reverseOrder());
-        System.out.printf("%nParity for %s: %d files (%d unreadable), %d chars, %d differ (%.4f%%), %d files differ%n",
-                lang, files.size(), skipped, total.chars(), total.differing(), 100 * total.fraction(), worst.size());
+        System.out.printf("%nParity for %s: %d files (%d unreadable), %d chars, %d differ (%.4f%%), %d ignored, %d files differ%n",
+                lang, files.size(), skipped, total.chars(), total.differing(), 100 * total.fraction(), total.ignored(),
+                worst.size());
         worst.stream().limit(show).forEach(System.out::println);
     }
 }

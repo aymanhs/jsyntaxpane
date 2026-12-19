@@ -145,7 +145,8 @@ final class RuleLexerParser {
                 if (state == null) {
                     throw new IllegalArgumentException("Rule before first state");
                 }
-                if (c.take("include")) {
+                boolean eol = c.take("eol");
+                if (!eol && c.take("include")) {
                     state.include(qualify(c.qualified(), prefix, aliasInitial));
                     c.end();
                     continue;
@@ -153,7 +154,9 @@ final class RuleLexerParser {
                 String form;
                 String expression = null;
                 boolean ignoreCase = false;
-                if (c.take("otherwise")) {
+                if (eol) {
+                    form = "eol";
+                } else if (c.take("otherwise")) {
                     form = "otherwise";
                 } else if (c.take("words")) {
                     form = "words";
@@ -178,19 +181,22 @@ final class RuleLexerParser {
                     state.popRetry();
                     continue;
                 }
-                boolean skip = c.take("skip");
+                boolean skip = !eol && c.take("skip");
                 if (skip && form.startsWith("word")) {
                     throw new IllegalArgumentException("skip is not supported for word rules");
                 }
-                TokenType type = skip ? null : TokenType.valueOf(c.identifier());
+                TokenType type = skip || eol ? null : TokenType.valueOf(c.identifier());
                 RuleLexer.RuleBuilder rule = switch (form) {
+                    case "eol" -> state.eol();
                     case "otherwise" -> skip ? state.otherwiseSkip() : state.otherwise(type);
                     case "words" -> state.words(List.of(expression.trim().split("\\s+")), type, ignoreCase);
                     case "word" -> state.word(expression, type);
                     case "literal" -> skip ? state.literalSkip(expression) : state.literal(expression, type);
                     default -> skip ? state.regexSkip(expression, ignoreCase) : state.regex(expression, type, ignoreCase);
                 };
-                while (c.take(",")) {
+                boolean first = eol; // an eol rule starts with its transition, not a token type
+                while (first || c.take(",")) {
+                    first = false;
                     String action = c.identifier();
                     switch (action) {
                         case "kind" -> {

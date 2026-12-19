@@ -14,7 +14,6 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.PythonLexer;
 
 /**
  *
@@ -23,7 +22,7 @@ import jsyntaxpane.lexers.PythonLexer;
 public class PythonSyntaxKit extends DefaultSyntaxKit {
 
     public PythonSyntaxKit() {
-        super(new PythonLexer());
+        super(); // jsyntaxpane/python.syntax
     }
 
 }

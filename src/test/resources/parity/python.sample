@@ -1,0 +1,48 @@
+#!/usr/bin/env python
+# A sample for the Python lexer.
+import os, sys
+from collections import OrderedDict as OD
+
+@decorator(arg=1)
+class Point(object):
+    """Docstring with "quotes" and 'single' ones,
+    spanning lines \
+    with an escape."""
+    x = 0x1F + 0o17 + 0b101 + 1_000 + 10L + 3.14 + .5 + 1e10 + 2.5e-3 + 1j + 3.5J + 0xFFl
+
+    def method(self, a, *args, **kw):
+        if a == 1 and not self.x or a != 2:
+            return a ** 2 // 3 % 4 << 1 >> 2 & 3 | 4 ^ 5
+        elif a <= 3 >= 4 <> 5:
+            raise ValueError('single \' quoted', "double \" quoted")
+        s = 'unterminated
+        t = "line one \
+continued here"
+        u = ur"raw \d+" + br'bytes' + rb"bytes2" + U"unicode" + b'x' + R"\n"
+        v = '''triple single
+        with 'quotes' inside and \' escapes
+        ''' + """triple "double" quotes"""
+        d = {"k": [1, 2, (3, 4)], 'z': None}
+        x @= 3; x //= 2; x **= 2; x >>= 1; x <<= 1; x ^= 1; x |= 2; x &= 3; x %= 4
+        y := 5
+        print(len(d), d.items()[0], ...)  # trailing comment
+        lambda q: (yield q)
+        return `x`, $bad, ?q
+
+def f(x: int) -> int:
+    match x:
+        case 1:
+            pass
+    type Alias = int
+    match = 5
+    case = 6
+    type = 7
+    async def g(): await h()
+    with open('f') as fh: pass
+    global a; nonlocal b; assert True
+    try: pass
+    except: pass
+    finally: del x
+    for i in range(10): continue
+    while 1: break
+    return None if x is not None else NotImplemented

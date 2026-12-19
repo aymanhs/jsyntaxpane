@@ -49,6 +49,9 @@ public final class RuleLexer extends LineLexer {
     // The last significant token of the current line's run, for `after` conditions.
     private TokenType prevType;
     private short prevKind;
+    // The last token emitted on the current line, for `eol` conditions.
+    private TokenType lineType;
+    private short lineKind;
 
     private RuleLexer(Definition definition) {
         this.definition = definition;
@@ -141,7 +144,7 @@ public final class RuleLexer extends LineLexer {
         final Slot slot = new Slot();
     }
     /** Rules of one state, plus the candidates for each ASCII first character (in rule order). */
-    private record Dispatch(Rule[] all, Rule[][] ascii) {}
+    private record Dispatch(Rule[] all, Rule[][] ascii, Rule[] eol) {}
     private record Frame(String state, int balance, List<String> args) {
         Frame(String state, int balance) {
             this(state, balance, List.of());
@@ -236,12 +239,13 @@ public final class RuleLexer extends LineLexer {
             boolean tracksPrev = false;
             for (Map.Entry<String, List<RuleBuilder>> entry : states.entrySet()) {
                 List<Rule> rules = new ArrayList<>();
+                List<Rule> eolRules = new ArrayList<>();
                 boolean seenOtherwise = false;
                 for (RuleBuilder builder : expand(entry.getKey(), new ArrayList<>())) {
-                    if (seenOtherwise) {
+                    if (seenOtherwise && !builder.eol) {
                         throw new IllegalArgumentException("Rule after otherwise in state " + entry.getKey());
                     }
-                    seenOtherwise = builder.otherwise;
+                    seenOtherwise |= builder.otherwise;
                     if ((builder.action == Action.PUSH || builder.action == Action.PUSH_BALANCED)
                             && !states.containsKey(builder.target)) {
                         throw new IllegalArgumentException("Unknown state: " + builder.target);
@@ -252,9 +256,9 @@ public final class RuleLexer extends LineLexer {
                         built.put(builder, rule);
                     }
                     tracksPrev |= rule.cond() != null;
-                    rules.add(rule);
+                    (builder.eol ? eolRules : rules).add(rule);
                 }
-                compiled.put(entry.getKey(), dispatch(rules));
+                compiled.put(entry.getKey(), dispatch(rules, eolRules));
             }
             return new Definition(initial, Map.copyOf(compiled), Map.copyOf(kinds), index, tracksPrev, ids);
         }
@@ -279,7 +283,7 @@ public final class RuleLexer extends LineLexer {
             return result;
         }
 
-        private static Dispatch dispatch(List<Rule> rules) {
+        private static Dispatch dispatch(List<Rule> rules, List<Rule> eolRules) {
             Rule[][] ascii = new Rule[128][];
             for (char c = 0; c < 128; c++) {
                 List<Rule> candidates = new ArrayList<>();
@@ -290,7 +294,7 @@ public final class RuleLexer extends LineLexer {
                 }
                 ascii[c] = candidates.toArray(Rule[]::new);
             }
-            return new Dispatch(rules.toArray(Rule[]::new), ascii);
+            return new Dispatch(rules.toArray(Rule[]::new), ascii, eolRules.toArray(Rule[]::new));
         }
     }
 
@@ -384,6 +388,19 @@ public final class RuleLexer extends LineLexer {
             rule.include = name(state);
         }
 
+        /**
+         * A rule applied when the end of a line is reached in this state, after every other rule
+         * has had its turn. It emits no token, so it needs a transition, and may be conditioned
+         * with {@code after}/{@code unless after}, which then look at the last token of this line.
+         * Used for constructs that end with the line unless it is continued.
+         */
+        public RuleBuilder eol() {
+            RuleBuilder rule = add(null, null, false, false, null);
+            rule.skip = true;
+            rule.eol = true;
+            return rule;
+        }
+
         /** Consumes one character without a token if no earlier rule matches. */
         public RuleBuilder otherwiseSkip() {
             return otherwise(null).skip();
@@ -431,6 +448,7 @@ public final class RuleLexer extends LineLexer {
         private Cond cond;
         private String include;
         private boolean skip;
+        private boolean eol;
         private short kind;
         private byte flags;
         private byte pair;
@@ -492,6 +510,9 @@ public final class RuleLexer extends LineLexer {
         }
 
         private Rule build(int index, IdChars ids) {
+            if (eol && action == Action.NONE) {
+                throw new IllegalArgumentException("An eol rule needs a transition such as pop");
+            }
             if (wordList != null) {
                 for (String word : wordList) {
                     if (!ids.isWord(word)) {
@@ -648,6 +669,8 @@ public final class RuleLexer extends LineLexer {
         boolean tracksPrev = definition.tracksPrev;
         prevType = original.prevType();
         prevKind = original.prevKind();
+        lineType = null;
+        lineKind = 0;
         int pos = 0;
         int length = line.length();
         int fallbackStart = -1;
@@ -764,29 +787,30 @@ public final class RuleLexer extends LineLexer {
                 stack = new ArrayList<>(stack);
                 copied = true;
             }
-            Frame frame = stack.getLast();
-            switch (matched.action()) {
-                case PUSH -> stack.add(new Frame(matched.target(), -1, arguments(matched, groups)));
-                case PUSH_BALANCED -> stack.add(new Frame(matched.target(), 0, arguments(matched, groups)));
-                case POP, POP_RETRY -> pop(stack);
-                case BALANCE_OPEN -> {
-                    if (frame.balance() >= 0) {
-                        stack.set(stack.size() - 1, new Frame(frame.state(), frame.balance() + 1, frame.args()));
-                    }
-                }
-                case BALANCE_CLOSE -> {
-                    if (frame.balance() == 0) {
-                        pop(stack);
-                    } else if (frame.balance() > 0) {
-                        stack.set(stack.size() - 1, new Frame(frame.state(), frame.balance() - 1, frame.args()));
-                    }
-                }
-                case NONE -> { }
-            }
+            apply(matched, stack, groups);
             dispatch = definition.states.get(stack.getLast().state());
         }
         if (fallbackRule != null) {
             emit(out, fallbackRule, start + fallbackStart, pos - fallbackStart, tracksPrev);
+        }
+        // end-of-line rules; a transition may expose the enclosing state's own end-of-line rules
+        for (int turns = stack.size() + 1; turns > 0 && dispatch.eol().length > 0; turns--) {
+            Rule fired = null;
+            for (Rule rule : dispatch.eol()) {
+                if (rule.cond() == null || rule.cond().passes(lineType, lineKind)) {
+                    fired = rule;
+                    break;
+                }
+            }
+            if (fired == null) {
+                break;
+            }
+            if (!copied) {
+                stack = new ArrayList<>(stack);
+                copied = true;
+            }
+            apply(fired, stack, null);
+            dispatch = definition.states.get(stack.getLast().state());
         }
         boolean samePrev = prevType == original.prevType() && prevKind == original.prevKind();
         if (!copied && samePrev) {
@@ -794,6 +818,29 @@ public final class RuleLexer extends LineLexer {
         }
         State result = new State(copied ? List.copyOf(stack) : stack, prevType, prevKind);
         return result.equals(original) ? original : result;
+    }
+
+    /** Performs the state transition of a matched rule on a stack the lexer owns. */
+    private static void apply(Rule rule, List<Frame> stack, Matcher groups) {
+        Frame frame = stack.getLast();
+        switch (rule.action()) {
+            case PUSH -> stack.add(new Frame(rule.target(), -1, arguments(rule, groups)));
+            case PUSH_BALANCED -> stack.add(new Frame(rule.target(), 0, arguments(rule, groups)));
+            case POP, POP_RETRY -> pop(stack);
+            case BALANCE_OPEN -> {
+                if (frame.balance() >= 0) {
+                    stack.set(stack.size() - 1, new Frame(frame.state(), frame.balance() + 1, frame.args()));
+                }
+            }
+            case BALANCE_CLOSE -> {
+                if (frame.balance() == 0) {
+                    pop(stack);
+                } else if (frame.balance() > 0) {
+                    stack.set(stack.size() - 1, new Frame(frame.state(), frame.balance() - 1, frame.args()));
+                }
+            }
+            case NONE -> { }
+        }
     }
 
     private static List<String> arguments(Rule rule, Matcher groups) {
@@ -849,6 +896,8 @@ public final class RuleLexer extends LineLexer {
             return;
         }
         out.accept(new Token(rule.type(), start, length, rule.pair(), rule.kind(), rule.flags()));
+        lineType = rule.type();
+        lineKind = rule.kind();
         if (tracksPrev && rule.type() != TokenType.COMMENT && rule.type() != TokenType.COMMENT2) {
             prevType = rule.type();
             prevKind = rule.kind();

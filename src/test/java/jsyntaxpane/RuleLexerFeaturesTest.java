@@ -235,4 +235,49 @@ public class RuleLexerFeaturesTest {
         assertTrue(missing.getMessage().contains("missing"), missing.getMessage());
         assertSame(RuleLexer.bundled("demo"), RuleLexer.bundled("demo"));
     }
+
+    @Test
+    public void eolRulesEndConstructsThatContinueOnlyWithABackslash() throws Exception {
+        RuleLexer.Definition definition = read("""
+                kind "cont" = 1
+                state CODE:
+                  /[ \\t]+/ -> skip
+                  "\\"" -> STRING, push STR
+                  /[a-z]+/ -> IDENTIFIER
+                  otherwise -> skip
+                state STR:
+                  /\\\\./ -> STRING
+                  /\\\\$/ -> STRING, kind "cont"
+                  "\\"" -> STRING, pop
+                  otherwise -> STRING
+                  eol -> pop, unless after kind "cont"
+                """);
+        // an unterminated string ends with its line; a trailing backslash continues it onto the next line,
+        // and an empty continuation line ends it again
+        String text = "a \"open\nb \"cont\\\nmore\"\nc \"x\\\n\nd";
+        assertEquals(List.of("IDENTIFIER:a", "STRING:\"", "STRING:open", "IDENTIFIER:b", "STRING:\"", "STRING:cont",
+                "STRING:\\", "STRING:more", "STRING:\"", "IDENTIFIER:c", "STRING:\"", "STRING:x", "STRING:\\",
+                "IDENTIFIER:d"), lex(definition, text));
+        assertThrows(IllegalArgumentException.class, () -> read("state A:\n eol -> skip\n"));
+        assertThrows(IllegalArgumentException.class, () -> read("state A:\n eol\n"));
+    }
+
+    @Test
+    public void pythonFStringsHighlightTheirExpressions() throws Exception {
+        RuleLexer.Definition python = RuleLexer.bundled("python");
+        assertEquals(List.of("IDENTIFIER:y", "OPERATOR:=", "STRING:f\"", "STRING:a", "STRING2:{", "IDENTIFIER:x",
+                "OPERATOR:+", "NUMBER:1", "STRING2:}", "STRING:b", "STRING:{{", "STRING:c", "STRING:}}", "STRING:\""),
+                lex(python, "y = f\"a{x+1}b{{c}}\""));
+        // a dict literal and a nested string inside the expression; the string ends at the final quote
+        assertEquals(List.of("STRING:f'", "STRING2:{", "OPERATOR:{", "STRING:\"", "STRING:k", "STRING:\"", "OPERATOR::",
+                "NUMBER:1", "OPERATOR:}", "OPERATOR:[", "STRING:\"", "STRING:k", "STRING:\"", "OPERATOR:]", "STRING2:}",
+                "STRING:'", "IDENTIFIER:after"), lex(python, "f'{ {\"k\": 1}[\"k\"] }' after"));
+        // an unterminated one-line f-string ends with its line, even inside an expression
+        assertEquals(List.of("STRING:f\"", "STRING:abc", "STRING2:{", "IDENTIFIER:x", "IDENTIFIER:next"),
+                lex(python, "f\"abc{x\nnext"));
+        // a triple-quoted f-string keeps its expression state across lines
+        assertEquals(List.of("STRING:f\"\"\"", "STRING:head", "STRING2:{", "IDENTIFIER:a", "OPERATOR:+",
+                "IDENTIFIER:b", "STRING2:}", "STRING:tail", "STRING:\"\"\"", "IDENTIFIER:done"),
+                lex(python, "f\"\"\"head{a +\n b}tail\"\"\" done"));
+    }
 }

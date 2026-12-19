@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import javax.swing.text.Segment;
 import jsyntaxpane.lexers.RuleLexer;
 
@@ -27,11 +28,15 @@ final class LexerParity {
     }
 
     /** Result of comparing one text; {@code chars} counts the non-blank characters compared. */
-    record Result(int chars, int differing, List<Diff> diffs) {
+    record Result(int chars, int differing, List<Diff> diffs, int ignored) {
+        Result(int chars, int differing, List<Diff> diffs) {
+            this(chars, differing, diffs, 0);
+        }
+
         Result plus(Result other) {
             List<Diff> all = new ArrayList<>(diffs);
             all.addAll(other.diffs);
-            return new Result(chars + other.chars, differing + other.differing, all);
+            return new Result(chars + other.chars, differing + other.differing, all, ignored + other.ignored);
         }
 
         double fraction() {
@@ -45,14 +50,25 @@ final class LexerParity {
     }
 
     static Result compare(String lang, String text) throws Exception {
-        return compare(jflex(lang), RuleLexer.bundled(lang).newLexer(), text);
+        return compare(lang, text, null);
     }
 
-    static Result compare(Lexer jflex, Lexer rules, String text) {
+    /** As {@link #compare(String, String)}, not counting differences on lines where {@code ignore} finds a match. */
+    static Result compare(String lang, String text, Pattern ignore) throws Exception {
+        return compare(jflex(lang), RuleLexer.bundled(lang).newLexer(), text, ignore);
+    }
+
+    static Result compare(Lexer jflex, Lexer rules, String text, Pattern ignore) {
         TokenType[] expected = styles(jflex, text);
         TokenType[] actual = styles(rules, text);
         int chars = 0;
         int differing = 0;
+        int ignored = 0;
+        boolean lineIgnored = false;
+        if (ignore != null) {
+            int lineEnd = text.indexOf('\n');
+            lineIgnored = ignore.matcher(text.substring(0, lineEnd < 0 ? text.length() : lineEnd)).find();
+        }
         List<Diff> diffs = new ArrayList<>();
         int line = 1;
         int lineStart = 0;
@@ -61,12 +77,21 @@ final class LexerParity {
             if (c == '\n') {
                 line++;
                 lineStart = i + 1;
+                lineIgnored = false;
+                if (ignore != null) {
+                    int lineEnd = text.indexOf('\n', lineStart);
+                    lineIgnored = ignore.matcher(text.substring(lineStart, lineEnd < 0 ? text.length() : lineEnd)).find();
+                }
             }
             if (Character.isWhitespace(c)) {
                 continue;
             }
             chars++;
             if (expected[i] == actual[i]) {
+                continue;
+            }
+            if (lineIgnored) {
+                ignored++;
                 continue;
             }
             differing++;
@@ -79,7 +104,7 @@ final class LexerParity {
                 diffs.add(new Diff(line, i - lineStart + 1, String.valueOf(c), expected[i], actual[i]));
             }
         }
-        return new Result(chars, differing, diffs);
+        return new Result(chars, differing, diffs, ignored);
     }
 
     static TokenType[] styles(Lexer lexer, String text) {
