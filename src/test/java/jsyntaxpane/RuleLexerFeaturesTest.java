@@ -208,4 +208,31 @@ public class RuleLexerFeaturesTest {
         assertThrows(IllegalArgumentException.class, () -> RuleLexer.read(
                 new StringReader("state M:\n include zz.Q\n"), grammars(java.util.Map.of())));
     }
+
+    /** A kit with no lexer of its own: its grammar is jsyntaxpane/demo.syntax. */
+    public static class DemoSyntaxKit extends DefaultSyntaxKit {
+        public DemoSyntaxKit() {
+            super();
+        }
+    }
+
+    public static class MissingSyntaxKit extends DefaultSyntaxKit {
+        public MissingSyntaxKit() {
+            super();
+        }
+    }
+
+    @Test
+    public void kitsFindTheirGrammarByNameConvention() throws Exception {
+        assertEquals("demo", DefaultSyntaxKit.syntaxName(DemoSyntaxKit.class));
+        assertEquals("dosbatch", DefaultSyntaxKit.syntaxName(jsyntaxpane.syntaxkits.DOSBatchSyntaxKit.class));
+        assertEquals("cpp", DefaultSyntaxKit.syntaxName(jsyntaxpane.syntaxkits.CppSyntaxKit.class));
+        SyntaxDocument doc = (SyntaxDocument) new DemoSyntaxKit().createDefaultDocument();
+        doc.insertString(0, "let x", null);
+        assertEquals(TokenType.KEYWORD, doc.getTokenAt(0).type());
+        assertEquals(TokenType.IDENTIFIER, doc.getTokenAt(4).type());
+        IllegalArgumentException missing = assertThrows(IllegalArgumentException.class, MissingSyntaxKit::new);
+        assertTrue(missing.getMessage().contains("missing"), missing.getMessage());
+        assertSame(RuleLexer.bundled("demo"), RuleLexer.bundled("demo"));
+    }
 }

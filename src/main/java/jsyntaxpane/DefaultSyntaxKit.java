@@ -66,6 +66,7 @@ import jsyntaxpane.actions.SyntaxAction;
 import jsyntaxpane.components.MultiCaretSupport;
 import jsyntaxpane.components.SyntaxComponent;
 import jsyntaxpane.components.ZoomSupport;
+import jsyntaxpane.lexers.RuleLexer;
 import jsyntaxpane.util.Configuration;
 import jsyntaxpane.util.JarServiceProvider;
 import jsyntaxpane.util.ReflectUtils;
@@ -139,6 +140,30 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	public DefaultSyntaxKit(Lexer lexer) {
 		super();
 		this.lexer = lexer;
+	}
+
+	/**
+	 * Creates a kit whose lexer is the bundled rule grammar named after the kit class:
+	 * {@code PythonSyntaxKit} uses {@code jsyntaxpane/python.syntax}, {@code DOSBatchSyntaxKit}
+	 * uses {@code jsyntaxpane/dosbatch.syntax}. See {@link #syntaxName(Class)}.
+	 *
+	 * @throws IllegalArgumentException if the grammar does not exist
+	 */
+	protected DefaultSyntaxKit() {
+		super();
+		this.lexer = RuleLexer.bundled(syntaxName(getClass())).newLexer();
+	}
+
+	/**
+	 * The name of the grammar a kit class uses by convention: the simple class name without a
+	 * trailing {@code SyntaxKit}, in lower case.
+	 */
+	public static String syntaxName(Class<? extends DefaultSyntaxKit> kit) {
+		String name = kit.getSimpleName();
+		if (name.endsWith("SyntaxKit") && name.length() > "SyntaxKit".length()) {
+			name = name.substring(0, name.length() - "SyntaxKit".length());
+		}
+		return name.toLowerCase(Locale.ROOT);
 	}
 
 	/**

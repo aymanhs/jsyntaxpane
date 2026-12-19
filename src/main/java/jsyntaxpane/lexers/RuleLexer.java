@@ -73,7 +73,7 @@ public final class RuleLexer extends LineLexer {
      * {@code jsyntaxpane/<name>.syntax} resources of this library.
      */
     public static Definition read(Reader reader) throws IOException {
-        return read(reader, RuleLexer::bundled);
+        return read(reader, RuleLexer::bundledReader);
     }
 
     /** Reads a definition, resolving {@code import "name" as alias} through {@code imports}. */
@@ -81,7 +81,34 @@ public final class RuleLexer extends LineLexer {
         return RuleLexerParser.read(reader, Objects.requireNonNull(imports, "imports"));
     }
 
-    private static Reader bundled(String name) {
+    private static final Map<String, Definition> BUNDLED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Returns the definition of the bundled grammar {@code jsyntaxpane/<name>.syntax}, reading it
+     * the first time it is asked for. The definition is shared; call {@link Definition#newLexer()}
+     * for each document.
+     *
+     * @throws IllegalArgumentException if there is no such grammar or it is invalid
+     */
+    public static Definition bundled(String name) {
+        Definition definition = BUNDLED.get(name);
+        if (definition == null) {
+            try (Reader reader = bundledReader(name)) {
+                if (reader == null) {
+                    throw new IllegalArgumentException("No bundled grammar jsyntaxpane/" + name + ".syntax");
+                }
+                definition = read(reader);
+            } catch (IOException ex) {
+                throw new java.io.UncheckedIOException("Cannot read grammar " + name, ex);
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("Grammar " + name + ": " + ex.getMessage(), ex);
+            }
+            BUNDLED.put(name, definition);
+        }
+        return definition;
+    }
+
+    private static Reader bundledReader(String name) {
         java.io.InputStream stream = RuleLexer.class.getResourceAsStream("/jsyntaxpane/" + name + ".syntax");
         return stream == null ? null
                 : new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8);

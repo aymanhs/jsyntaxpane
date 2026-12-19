@@ -330,6 +330,12 @@ pops the balanced state. Strings and comments pushed inside it keep their own
 state, so their braces don't alter its depth. Mark paired delimiters separately
 with `pair` for the editor's matching-bracket actions.
 
+**Kits and file names.** A kit class that calls the no-argument `super()` of `DefaultSyntaxKit` gets
+its lexer from the bundled grammar named after the class: `PythonSyntaxKit` reads
+`jsyntaxpane/python.syntax`, `DOSBatchSyntaxKit` reads `jsyntaxpane/dosbatch.syntax`
+(the class name without `SyntaxKit`, in lower case; `DefaultSyntaxKit.syntaxName(Class)` gives it).
+`RuleLexer.bundled("python")` returns the shared definition. Imports use the same files.
+
 **Sharing rules.** `include NAME` inserts every rule of another state at that point, so
 states can share rules instead of copying them; rules after the include are tried after
 the included ones. Circular includes and rules that follow an included `otherwise` are errors.

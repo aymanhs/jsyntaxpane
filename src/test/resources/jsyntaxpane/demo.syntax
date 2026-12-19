@@ -1,0 +1,7 @@
+# Grammar found by convention for the DemoSyntaxKit test kit.
+language "Demo"
+state CODE:
+  /[ \t]+/ -> skip
+  words "let if" -> KEYWORD
+  /[a-z]+/ -> IDENTIFIER
+  otherwise -> skip
