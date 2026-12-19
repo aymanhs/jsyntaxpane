@@ -407,6 +407,6 @@ public class LineNumbersRuler extends JPanel
             setFont(font);
 			setPreferredWidth(true);
 		}
-        // TODO - theoretically also track "insets"
+        // changes of the "insets" are not tracked
 	}
 }
