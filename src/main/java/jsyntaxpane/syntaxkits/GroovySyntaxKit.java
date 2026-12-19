@@ -13,7 +13,6 @@
  */
 package jsyntaxpane.syntaxkits;
 
-import jsyntaxpane.lexers.GroovyLexer;
 
 /**
  *
@@ -22,6 +21,6 @@ import jsyntaxpane.lexers.GroovyLexer;
 public class GroovySyntaxKit extends JavaSyntaxKit {
 
     public GroovySyntaxKit() {
-        super(new GroovyLexer());
+        super(); // jsyntaxpane/groovy.syntax
     }
 }

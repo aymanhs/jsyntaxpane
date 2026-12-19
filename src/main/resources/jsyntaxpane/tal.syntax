@@ -1,0 +1,24 @@
+# TAL (Tandem Application Language). Keywords are case-insensitive; ! ... ! and -- start comments.
+language "TAL"
+initial CODE
+
+state CODE:
+  /[ \t\f]+/ -> skip
+  /![^!\r\n]*(?:!|$)/ -> COMMENT
+  /--.*/ -> COMMENT
+  /\?[A-Za-z]+/ -> KEYWORD2
+  /(?:int\(32\)|unsigned(?:\([0-9]+\))?|real\(64\)|fixed(?:\((?:[0-9]+|\*)\))?)(?![A-Za-z0-9_^])/i -> TYPE
+  words ignorecase "int string byte real fixed filler" -> TYPE
+  words ignorecase "begin end struct fieldalign shared shared2 literal for do while to downto by if then else case of otherwise proc subproc forward external main call return stop assert scan rscan until goto label block endblock define nameserver use" -> KEYWORD
+  /[A-Za-z_][A-Za-z0-9_^]*/ -> IDENTIFIER
+  /%[hH][0-9a-fA-F]+|%[bB][01]+|%[0-7]+|0[xX][0-9a-fA-F]+|[0-9]+(?:\.[0-9]*)?(?:[eE][+-]?[0-9]+)?[dDfFlLeE]?/ -> NUMBER
+  /"[^"\r\n]*"?/ -> STRING
+  /'[^'\r\n]'|'(?::=|=:|<|>|<=|>=|<>|=|>>|<<|\+|-|\*|\/)'/ -> STRING
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3
+  /:=|<>|<<|>>|<=|>=|[;,.=><!?:+\-*\/@]/ -> OPERATOR
+  otherwise -> skip

@@ -14,7 +14,6 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.LuaLexer;
 
 /**
  *
@@ -23,6 +22,6 @@ import jsyntaxpane.lexers.LuaLexer;
 public class LuaSyntaxKit extends DefaultSyntaxKit {
 
     public LuaSyntaxKit() {
-        super(new LuaLexer());
+        super(); // jsyntaxpane/lua.syntax
     }
 }

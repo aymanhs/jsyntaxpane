@@ -1,0 +1,97 @@
+# Groovy. GString expressions (${ }) are highlighted as code. A slashy string is only
+# possible where a value cannot end the previous token (see kind "value").
+language "Groovy"
+identchars "$"
+kind "value" = 1
+kind "cont" = 2
+initial CODE
+
+state CODE:
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3, kind "value"
+  include BODY
+
+state BODY:
+  /[ \t\f]+/ -> skip
+  /^#!.*/ -> COMMENT
+  words "true false null this super" -> KEYWORD, kind "value"
+  words "abstract as assert boolean break byte case catch char class const continue def default do double else enum extends final finally float for goto if implements import in instanceof int interface long native new package private protected public return short static strictfp switch synchronized threadsafe throw throws trait transient try var void volatile while" -> KEYWORD
+  words "Boolean Byte Character Double Float Integer Object Short String Void Class Number Package StringBuffer StringBuilder CharSequence Thread BigDecimal BigInteger List Map Set Closure Script Throwable Cloneable Comparable Serializable Runnable" -> TYPE, kind "value"
+  words "ArithmeticException ArrayIndexOutOfBoundsException ClassCastException ClassNotFoundException CloneNotSupportedException Exception IllegalAccessException IllegalArgumentException IllegalStateException IllegalThreadStateException IndexOutOfBoundsException InstantiationException InterruptedException NegativeArraySizeException NoSuchFieldException NoSuchMethodException NullPointerException NumberFormatException RuntimeException SecurityException StringIndexOutOfBoundsException UnsupportedOperationException" -> TYPE2, kind "value"
+  /@interface(?![\p{L}\p{Nd}_$])/ -> KEYWORD
+  /@[\p{L}_$][\p{L}\p{Nd}_$]*(?:\.[\p{L}_$][\p{L}\p{Nd}_$]*)*/ -> ANNOTATION
+  /[\p{L}_$][\p{L}\p{Nd}_$]*/ -> IDENTIFIER, kind "value"
+  /0[xX][0-9a-fA-F][0-9a-fA-F_]*[GgLlIi]?|0[bB][01][01_]*[GgLlIi]?|(?:[0-9](?:[0-9_]*[0-9])?\.[0-9](?:[0-9_]*[0-9])?|[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?[GgLlIiFfDd]?/ -> NUMBER, kind "value"
+  /\/\/.*/ -> COMMENT
+  /\/\*\*+\// -> COMMENT
+  "/**" -> COMMENT, push DOC
+  "/*" -> COMMENT, push BLOCK_COMMENT
+  "$/" -> STRING, push DOLLAR_SLASHY
+  "'''" -> STRING, push TSQ
+  "\"\"\"" -> STRING, push TDQ
+  "'" -> STRING, push SQ
+  "\"" -> STRING, push DQ
+  /\/(?![*\/=])(?:[^\/\\\r\n]++|\\.)++\// -> REGEX, kind "value", unless after kind "value"
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1, kind "value"
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2, kind "value"
+  /\+\+|--/ -> OPERATOR, kind "value"
+  /<=>|===|!==|==~|=~|\*\*=|\.\.\.|\.\.<|<<=|>>=|>>>=|>>>|\?\.|\*\.|\?:|\.&|\.@|->|::|\.\.|\*\*|==|!=|<=|>=|&&|\|\||\+\+|--|<<|>>|[+\-*\/%&|^]=|[;,.=><!~?:+\-*\/%&|^@]/ -> OPERATOR
+  otherwise -> skip
+
+state SQ:
+  /\\./ -> STRING, kind "value"
+  /\\$/ -> STRING, kind "cont"
+  "'" -> STRING, kind "value", pop
+  /[^\\']+/ -> STRING, kind "value"
+  eol -> pop, unless after kind "cont"
+
+state DQ:
+  /\\./ -> STRING, kind "value"
+  /\\$/ -> STRING, kind "cont"
+  "\"" -> STRING, kind "value", pop
+  "${" -> STRING2, push GEXPR
+  /\$(?:[\p{L}_$][\p{L}\p{Nd}_$]*)(?:\.[\p{L}_$][\p{L}\p{Nd}_$]*)*/ -> STRING2, kind "value"
+  /[^\\"$]+|\$/ -> STRING, kind "value"
+  eol -> pop, unless after kind "cont"
+
+state TSQ:
+  /\\./ -> STRING
+  "'''" -> STRING, kind "value", pop
+  /[^\\']+|'/ -> STRING
+
+state TDQ:
+  /\\./ -> STRING
+  "\"\"\"" -> STRING, kind "value", pop
+  "${" -> STRING2, push GEXPR
+  /\$(?:[\p{L}_$][\p{L}\p{Nd}_$]*)(?:\.[\p{L}_$][\p{L}\p{Nd}_$]*)*/ -> STRING2
+  /[^\\"$]+|["$]/ -> STRING
+
+state DOLLAR_SLASHY:
+  "/$" -> STRING, kind "value", pop
+  /\$[$\/]/ -> STRING
+  "${" -> STRING2, push GEXPR
+  /\$(?:[\p{L}_$][\p{L}\p{Nd}_$]*)(?:\.[\p{L}_$][\p{L}\p{Nd}_$]*)*/ -> STRING2
+  /[^\/$]+|[\/$]/ -> STRING
+
+state GEXPR:
+  "{" -> OPERATOR, push GBLOCK
+  "}" -> STRING2, pop
+  include BODY
+
+state GBLOCK:
+  "{" -> OPERATOR, push GBLOCK
+  "}" -> OPERATOR, pop
+  include BODY
+
+state BLOCK_COMMENT:
+  "*/" -> COMMENT, pop
+  /[^*]+/ -> COMMENT
+  otherwise -> COMMENT
+
+state DOC:
+  "*/" -> COMMENT, pop
+  /\{?@\p{L}+/ -> COMMENT2
+  /[^@{*]+/ -> COMMENT
+  otherwise -> COMMENT

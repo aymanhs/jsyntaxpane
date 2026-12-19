@@ -14,7 +14,6 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.TALLexer;
 
 /**
  *
@@ -23,6 +22,6 @@ import jsyntaxpane.lexers.TALLexer;
 public class TALSyntaxKit extends DefaultSyntaxKit {
 
     public TALSyntaxKit() {
-        super(new TALLexer());
+        super(); // jsyntaxpane/tal.syntax
     }
 }

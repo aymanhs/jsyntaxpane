@@ -1,0 +1,37 @@
+# DOS/Windows batch files. Commands are case-insensitive. The text of echo is a string.
+language "DOS Batch"
+kind "line" = 1
+initial CODE
+
+state CODE:
+  /[ \t\f]+/ -> skip
+  /@/ -> KEYWORD
+  /(?:rem|::)(?:[ \t].*)?$/i -> COMMENT
+  /rem(?=[ \t]|$)/i -> COMMENT
+  /:[A-Za-z_][A-Za-z0-9_.\-]*/ -> TYPE3
+  words ignorecase "echo" -> KEYWORD, push ECHO_TEXT
+  words ignorecase "if else for in do not exist defined errorlevel equ neq lss leq gtr geq cmdextversion" -> KEYWORD
+  words ignorecase "append assoc at attrib bcdedit bootcfg break cacls call cd chcp chdir chkdsk chkntfs choice cls cmd color comp compact convert copy date del dir diskcomp diskcopy diskpart doskey driverquery endlocal erase exit fc find findstr for format fsutil ftype goto gpresult graftabl help icacls if ipconfig keyb label md mkdir mklink mode more move net netstat nslookup path pause ping popd print prompt pushd rd recover reg ren rename replace restore rmdir robocopy sc schtasks set setlocal shift shutdown sort start subst systeminfo taskkill tasklist time timeout title tree type ver verify vol where whoami xcopy" -> KEYWORD
+  /%%[A-Za-z]|%~[a-zA-Z$:_]*[0-9a-zA-Z]|%[0-9*]/ -> KEYWORD2
+  /%[A-Za-z_][^%!\r\n]*%|![^%!\r\n]+!/ -> STRING2
+  "\"" -> STRING, push DQ
+  /\/[A-Za-z?]+/ -> KEYWORD2
+  /[0-9]+/ -> NUMBER
+  /&&|\|\||>>|[<>|&()=^]/ -> OPERATOR
+  /[\p{L}\p{Nd}_.\-\\]+/ -> IDENTIFIER
+  otherwise -> skip
+
+state DQ:
+  "\"" -> STRING, pop
+  /%%[A-Za-z]|%~[a-zA-Z$:_]*[0-9a-zA-Z]|%[0-9*]/ -> KEYWORD2
+  /%[A-Za-z_][^%!\r\n"]*%|![^%!\r\n"]+!/ -> STRING2
+  /[^"%!]+|[%!]/ -> STRING
+  eol -> pop
+
+state ECHO_TEXT:
+  /%%[A-Za-z]|%~[a-zA-Z$:_]*[0-9a-zA-Z]|%[0-9*]/ -> KEYWORD2
+  /%[A-Za-z_][^%!\r\n]*%|![^%!\r\n]+!/ -> STRING2
+  /\^./ -> STRING
+  /&&|\|\||>>|[<>|&]/ -> OPERATOR, pop
+  /[^%!^<>|&]+|[%!^]/ -> STRING
+  eol -> pop

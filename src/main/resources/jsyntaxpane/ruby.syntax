@@ -1,0 +1,198 @@
+# Ruby. #{ } interpolations are highlighted as code. A regex literal, %-literal or `?x` is only
+# possible where a value cannot end the previous token (kind "value"); after a bare method name
+# a space-then-no-space form (puts /x/) still counts.
+language "Ruby"
+kind "value" = 1
+kind "ident" = 2
+initial CODE
+
+state CODE:
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3, kind "value"
+  include BODY
+
+state BODY:
+  /[ \t\f]+/ -> skip
+  /^=begin\b.*/ -> COMMENT, push BLOCK_COMMENT
+  /^__END__[ \t]*$/ -> COMMENT, push DATA
+  /#.*/ -> COMMENT
+  /<<[~-]?'([A-Za-z_][A-Za-z0-9_]*)'/ -> STRING, push HEREDOC_RAW(1)
+  /<<[~-]?(?:"([A-Za-z_][A-Za-z0-9_]*)"|`([A-Za-z_][A-Za-z0-9_]*)`|([A-Z_][A-Za-z0-9_]*))/ -> STRING, push HEREDOC(1, 2, 3)
+  /defined\?/ -> KEYWORD
+  words "def" -> KEYWORD, push DEF_NAME
+  words "true false nil self super" -> KEYWORD, kind "value"
+  words "BEGIN END alias and begin break case class def do else elsif end ensure for if in module next not or redo rescue retry return then undef unless until when while yield __FILE__ __LINE__ __method__ __dir__" -> KEYWORD
+  /@@?[\p{L}_][\p{L}\p{Nd}_]*|\$(?:[\p{L}_][\p{L}\p{Nd}_]*|[0-9]+|[!@&`'+~=\/\\,;.<>_*$?:"])/ -> TYPE2, kind "value"
+  /[\p{L}_][\p{L}\p{Nd}_]*[?!](?!=)/ -> IDENTIFIER, kind "ident"
+  /[A-Z][\p{L}\p{Nd}_]*(?![\p{L}\p{Nd}_?!])/ -> TYPE, kind "value"
+  /[\p{L}_][\p{L}\p{Nd}_]*(?=:(?!:))/ -> STRING2
+  /[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER, kind "ident"
+  /0[xX][0-9a-fA-F][0-9a-fA-F_]*|0[bB][01][01_]*|0[oO]?[0-7][0-7_]*|(?:[0-9](?:[0-9_]*[0-9])?\.[0-9](?:[0-9_]*[0-9])?|[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?[ri]*/ -> NUMBER, kind "value"
+  /(?<![:\w]):(?:[\p{L}_][\p{L}\p{Nd}_]*[?!=]?|"(?:[^"\\\r\n]|\\.)*"|\[\]=?|<=>|===?|=~|\*\*|[+\-*\/%<>!~^&|]=?)/ -> STRING2, kind "value"
+  /\?[\p{L}\p{Nd}_](?![\p{L}\p{Nd}_])/ -> STRING, kind "value", unless after kind "value" kind "ident"
+  "'" -> STRING, push SQ
+  "\"" -> STRING, push DQ
+  "`" -> STRING, push BQ
+  /\/(?![*=\s])(?:[^\/\\\r\n]++|\\.)++\/[imxounse]*/ -> REGEX, kind "value", unless after kind "value" kind "ident"
+  /(?<=\s)\/(?![*=\s])(?:[^\/\\\r\n]++|\\.)++\/[imxounse]*/ -> REGEX, kind "value", after kind "ident"
+  /%[qQwWiIsx]?(?=\()/ -> STRING, push PCT_PAREN_OPEN, unless after kind "value" kind "ident"
+  /%[qQwWiIsx]?(?=\[)/ -> STRING, push PCT_BRACKET_OPEN, unless after kind "value" kind "ident"
+  /%[qQwWiIsx]?(?=\{)/ -> STRING, push PCT_BRACE_OPEN, unless after kind "value" kind "ident"
+  /%[qQwWiIsx]?(?=\<)/ -> STRING, push PCT_ANGLE_OPEN, unless after kind "value" kind "ident"
+  /%r(?=\()/ -> REGEX, push PCTR_PAREN_OPEN
+  /%r(?=\[)/ -> REGEX, push PCTR_BRACKET_OPEN
+  /%r(?=\{)/ -> REGEX, push PCTR_BRACE_OPEN
+  /%r(?=\<)/ -> REGEX, push PCTR_ANGLE_OPEN
+  /%[qQwWiIsx]?([^\p{L}\p{Nd}\s(\[{<])/ -> STRING, push PCTG(1), unless after kind "value" kind "ident"
+  /%r([^\p{L}\p{Nd}\s(\[{<])/ -> REGEX, push PCTRG(1)
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1, kind "value"
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2, kind "value"
+  /<=>|===|\*\*=|&&=|\|\|=|<<=|>>=|\.\.\.|&\.|\*\*|=~|!~|==|!=|<=|>=|&&|\|\||\.\.|::|->|=>|<<|>>|[+\-*\/%&|^]=|[;,.=><!~?:+\-*\/%&|^\\]/ -> OPERATOR
+  otherwise -> skip
+
+state DEF_NAME:
+  /[ \t]+/ -> skip
+  /self(?=\.)/ -> KEYWORD
+  "." -> OPERATOR
+  /[\p{L}_][\p{L}\p{Nd}_]*[?!=]?/ -> IDENTIFIER, pop
+  /(?:[+\-*\/%<>!~^&|]|\[\]|<=>|===?|=~|\*\*)=?@?/ -> IDENTIFIER, pop
+  otherwise -> pop, retry
+
+state BLOCK_COMMENT:
+  /^=end\b.*/ -> COMMENT, pop
+  otherwise -> COMMENT
+
+state DATA:
+  otherwise -> COMMENT
+
+state SQ:
+  /\\./ -> STRING
+  "'" -> STRING, kind "value", pop
+  /[^\\']+/ -> STRING
+  otherwise -> STRING
+
+state DQ:
+  /\\./ -> STRING
+  "\"" -> STRING, kind "value", pop
+  "#{" -> STRING2, push RINTERP
+  /[^\\"#]+|#/ -> STRING
+
+state BQ:
+  /\\./ -> STRING
+  "`" -> STRING, kind "value", pop
+  "#{" -> STRING2, push RINTERP
+  /[^\\`#]+|#/ -> STRING
+
+state HEREDOC:
+  /^[ \t]*${1}${2}${3}[ \t]*$/ -> STRING, pop
+  "#{" -> STRING2, push RINTERP
+  /[^#]+|#/ -> STRING
+
+state HEREDOC_RAW:
+  /^[ \t]*${1}[ \t]*$/ -> STRING, pop
+  otherwise -> STRING
+
+state RINTERP:
+  "{" -> OPERATOR, push RBLOCK
+  "}" -> STRING2, pop
+  include BODY
+
+state RBLOCK:
+  "{" -> OPERATOR, push RBLOCK
+  "}" -> OPERATOR, pop
+  include BODY
+
+state PCT_PAREN_OPEN:
+  "(" -> STRING, switch PCT_PAREN
+
+state PCT_PAREN:
+  /\\./ -> STRING
+  "(" -> STRING, push PCT_PAREN
+  ")" -> STRING, kind "value", pop
+  "#{" -> STRING2, push RINTERP
+  /[^\\\(\)#]+|#/ -> STRING
+
+state PCT_BRACKET_OPEN:
+  "[" -> STRING, switch PCT_BRACKET
+
+state PCT_BRACKET:
+  /\\./ -> STRING
+  "[" -> STRING, push PCT_BRACKET
+  "]" -> STRING, kind "value", pop
+  "#{" -> STRING2, push RINTERP
+  /[^\\\[\]#]+|#/ -> STRING
+
+state PCT_BRACE_OPEN:
+  "{" -> STRING, switch PCT_BRACE
+
+state PCT_BRACE:
+  /\\./ -> STRING
+  "{" -> STRING, push PCT_BRACE
+  "}" -> STRING, kind "value", pop
+  "#{" -> STRING2, push RINTERP
+  /[^\\\{\}#]+|#/ -> STRING
+
+state PCT_ANGLE_OPEN:
+  "<" -> STRING, switch PCT_ANGLE
+
+state PCT_ANGLE:
+  /\\./ -> STRING
+  "<" -> STRING, push PCT_ANGLE
+  ">" -> STRING, kind "value", pop
+  "#{" -> STRING2, push RINTERP
+  /[^\\\<\>#]+|#/ -> STRING
+
+state PCTG:
+  /\\./ -> STRING
+  "${1}" -> STRING, kind "value", pop
+  "#{" -> STRING2, push RINTERP
+  /[^\\#]+|#/ -> STRING
+
+state PCTR_PAREN_OPEN:
+  "(" -> REGEX, switch PCTR_PAREN
+
+state PCTR_PAREN:
+  /\\./ -> REGEX
+  "(" -> REGEX, push PCTR_PAREN
+  /\)[imxounse]*/ -> REGEX, kind "value", pop
+  "#{" -> STRING2, push RINTERP
+  /[^\\\(\)#]+|#/ -> REGEX
+
+state PCTR_BRACKET_OPEN:
+  "[" -> REGEX, switch PCTR_BRACKET
+
+state PCTR_BRACKET:
+  /\\./ -> REGEX
+  "[" -> REGEX, push PCTR_BRACKET
+  /\][imxounse]*/ -> REGEX, kind "value", pop
+  "#{" -> STRING2, push RINTERP
+  /[^\\\[\]#]+|#/ -> REGEX
+
+state PCTR_BRACE_OPEN:
+  "{" -> REGEX, switch PCTR_BRACE
+
+state PCTR_BRACE:
+  /\\./ -> REGEX
+  "{" -> REGEX, push PCTR_BRACE
+  /\}[imxounse]*/ -> REGEX, kind "value", pop
+  "#{" -> STRING2, push RINTERP
+  /[^\\\{\}#]+|#/ -> REGEX
+
+state PCTR_ANGLE_OPEN:
+  "<" -> REGEX, switch PCTR_ANGLE
+
+state PCTR_ANGLE:
+  /\\./ -> REGEX
+  "<" -> REGEX, push PCTR_ANGLE
+  /\>[imxounse]*/ -> REGEX, kind "value", pop
+  "#{" -> STRING2, push RINTERP
+  /[^\\\<\>#]+|#/ -> REGEX
+
+state PCTRG:
+  /\\./ -> REGEX
+  /${1}[imxounse]*/ -> REGEX, kind "value", pop
+  "#{" -> STRING2, push RINTERP
+  /[^\\#]+|#/ -> REGEX
+

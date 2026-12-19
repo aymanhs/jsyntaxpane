@@ -14,7 +14,6 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.XmlLexer;
 
 /**
  *
@@ -23,7 +22,7 @@ import jsyntaxpane.lexers.XmlLexer;
 public class XmlSyntaxKit extends DefaultSyntaxKit {
 
     public XmlSyntaxKit() {
-        super(new XmlLexer());
+        super(); // jsyntaxpane/xml.syntax
     }
 
 }

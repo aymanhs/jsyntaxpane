@@ -15,7 +15,6 @@ package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
 import jsyntaxpane.Lexer;
-import jsyntaxpane.lexers.ScalaLexer;
 
 /**
  *
@@ -24,7 +23,7 @@ import jsyntaxpane.lexers.ScalaLexer;
 public class ScalaSyntaxKit extends DefaultSyntaxKit {
 
     public ScalaSyntaxKit() {
-        super(new ScalaLexer());
+        super(); // jsyntaxpane/scala.syntax
     }
 
     public ScalaSyntaxKit(Lexer lexer) {

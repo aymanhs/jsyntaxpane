@@ -14,7 +14,6 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.RubyLexer;
 
 /**
  *
@@ -23,6 +22,6 @@ import jsyntaxpane.lexers.RubyLexer;
 public class RubySyntaxKit extends DefaultSyntaxKit {
 
     public RubySyntaxKit() {
-        super(new RubyLexer());
+        super(); // jsyntaxpane/ruby.syntax
     }
 }

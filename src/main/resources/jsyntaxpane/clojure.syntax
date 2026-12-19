@@ -1,0 +1,34 @@
+# Clojure. ; comments, #_ discards, #"regex", :keywords, \characters, maps/sets/vectors.
+language "Clojure"
+initial CODE
+
+state CODE:
+  /[ \t\f,]+/ -> skip
+  /;.*/ -> COMMENT
+  "\"" -> STRING, push STR
+  /#"/ -> REGEX, push RE
+  /\\(?:u[0-9a-fA-F]{4}|o[0-7]{1,3}|newline|space|tab|backspace|formfeed|return|[^\s])/ -> STRING
+  /::?[^\s()\[\]{}",;@^`~\\]+/ -> STRING2
+  /[+-]?(?:0[xX][0-9a-fA-F]+|[0-9]+r[0-9a-zA-Z]+|[0-9]+\/[0-9]+|[0-9]+(?:\.[0-9]*)?(?:[eE][+-]?[0-9]+)?)[NM]?(?![\p{L}_*+!?<>=$%&.\-\/:#'])/ -> NUMBER
+  words "nil true false" -> KEYWORD
+  /(?:extend\-protocol|monitor\-enter|definterface|monitor\-exit|defprotocol|with\-redefs|extend\-type|when\-first|defmethod|defrecord|defstruct|when\-some|with\-open|defmacro|defmulti|when\-not|when\-let|defonce|deftype|if\-some|finally|dotimes|binding|some\->>|cond\->>|require|declare|if\-not|if\-let|some\->|cond\->|import|defn\-|in\-ns|letfn|loop\*|quote|recur|throw|catch|condp|doseq|while|refer|reify|proxy|defn|let\*|loop|set!|when|cond|case|doto|as\->|def|fn\*|let|var|try|new|for|\->>|use|and|not|ns|fn|if|do|\->|or)(?![\p{L}\p{Nd}_*+!?<>=$%&.:#'\-\/])/ -> KEYWORD
+  /#?\(/ -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2
+  /#?\{/ -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3
+  /#_|#\?@|#\?|#'|#\^|\^|~@|[~'`@]|#(?=[(\[{])/ -> OPERATOR
+  /#[\p{L}_][\p{L}\p{Nd}_.\-\/]*/ -> ANNOTATION
+  /[\p{L}_*+!?<>=$%&.\-\/][\p{L}\p{Nd}_*+!?<>=$%&.:#'\-\/]*/ -> IDENTIFIER
+  otherwise -> skip
+
+state STR:
+  /\\./ -> STRING
+  "\"" -> STRING, pop
+  /[^\\"]+|\\/ -> STRING
+
+state RE:
+  /\\./ -> REGEX
+  "\"" -> REGEX, pop
+  /[^\\"]+|\\/ -> REGEX

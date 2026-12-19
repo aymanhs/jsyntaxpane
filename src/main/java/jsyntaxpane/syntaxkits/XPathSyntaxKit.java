@@ -14,7 +14,6 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.XPathLexer;
 
 /**
  *
@@ -23,6 +22,6 @@ import jsyntaxpane.lexers.XPathLexer;
 public class XPathSyntaxKit extends DefaultSyntaxKit {
 
     public XPathSyntaxKit() {
-        super(new XPathLexer());
+        super(); // jsyntaxpane/xpath.syntax
     }
 }

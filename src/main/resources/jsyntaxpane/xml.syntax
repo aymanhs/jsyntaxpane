@@ -1,0 +1,89 @@
+# XML. Tags, attributes and their values may span lines; entity references are highlighted in
+# text and in attribute values; DOCTYPE internal subsets are understood.
+language "XML"
+initial CODE
+
+state CODE:
+  include MARKUP
+  otherwise -> skip
+
+state MARKUP:
+  /&(?:[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*|#[0-9]+|#x[0-9a-fA-F]+);/ -> KEYWORD2
+  "<!--" -> COMMENT2, pair 4, push COMMENT
+  "<![CDATA[" -> COMMENT2, pair 3, push CDATA
+  /<\?[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*/ -> TYPE2, pair 2, push INSTR
+  /<!DOCTYPE/ -> TYPE2, pair 2, push DOCTYPE
+  /<\/[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*[ \t\r\n]*>/ -> TYPE, pair -1
+  /<\/[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*[ \t]*$/ -> TYPE, pair -1, push CLOSE_TAG
+  /<[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*/ -> TYPE, pair 1, push TAG
+
+state INSTR:
+  /[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*[ \t]*=/ -> IDENTIFIER
+  "\"" -> STRING, push DQ
+  "'" -> STRING, push SQ
+  "?>" -> TYPE2, pair -2, pop
+  otherwise -> skip
+
+state TAG:
+  /[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*[ \t]*=/ -> IDENTIFIER
+  "\"" -> STRING, push ADQ
+  "'" -> STRING, push ASQ
+  "/>" -> TYPE, pair -1, pop
+  ">" -> TYPE, pop
+  otherwise -> skip
+
+state CLOSE_TAG:
+  /[ \t]*>/ -> TYPE, pop
+  /[ \t]+/ -> skip
+  otherwise -> pop, retry
+
+state DOCTYPE:
+  "\"" -> STRING, push DQ
+  "'" -> STRING, push SQ
+  "[" -> OPERATOR, push SUBSET
+  ">" -> TYPE2, pair -2, pop
+  /[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*/ -> KEYWORD
+  otherwise -> skip
+
+state SUBSET:
+  "<!--" -> COMMENT2, push COMMENT
+  /<!(?:ELEMENT|ATTLIST|ENTITY|NOTATION)/ -> TYPE2, push DECL
+  /<\?[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*/ -> TYPE2, push INSTR
+  /%[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*;/ -> KEYWORD2
+  "]" -> OPERATOR, pop
+  otherwise -> skip
+
+state DECL:
+  "\"" -> STRING, push DQ
+  "'" -> STRING, push SQ
+  /#[A-Z]+/ -> KEYWORD2
+  /[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*/ -> IDENTIFIER
+  /%[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*;/ -> KEYWORD2
+  ">" -> TYPE2, pop
+  otherwise -> skip
+
+state DQ:
+  "\"" -> STRING, pop
+  /[^"]+/ -> STRING
+
+state SQ:
+  "'" -> STRING, pop
+  /[^']+/ -> STRING
+
+state ADQ:
+  "\"" -> STRING, pop
+  /&(?:[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*|#[0-9]+|#x[0-9a-fA-F]+);/ -> KEYWORD2
+  /[^"&]+|&/ -> STRING
+
+state ASQ:
+  "'" -> STRING, pop
+  /&(?:[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*|#[0-9]+|#x[0-9a-fA-F]+);/ -> KEYWORD2
+  /[^'&]+|&/ -> STRING
+
+state COMMENT:
+  "-->" -> COMMENT2, pair -4, pop
+  otherwise -> COMMENT
+
+state CDATA:
+  "]]>" -> COMMENT2, pair -3, pop
+  otherwise -> COMMENT

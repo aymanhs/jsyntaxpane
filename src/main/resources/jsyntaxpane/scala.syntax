@@ -1,0 +1,86 @@
+# Scala. Interpolated strings (s"..", f"..", raw"..") highlight their ${ } expressions as code;
+# block comments nest. given/using/extension... are keywords only where a name follows.
+language "Scala"
+identchars "$"
+initial CODE
+
+state CODE:
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3
+  include BODY
+
+state BODY:
+  /[ \t\f]+/ -> skip
+  /[\p{L}_][\p{L}\p{Nd}_]*"""/ -> STRING, push ITSQ
+  /[\p{L}_][\p{L}\p{Nd}_]*"/ -> STRING, push ITDQ
+  /(?:given|using|extension|opaque|inline|transparent|infix|open|derives|end)(?=[ \t]+[\p{L}_`\[(])/ -> KEYWORD2
+  words "abstract case catch class def do else enum export extends final finally for forSome given if implicit import lazy macro match new object override package private protected return sealed super then this throw trait try type val var while with yield" -> KEYWORD
+  words "true false null" -> KEYWORD
+  words "_" -> KEYWORD
+  words "Unit Boolean Byte Char Short Int Long Float Double Any AnyRef AnyVal Nothing Null String" -> TYPE
+  /@[\p{L}_$][\p{L}\p{Nd}_$]*(?:\.[\p{L}_$][\p{L}\p{Nd}_$]*)*/ -> ANNOTATION
+  /`[^`\r\n]+`?/ -> IDENTIFIER
+  /[\p{L}_$][\p{L}\p{Nd}_$]*/ -> IDENTIFIER
+  /0[xX][0-9a-fA-F][0-9a-fA-F_]*[lL]?|(?:[0-9](?:[0-9_]*[0-9])?\.[0-9](?:[0-9_]*[0-9])?|\.[0-9](?:[0-9_]*[0-9])?|[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?[fFdDlL]?/ -> NUMBER
+  /\/\/.*/ -> COMMENT
+  /\/\*\*+\// -> COMMENT
+  "/**" -> COMMENT, push DOC
+  "/*" -> COMMENT, push BLOCK_COMMENT
+  "\"\"\"" -> STRING, push TDQ
+  "\"" -> STRING, push DQ
+  /'(?:[^'\\\r\n]|\\(?:u+[0-9a-fA-F]{4}|[0-7]{1,3}|.))'/ -> STRING
+  /'[\p{L}_][\p{L}\p{Nd}_]*/ -> STRING2
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2
+  /[-+*\/%<>=!&|^~?:#@\\]+|[;,.]/ -> OPERATOR
+  otherwise -> skip
+
+state DQ:
+  /\\./ -> STRING
+  "\"" -> STRING, pop
+  /[^\\"]+/ -> STRING
+  otherwise -> STRING
+  eol -> pop
+
+state TDQ:
+  /"{3,}/ -> STRING, pop
+  /[^"]+|"/ -> STRING
+
+# s"..", f"..", raw"..": $name and ${expr} are interpolated
+state ITDQ:
+  /\\./ -> STRING
+  "\"" -> STRING, pop
+  "${" -> STRING2, push SEXPR
+  /\$(?:[\p{L}_$][\p{L}\p{Nd}_$]*|\$)/ -> STRING2
+  /[^\\"$]+|\$/ -> STRING
+  eol -> pop
+
+state ITSQ:
+  /"{3,}/ -> STRING, pop
+  "${" -> STRING2, push SEXPR
+  /\$(?:[\p{L}_$][\p{L}\p{Nd}_$]*|\$)/ -> STRING2
+  /[^"$]+|["$]/ -> STRING
+
+state SEXPR:
+  "{" -> OPERATOR, push SBLOCK
+  "}" -> STRING2, pop
+  include BODY
+
+state SBLOCK:
+  "{" -> OPERATOR, push SBLOCK
+  "}" -> OPERATOR, pop
+  include BODY
+
+state BLOCK_COMMENT:
+  "/*" -> COMMENT, push BLOCK_COMMENT
+  "*/" -> COMMENT, pop
+  /[^*\/]+/ -> COMMENT
+  otherwise -> COMMENT
+
+state DOC:
+  "*/" -> COMMENT, pop
+  /\{?@\p{L}+/ -> COMMENT2
+  /[^@{*]+/ -> COMMENT
+  otherwise -> COMMENT

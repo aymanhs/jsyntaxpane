@@ -13,7 +13,6 @@
  */
 package jsyntaxpane.syntaxkits;
 
-import jsyntaxpane.lexers.JFlexLexer;
 
 /**
  * JFlex lexer 
@@ -22,6 +21,6 @@ import jsyntaxpane.lexers.JFlexLexer;
 public class JFlexSyntaxKit extends JavaSyntaxKit {
 
     public JFlexSyntaxKit() {
-        super(new JFlexLexer());
+        super(); // jsyntaxpane/jflex.syntax
     }
 }

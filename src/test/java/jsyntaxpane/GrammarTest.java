@@ -1,0 +1,148 @@
+/*
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+ */
+package jsyntaxpane;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.text.Segment;
+import jsyntaxpane.lexers.RuleLexer;
+import org.junit.jupiter.api.Test;
+
+/**
+ * What the bundled grammars should produce for small snippets of their language. Unlike the
+ * parity samples these do not compare with the old JFlex lexers, they state what is right.
+ */
+public class GrammarTest {
+    /** Non-default tokens as "TYPE:text", adjacent tokens of one type merged. */
+    static List<String> tokens(String lang, String text) {
+        List<Token> tokens = new ArrayList<>();
+        RuleLexer.bundled(lang).newLexer().parse(new Segment(text.toCharArray(), 0, text.length()), 0, tokens);
+        List<String> out = new ArrayList<>();
+        TokenType last = null;
+        int lastEnd = -1;
+        for (Token token : tokens) {
+            String part = text.substring(token.start(), Math.min(token.end(), text.length()));
+            if (token.type() == TokenType.DEFAULT || part.isBlank()) {
+                last = null;
+                continue;
+            }
+            if (token.type() == last && token.start() == lastEnd) {
+                out.set(out.size() - 1, out.get(out.size() - 1) + part);
+            } else {
+                out.add(token.type() + ":" + part);
+            }
+            last = token.type();
+            lastEnd = token.end();
+        }
+        return out;
+    }
+
+    /** The expected tokens must appear in this order (other tokens may sit between them). */
+    static void check(String lang, String text, String... expected) {
+        List<String> actual = tokens(lang, text);
+        int at = 0;
+        for (String want : expected) {
+            int found = actual.subList(at, actual.size()).indexOf(want);
+            assertTrue(found >= 0, lang + ": expected " + want + " after " + at + " in " + actual);
+            at += found + 1;
+        }
+    }
+
+    /** The token list must be exactly this. */
+    static void exact(String lang, String text, String... expected) {
+        assertEquals(List.of(expected), tokens(lang, text), lang + ": " + text);
+    }
+
+    @Test
+    public void groovy() {
+        check("groovy", "def x = \"hi $name and ${a + 1} end\"",
+                "KEYWORD:def", "IDENTIFIER:x", "STRING:\"hi ", "STRING2:$name", "STRING: and ", "STRING2:${",
+                "IDENTIFIER:a", "NUMBER:1", "STRING2:}", "STRING: end\"");
+        check("groovy", "def r = ~/ab+c/; y = a / b / c", "REGEX:/ab+c/", "IDENTIFIER:a", "OPERATOR:/", "IDENTIFIER:b",
+                "OPERATOR:/", "IDENTIFIER:c");
+        check("groovy", "x = '''multi\nline''' + 12G + 0x1F", "STRING:'''multi", "STRING:line'''", "NUMBER:12G", "NUMBER:0x1F");
+        check("groovy", "a?.b ?: c <=> d", "OPERATOR:?.", "OPERATOR:?:", "OPERATOR:<=>");
+        check("groovy", "@Field int n // c", "ANNOTATION:@Field", "KEYWORD:int", "COMMENT:// c");
+    }
+
+    @Test
+    public void scala() {
+        check("scala", "val s = s\"hi $name and ${a + 1}\"", "KEYWORD:val", "STRING:s\"hi ", "STRING2:$name", "STRING: and ",
+                "STRING2:${", "IDENTIFIER:a", "NUMBER:1", "STRING2:}", "STRING:\"");
+        check("scala", "/* a /* nested */ still */ def f = x => x", "COMMENT:/* a /* nested */ still */", "KEYWORD:def");
+        check("scala", "case class P(c: Char = 'a', s: Symbol = 'sym)", "KEYWORD:case", "KEYWORD:class", "STRING:'a'",
+                "STRING2:'sym");
+        check("scala", "xs.map(_ + 1) :+ 2L // end", "KEYWORD:_", "OPERATOR:+", "NUMBER:1", "OPERATOR::+", "NUMBER:2L");
+        check("scala", "given Ordering[Int] = ???", "KEYWORD2:given");
+    }
+
+    @Test
+    public void ruby() {
+        check("ruby", "def save!(x) puts \"a #{x + 1} b\" end", "KEYWORD:def", "IDENTIFIER:save!", "KEYWORD:puts".replace("KEYWORD", "IDENTIFIER"),
+                "STRING:\"a ", "STRING2:#{", "IDENTIFIER:x", "NUMBER:1", "STRING2:}", "STRING: b\"", "KEYWORD:end");
+        check("ruby", "h = {a: 1, :b => 2, 'c' => /x+/i}; y = a / b / c", "STRING2:a", "STRING2::b", "REGEX:/x+/i",
+                "IDENTIFIER:a", "OPERATOR:/", "IDENTIFIER:b", "OPERATOR:/", "IDENTIFIER:c");
+        check("ruby", "puts /ab/ =~ s", "IDENTIFIER:puts", "REGEX:/ab/", "OPERATOR:=~");
+        check("ruby", "x = <<~EOS\n  text #{1}\n  EOS\nafter", "STRING:<<~EOS", "STRING:  text ", "STRING2:#{", "STRING:  EOS", "IDENTIFIER:after");
+        check("ruby", "w = %w[a b] + %r{x/y}i + %(p)", "STRING:%w[a b]", "REGEX:%r{x/y}i", "OPERATOR:+", "STRING:%(p)");
+        check("ruby", "=begin\nnote\n=end\nclass Foo < Bar; @x = $g; end", "COMMENT:=begin", "COMMENT:=end", "KEYWORD:class", "TYPE:Foo", "TYPE:Bar", "TYPE2:@x", "TYPE2:$g");
+        check("ruby", "a = 1 # c\n__END__\nignored", "COMMENT:# c", "COMMENT:__END__", "COMMENT:ignored");
+    }
+
+    @Test
+    public void lua() {
+        check("lua", "local s = [==[long ]] text]==] -- c\nx = 0x1F + 1.5e3 .. 'a\\n' ~= y", "KEYWORD:local", "STRING:[==[long ]] text]==]",
+                "COMMENT:-- c", "NUMBER:0x1F", "NUMBER:1.5e3", "OPERATOR:..", "STRING:'a", "OPERATOR:~=", "IDENTIFIER:y");
+        check("lua", "--[[ multi\nline ]] return nil", "COMMENT:--[[ multi", "COMMENT:line ]]", "KEYWORD:return", "KEYWORD:nil");
+    }
+
+    @Test
+    public void clojure() {
+        check("clojure", "(defn f [x] ; c\n  (if (> x 1) :yes \"no\" \\a #\"r+\" 1/2 2N))", "OPERATOR:(", "KEYWORD:defn", "IDENTIFIER:f",
+                "COMMENT:; c", "KEYWORD:if", "STRING2::yes", "STRING:\"no\"", "STRING:\\a", "REGEX:#\"r+\"", "NUMBER:1/2", "NUMBER:2N");
+        check("clojure", "#{1 2} #_ignored {:a 'b}", "OPERATOR:#{", "NUMBER:1", "OPERATOR:#_", "STRING2::a", "OPERATOR:'");
+    }
+
+    @Test
+    public void dosbatch() {
+        check("dosbatch", "@ECHO OFF\nREM comment\n:label\nSET X=%1 & echo Hi %X% !Y! >nul\nIF EXIST \"a b\" goto :eof",
+                "KEYWORD:@ECHO", "STRING: OFF", "COMMENT:REM comment", "TYPE3::label", "KEYWORD:SET", "KEYWORD2:%1",
+                "OPERATOR:&", "KEYWORD:echo", "STRING2:%X%", "STRING2:!Y!", "KEYWORD:IF", "KEYWORD:EXIST", "STRING:\"a b\"", "KEYWORD:goto");
+    }
+
+    @Test
+    public void tal() {
+        check("tal", "PROC p(x); INT x; BEGIN ! comment ! x := %H1F + 3; -- c\n END;", "KEYWORD:PROC", "TYPE:INT", "KEYWORD:BEGIN",
+                "COMMENT:! comment !", "OPERATOR::=", "NUMBER:%H1F", "COMMENT:-- c", "KEYWORD:END");
+    }
+
+    @Test
+    public void xml() {
+        check("xml", "<?xml version=\"1.0\"?>\n<!DOCTYPE a [<!ENTITY e \"v\">]>\n<a x='1' y=\"&amp;\n2\"><b/>t &lt; <![CDATA[<c>]]><!-- k --></a>",
+                "TYPE2:<?xml", "IDENTIFIER:version=", "STRING:\"1.0\"", "TYPE2:<!DOCTYPE", "TYPE2:<!ENTITY", "TYPE:<a",
+                "IDENTIFIER:x=", "STRING:'1'", "KEYWORD2:&amp;", "STRING:2\"", "TYPE:><b/>", "KEYWORD2:&lt;",
+                "COMMENT2:<![CDATA[", "COMMENT:<c>", "COMMENT2:]]><!--", "TYPE:</a>");
+    }
+
+    @Test
+    public void xpath() {
+        check("xpath", "/a/b[position() = 1 and @id != $v]//ancestor::c | count(d) div 2 (: note (: nested :) :)",
+                "IDENTIFIER:a", "IDENTIFIER:b", "KEYWORD2:position", "KEYWORD:and", "OPERATOR:@", "IDENTIFIER:id", "IDENTIFIER:$v",
+                "TYPE:ancestor", "KEYWORD2:count", "KEYWORD:div", "NUMBER:2", "COMMENT:(: note (: nested :)", "COMMENT::)");
+        check("xpath", "/and/or", "IDENTIFIER:and", "IDENTIFIER:or");
+    }
+
+    @Test
+    public void jflex() {
+        check("jflex", "package p;\nimport java.util.*;\n%%\n%class Foo\n%{ int x = 1; %}\nId = [a-z]+\n%%\n<YYINITIAL> {\n  \"if\" { return token(TokenType.KEYWORD); }\n  {Id}+ | <<EOF>> { if (a) { b(); } }\n}\n",
+                "KEYWORD:package", "KEYWORD2:%%", "KEYWORD2:%class", "KEYWORD2:%{", "KEYWORD:int", "NUMBER:1", "KEYWORD2:%}", "TYPE:Id",
+                "STRING2:[a-z]", "KEYWORD2:%%", "TYPE2:<YYINITIAL> {", "STRING:\"if\"", "KEYWORD:return", "TYPE:{Id}", "TYPE2:<<EOF>>",
+                "KEYWORD:if");
+    }
+}

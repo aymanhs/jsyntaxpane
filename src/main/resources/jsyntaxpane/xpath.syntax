@@ -1,0 +1,46 @@
+# XPath / XQuery expressions. Operator words (and, or, div, eq...) are keywords only after a
+# value, so elements with those names still work as path steps.
+language "XPath"
+kind "value" = 1
+initial CODE
+
+state CODE:
+  /[ \t\r\n\f]+/ -> skip
+  "(:" -> COMMENT, push COMMENT_BODY
+  /\$(?:[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*:)?[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*/ -> IDENTIFIER, kind "value"
+  /(?:ancestor-or-self|ancestor|attribute|child|descendant-or-self|descendant|following-sibling|following|namespace|parent|preceding-sibling|preceding|self)(?=[ \t]*::)/ -> TYPE
+  /(?:comment|text|node|processing-instruction|element|attribute|schema-element|schema-attribute|document-node|namespace-node|item|empty-sequence|function|map|array)(?=[ \t]*[({])/ -> KEYWORD
+  /(?:if|for|let|some|every|switch|typeswitch)(?=[ \t]*[(${])/ -> KEYWORD
+  words "and or div idiv mod eq ne lt le gt ge is union intersect except to return in satisfies then else instance of treat as castable cast" -> KEYWORD, after kind "value"
+  /(?:fn:)?(?:adjust\-dateTime\-to\-timezone|namespace\-uri\-from\-QName|namespace\-uri\-for\-prefix|adjust\-time\-to\-timezone|adjust\-date\-to\-timezone|timezone\-from\-dateTime|minutes\-from\-dateTime|seconds\-from\-duration|local\-name\-from\-QName|minutes\-from\-duration|seconds\-from\-dateTime|months\-from\-duration|string\-to\-codepoints|codepoints\-to\-string|hours\-from\-dateTime|hours\-from\-duration|month\-from\-dateTime|years\-from\-duration|timezone\-from\-time|timezone\-from\-date|year\-from\-dateTime|round\-half\-to\-even|days\-from\-duration|minutes\-from\-time|normalize\-unicode|day\-from\-dateTime|default\-collation|seconds\-from\-time|implicit\-timezone|in\-scope\-prefixes|substring\-before|current\-dateTime|static\-base\-uri|hours\-from\-time|codepoint\-equal|substring\-after|distinct\-values|normalize\-space|month\-from\-date|year\-from\-date|string\-length|doc\-available|day\-from\-date|insert\-before|namespace\-uri|resolve\-QName|current\-date|document\-uri|current\-time|resolve\-uri|exactly\-one|string\-join|one\-or\-more|zero\-or\-one|starts\-with|subsequence|upper\-case|deep\-equal|collection|lower\-case|escape\-uri|local\-name|substring|unordered|translate|ends\-with|node\-name|position|tokenize|dateTime|index\-of|base\-uri|contains|reverse|matches|default|ceiling|replace|boolean|compare|exists|string|remove|number|concat|nilled|idref|count|false|QName|trace|round|error|floor|empty|data|true|root|last|lang|name|max|doc|not|min|abs|avg|sum|id)(?=[ \t]*\()/ -> KEYWORD2
+  /[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*(?::[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*)?(?=[ \t]*\()/ -> IDENTIFIER
+  /(?:[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*:)?\*|\*:[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*|[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*:[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*|[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*/ -> IDENTIFIER, kind "value"
+  /(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/ -> NUMBER, kind "value"
+  "\"" -> STRING, push DQ
+  "'" -> STRING, push SQ
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1, kind "value"
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2, kind "value"
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3, kind "value"
+  /\.\./ -> OPERATOR, kind "value"
+  /\.(?![0-9])/ -> OPERATOR, kind "value"
+  /=>|:=|\|\||!=|<=|>=|<<|>>|\/\/|::|[\/|+\-*=<>!?@,:#]/ -> OPERATOR
+  otherwise -> skip
+
+state DQ:
+  "\"\"" -> STRING
+  "\"" -> STRING, kind "value", pop
+  /[^"]+/ -> STRING
+
+state SQ:
+  "''" -> STRING
+  "'" -> STRING, kind "value", pop
+  /[^']+/ -> STRING
+
+state COMMENT_BODY:
+  "(:" -> COMMENT, push COMMENT_BODY
+  ":)" -> COMMENT, pop
+  /[^(:]+/ -> COMMENT
+  otherwise -> COMMENT

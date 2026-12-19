@@ -14,7 +14,6 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.DOSBatchLexer;
 
 /**
  *
@@ -23,6 +22,6 @@ import jsyntaxpane.lexers.DOSBatchLexer;
 public class DOSBatchSyntaxKit extends DefaultSyntaxKit {
 
     public DOSBatchSyntaxKit() {
-        super(new DOSBatchLexer());
+        super(); // jsyntaxpane/dosbatch.syntax
     }
 }

@@ -15,7 +15,6 @@ package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
 import jsyntaxpane.Lexer;
-import jsyntaxpane.lexers.ClojureLexer;
 
 /**
  *
@@ -24,7 +23,7 @@ import jsyntaxpane.lexers.ClojureLexer;
 public class ClojureSyntaxKit extends DefaultSyntaxKit {
 
     public ClojureSyntaxKit() {
-        super(new ClojureLexer());
+        super(); // jsyntaxpane/clojure.syntax
     }
 
     public ClojureSyntaxKit(Lexer lexer) {

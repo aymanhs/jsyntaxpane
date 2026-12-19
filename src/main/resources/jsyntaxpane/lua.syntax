@@ -1,0 +1,48 @@
+# Lua 5.x. Long brackets ([[ ]], [==[ ]==]) work for strings and comments; the level is remembered.
+language "Lua"
+kind "cont" = 1
+initial CODE
+
+state CODE:
+  /[ \t\f]+/ -> skip
+  /^#!.*/ -> COMMENT2
+  /--\[(=*)\[/ -> COMMENT, push LONG_COMMENT(1)
+  /--.*/ -> COMMENT
+  /\[(=*)\[/ -> STRING, push LONG_STRING(1)
+  words "true false nil" -> KEYWORD
+  words "and break do else elseif end for function goto if in local not or repeat return then until while" -> KEYWORD
+  /<(?:const|close)>/ -> KEYWORD2
+  /[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER
+  /0[xX](?:[0-9a-fA-F]+(?:\.[0-9a-fA-F]*)?|\.[0-9a-fA-F]+)(?:[pP][+-]?[0-9]+)?|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/ -> NUMBER
+  "\"" -> STRING, push DQ
+  "'" -> STRING, push SQ
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3
+  /\.\.\.|\.\.|==|~=|<=|>=|\/\/|<<|>>|::|[+\-*\/%^#&~|<>=;:,.]/ -> OPERATOR
+  otherwise -> skip
+
+state DQ:
+  /\\./ -> STRING2
+  /\\$/ -> STRING, kind "cont"
+  "\"" -> STRING, pop
+  /[^\\"]+/ -> STRING
+  eol -> pop, unless after kind "cont"
+
+state SQ:
+  /\\./ -> STRING2
+  /\\$/ -> STRING, kind "cont"
+  "'" -> STRING, pop
+  /[^\\']+/ -> STRING
+  eol -> pop, unless after kind "cont"
+
+state LONG_STRING:
+  "]${1}]" -> STRING, pop
+  /[^\]]+|\]/ -> STRING
+
+state LONG_COMMENT:
+  "]${1}]" -> COMMENT, pop
+  /[^\]]+|\]/ -> COMMENT
