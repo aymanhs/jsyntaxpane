@@ -154,4 +154,58 @@ public class RuleLexerFeaturesTest {
                 "KEYWORD2:End", "STRING:N'abC'", "KEYWORD:select"),
                 lex(definition, "SELECT From wHeRe selects BEGIN End N'abC' select"));
     }
+
+    private static RuleLexer.Imports grammars(java.util.Map<String, String> files) {
+        return name -> files.containsKey(name) ? new StringReader(files.get(name)) : null;
+    }
+
+    @Test
+    public void importedGrammarsEmbedAndKeepTheirOwnStates() throws Exception {
+        java.util.Map<String, String> files = java.util.Map.of("script", """
+                kind "fn" = 7
+                initial CODE
+                state CODE:
+                  /[ \\t]+/ -> skip
+                  words "var function" -> KEYWORD, kind "fn"
+                  "\\"" -> STRING, push STR
+                  /[a-z]+/ -> IDENTIFIER
+                  otherwise -> skip
+                state STR:
+                  "\\"" -> STRING, pop
+                  otherwise -> STRING
+                """);
+        RuleLexer.Definition definition = RuleLexer.read(new StringReader("""
+                import "script" as js
+                kind "tag" = 1
+                state HTML:
+                  "<script>" -> KEYWORD2, kind "tag", push SCRIPT
+                  /[a-z]+/ -> DEFAULT
+                  otherwise -> skip
+                state SCRIPT:
+                  "</script>" -> KEYWORD2, pop
+                  include js
+                """), grammars(files));
+        String text = "ab <script>var x = \"s\n</script>\"; y</script> cd";
+        // the string state of the embedded grammar spans the (fake) closing tag, like any string would
+        assertEquals(List.of("DEFAULT:ab", "KEYWORD2:<script>", "KEYWORD:var", "IDENTIFIER:x", "STRING:\"", "STRING:s",
+                "STRING:</script>", "STRING:\"", "IDENTIFIER:y", "KEYWORD2:</script>", "DEFAULT:cd"),
+                lex(definition, text));
+        SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
+        doc.insertString(0, "<script>var", null);
+        assertEquals(7, doc.tokens.get(1).kind());
+        assertEquals(1, doc.tokens.get(0).kind());
+    }
+
+    @Test
+    public void importsRejectUnknownCircularAndBadReferences() {
+        assertThrows(IllegalArgumentException.class, () -> RuleLexer.read(
+                new StringReader("import \"nope\" as n\nstate A:\n otherwise -> skip\n"), grammars(java.util.Map.of())));
+        java.util.Map<String, String> cycle = java.util.Map.of(
+                "a", "import \"b\" as b\nstate A:\n otherwise -> skip\n",
+                "b", "import \"a\" as a\nstate B:\n otherwise -> skip\n");
+        assertThrows(IllegalArgumentException.class, () -> RuleLexer.read(
+                new StringReader("import \"a\" as a\nstate M:\n include a\n"), grammars(cycle)));
+        assertThrows(IllegalArgumentException.class, () -> RuleLexer.read(
+                new StringReader("state M:\n include zz.Q\n"), grammars(java.util.Map.of())));
+    }
 }

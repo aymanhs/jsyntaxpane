@@ -353,6 +353,21 @@ state RAW:
   otherwise -> STRING
 ```
 
+**Embedding another grammar.** `import "script" as js` (before the states) loads
+`jsyntaxpane/script.syntax` (or whatever your `RuleLexer.Imports` returns) and adds its states
+under the alias. Refer to them as `js.STATE`, or just `js` for its initial state, in `push` and
+`include`. Each grammar keeps its own kinds and states, so a host can push into an embedded
+language and leave it with its own closing rule:
+
+```text
+import "javascript" as js
+state HTML:
+  "<script>" -> KEYWORD2, push SCRIPT
+state SCRIPT:
+  "</script>" -> KEYWORD2, pop
+  include js
+```
+
 **Conditions on the previous token.** `, after IDENTIFIER NUMBER kind "close"` applies a rule only
 if the previous non-comment token had one of those types or kinds; `, unless after ...` is the
 opposite. A typical use is a regex literal that is allowed only where a division is not:

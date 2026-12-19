@@ -62,9 +62,29 @@ public final class RuleLexer extends LineLexer {
         boolean listed;
     }
 
-    /** Reads a definition in the rule-lexer resource format. */
+    /** Supplies the text of a grammar named in an {@code import}, or null if there is none. */
+    @FunctionalInterface
+    public interface Imports {
+        Reader open(String name) throws IOException;
+    }
+
+    /**
+     * Reads a definition in the rule-lexer resource format. Imports are resolved to the
+     * {@code jsyntaxpane/<name>.syntax} resources of this library.
+     */
     public static Definition read(Reader reader) throws IOException {
-        return RuleLexerParser.read(reader);
+        return read(reader, RuleLexer::bundled);
+    }
+
+    /** Reads a definition, resolving {@code import "name" as alias} through {@code imports}. */
+    public static Definition read(Reader reader, Imports imports) throws IOException {
+        return RuleLexerParser.read(reader, Objects.requireNonNull(imports, "imports"));
+    }
+
+    private static Reader bundled(String name) {
+        java.io.InputStream stream = RuleLexer.class.getResourceAsStream("/jsyntaxpane/" + name + ".syntax");
+        return stream == null ? null
+                : new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8);
     }
 
     /** Starts a Java definition with the named initial state. */
@@ -495,7 +515,7 @@ public final class RuleLexer extends LineLexer {
     }
 
     private static String name(String value) {
-        if (value == null || !value.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+        if (value == null || !value.matches("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*")) {
             throw new IllegalArgumentException("Invalid state name: " + value);
         }
         return value;

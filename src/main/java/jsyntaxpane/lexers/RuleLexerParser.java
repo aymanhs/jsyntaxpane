@@ -20,11 +20,21 @@ import jsyntaxpane.TokenType;
 /** Parser for the resource form of {@link RuleLexer}. */
 final class RuleLexerParser {
     private record Line(int number, String text) {}
+    /** A parsed file: its lines after the header, kinds, initial state and imports (alias to grammar name). */
+    private record Grammar(String initial, Map<String, Short> kinds, List<Line> lines, Map<String, String> imports) {}
 
-    static RuleLexer.Definition read(Reader reader) throws IOException {
+    static RuleLexer.Definition read(Reader reader, RuleLexer.Imports imports) throws IOException {
+        Grammar main = parse(reader);
+        RuleLexer.Builder builder = RuleLexer.builder(main.initial());
+        emit(main, "", builder, imports, new ArrayList<>());
+        return builder.build();
+    }
+
+    private static Grammar parse(Reader reader) throws IOException {
         BufferedReader input = reader instanceof BufferedReader buffered ? buffered : new BufferedReader(reader);
         List<Line> lines = new ArrayList<>();
         Map<String, Short> kinds = new LinkedHashMap<>();
+        Map<String, String> imports = new LinkedHashMap<>();
         String initial = null;
         String firstState = null;
         String line;
@@ -52,6 +62,14 @@ final class RuleLexerParser {
                     if (name.isEmpty() || value == 0 || kinds.putIfAbsent(name, value) != null) {
                         throw new IllegalArgumentException("Invalid or duplicate kind: " + name);
                     }
+                } else if (c.take("import")) {
+                    String grammar = c.quoted();
+                    c.require("as");
+                    String alias = c.identifier();
+                    c.end();
+                    if (imports.putIfAbsent(alias, grammar) != null) {
+                        throw new IllegalArgumentException("Duplicate import alias: " + alias);
+                    }
                 } else if (c.take("language")) {
                     c.quoted();
                     c.end();
@@ -76,14 +94,43 @@ final class RuleLexerParser {
         if (initial == null) {
             throw new IllegalArgumentException("Lexer definition has no initial state");
         }
-        RuleLexer.Builder builder = RuleLexer.builder(initial);
-        kinds.forEach(builder::kind);
+        return new Grammar(initial, kinds, lines, imports);
+    }
+
+    /**
+     * Adds a grammar's states to the builder, naming them {@code prefix + name}. Imported grammars are
+     * added first under {@code prefix + alias + "."}, and may be referred to as {@code alias.STATE}
+     * (or just {@code alias} for their initial state).
+     */
+    private static void emit(Grammar grammar, String prefix, RuleLexer.Builder builder, RuleLexer.Imports imports,
+            List<String> loading) throws IOException {
+        Map<String, String> aliasInitial = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : grammar.imports().entrySet()) {
+            String name = entry.getValue();
+            if (loading.contains(name)) {
+                throw new IllegalArgumentException("Circular import: " + String.join(" -> ", loading) + " -> " + name);
+            }
+            Grammar imported;
+            try (Reader source = imports.open(name)) {
+                if (source == null) {
+                    throw new IllegalArgumentException("Unknown import: " + name);
+                }
+                imported = parse(source);
+            }
+            String importedPrefix = prefix + entry.getKey() + ".";
+            loading.add(name);
+            emit(imported, importedPrefix, builder, imports, loading);
+            loading.remove(loading.size() - 1);
+            aliasInitial.put(entry.getKey(), importedPrefix + imported.initial());
+        }
+        Map<String, Short> kinds = grammar.kinds();
+        kinds.forEach((name, value) -> builder.kind(prefix + name, value));
         RuleLexer.StateBuilder state = null;
-        for (Line source : lines) {
+        for (Line source : grammar.lines()) {
             try {
                 Cursor c = new Cursor(source.text());
                 if (c.take("state")) {
-                    state = builder.state(c.identifier());
+                    state = builder.state(prefix + c.identifier());
                     c.require(":");
                     c.end();
                     continue;
@@ -92,7 +139,7 @@ final class RuleLexerParser {
                     throw new IllegalArgumentException("Rule before first state");
                 }
                 if (c.take("include")) {
-                    state.include(c.identifier());
+                    state.include(qualify(c.qualified(), prefix, aliasInitial));
                     c.end();
                     continue;
                 }
@@ -175,7 +222,7 @@ final class RuleLexerParser {
                         }
                         case "pair" -> rule.pair(Byte.parseByte(c.integer()));
                         case "push" -> {
-                            String target = c.identifier();
+                            String target = qualify(c.qualified(), prefix, aliasInitial);
                             int[] captures = new int[0];
                             if (c.take("(")) {
                                 List<Integer> groups = new ArrayList<>();
@@ -227,7 +274,18 @@ final class RuleLexerParser {
                 throw error(source, ex);
             }
         }
-        return builder.build();
+    }
+
+    private static String qualify(String reference, String prefix, Map<String, String> aliasInitial) {
+        if (reference.indexOf('.') >= 0) {
+            String alias = reference.substring(0, reference.indexOf('.'));
+            if (!aliasInitial.containsKey(alias)) {
+                throw new IllegalArgumentException("Unknown import alias: " + alias);
+            }
+            return prefix + reference;
+        }
+        String initial = aliasInitial.get(reference);
+        return initial != null ? initial : prefix + reference;
     }
 
     private static IllegalArgumentException error(Line line, RuntimeException cause) {
@@ -294,6 +352,16 @@ final class RuleLexerParser {
                 at++;
             }
             return text.substring(start, at);
+        }
+
+        /** An identifier optionally qualified with import aliases, such as {@code js.CODE}. */
+        String qualified() {
+            StringBuilder name = new StringBuilder(identifier());
+            while (at < text.length() && text.charAt(at) == '.') {
+                at++;
+                name.append('.').append(identifier());
+            }
+            return name.toString();
         }
 
         String integer() {
