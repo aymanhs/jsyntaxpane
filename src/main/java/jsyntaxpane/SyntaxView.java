@@ -22,7 +22,6 @@ import java.awt.Shape;
 import java.awt.Toolkit;
 import java.awt.geom.Line2D;
 import java.util.Map;
-import java.util.logging.Logger;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Element;
 import javax.swing.text.PlainView;
@@ -34,7 +33,6 @@ public class SyntaxView extends PlainView {
     public static final String PROPERTY_RIGHT_MARGIN_COLOR = "RightMarginColor";
     public static final String PROPERTY_RIGHT_MARGIN_COLUMN = "RightMarginColumn";
     public static final String PROPERTY_SINGLE_COLOR_SELECT = "SingleColorSelect";
-    private static final Logger log = Logger.getLogger(SyntaxView.class.getName());
     private final boolean singleColorSelect;
     private final int rightMarginColumn;
     private final Color rightMarginColor;

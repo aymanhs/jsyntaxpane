@@ -14,10 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Opt-in lexer benchmark; not part of the ordinary test suite. */
 public class LexerBenchmark {
-    private static final int[] SIZES = {1000, 10000, 50000, 100000};
-    private static final int WINDOW_LINES = 100;
-    private static final int WARMUP = 10;
-    private static final int SAMPLES = 21;
+    private static final int[] SIZES = {1000, 10000, 50000};
 
     @Test
     public void measureRuleLexer() throws Exception {
@@ -27,7 +24,7 @@ public class LexerBenchmark {
         System.out.println("The bundled Java grammar.");
         System.out.println("Full scan and document insert/remove at midpoint; milliseconds median/max.");
         System.out.println("Three warmups and nine samples; full-lex correctness checked outside timing.");
-        for (int lines : new int[] {1000, 10000, 50000}) {
+        for (int lines : SIZES) {
             Sample sample = makeSample(lines);
             measureDocument("rules", lines, sample, definition::newLexer);
         }
@@ -93,22 +90,6 @@ public class LexerBenchmark {
             assertEquals(expected.pairValue(), actual.pairValue());
             assertEquals(expected.symbolFlags(), actual.symbolFlags());
         }
-    }
-
-
-    private static void assertMatchesFullScan(List<Token> full, List<Token> actual, int start, int target) {
-        int index = 0;
-        for (Token expected : full) {
-            if (expected.end() <= start) continue;
-            assertTrue(index < actual.size(), "Partial scan ended early");
-            Token token = actual.get(index++);
-            assertEquals(expected.start(), token.start() + start);
-            assertEquals(expected.length(), token.length());
-            assertEquals(expected.type(), token.type());
-            assertEquals(expected.pairValue(), token.pairValue());
-            if (expected.end() >= target) break;
-        }
-        assertEquals(index, actual.size());
     }
 
     private static Sample makeSample(int lines) {
