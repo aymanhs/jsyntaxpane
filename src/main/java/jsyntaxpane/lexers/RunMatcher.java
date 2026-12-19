@@ -33,6 +33,11 @@ final class RunMatcher {
 
     /** Returns a matcher equivalent to the regex, or null if it is not of the supported shape. */
     static RunMatcher of(String regex) {
+        return of(regex, 0);
+    }
+
+    /** As {@link #of(String)} for a pattern compiled with the given {@link Pattern} flags. */
+    static RunMatcher of(String regex, int flags) {
         try {
             List<Pattern> atoms = new ArrayList<>();
             int min = 1;
@@ -46,7 +51,7 @@ final class RunMatcher {
                 if (end < 0) {
                     return null;
                 }
-                atoms.add(Pattern.compile(regex.substring(p, end)));
+                atoms.add(Pattern.compile(regex.substring(p, end), flags));
                 p = end;
                 if (p < regex.length() && (regex.charAt(p) == '*' || regex.charAt(p) == '+')) {
                     min = regex.charAt(p) == '*' ? 0 : 1;

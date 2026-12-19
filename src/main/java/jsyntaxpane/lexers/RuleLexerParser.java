@@ -10,8 +10,10 @@ import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import jsyntaxpane.Token;
 import jsyntaxpane.TokenType;
 
@@ -96,10 +98,12 @@ final class RuleLexerParser {
                 }
                 String form;
                 String expression = null;
+                boolean ignoreCase = false;
                 if (c.take("otherwise")) {
                     form = "otherwise";
                 } else if (c.take("words")) {
                     form = "words";
+                    ignoreCase = c.take("ignorecase");
                     expression = c.quoted();
                 } else if (c.take("word")) {
                     form = "word";
@@ -110,6 +114,7 @@ final class RuleLexerParser {
                 } else {
                     form = "regex";
                     expression = c.regex();
+                    ignoreCase = c.regexIgnoreCase();
                 }
                 c.require("->");
                 if (form.equals("otherwise") && c.take("pop")) {
@@ -126,10 +131,10 @@ final class RuleLexerParser {
                 TokenType type = skip ? null : TokenType.valueOf(c.identifier());
                 RuleLexer.RuleBuilder rule = switch (form) {
                     case "otherwise" -> skip ? state.otherwiseSkip() : state.otherwise(type);
-                    case "words" -> state.words(List.of(expression.trim().split("\\s+")), type);
+                    case "words" -> state.words(List.of(expression.trim().split("\\s+")), type, ignoreCase);
                     case "word" -> state.word(expression, type);
                     case "literal" -> skip ? state.literalSkip(expression) : state.literal(expression, type);
-                    default -> skip ? state.regexSkip(expression) : state.regex(expression, type);
+                    default -> skip ? state.regexSkip(expression, ignoreCase) : state.regex(expression, type, ignoreCase);
                 };
                 while (c.take(",")) {
                     String action = c.identifier();
@@ -171,10 +176,44 @@ final class RuleLexerParser {
                         case "pair" -> rule.pair(Byte.parseByte(c.integer()));
                         case "push" -> {
                             String target = c.identifier();
+                            int[] captures = new int[0];
+                            if (c.take("(")) {
+                                List<Integer> groups = new ArrayList<>();
+                                do {
+                                    groups.add(Integer.parseInt(c.integer()));
+                                } while (c.take(","));
+                                c.require(")");
+                                captures = groups.stream().mapToInt(Integer::intValue).toArray();
+                            }
                             if (c.take("balanced")) {
-                                rule.pushBalanced(target);
+                                rule.pushBalanced(target, captures);
                             } else {
-                                rule.push(target);
+                                rule.push(target, captures);
+                            }
+                        }
+                        case "after", "unless" -> {
+                            boolean unless = action.equals("unless");
+                            if (unless) {
+                                c.require("after");
+                            }
+                            Set<TokenType> types = new LinkedHashSet<>();
+                            Set<Short> kindIds = new LinkedHashSet<>();
+                            do {
+                                if (c.take("kind")) {
+                                    String kind = c.quoted();
+                                    Short id = kinds.get(kind);
+                                    if (id == null) {
+                                        throw new IllegalArgumentException("Unknown kind: " + kind);
+                                    }
+                                    kindIds.add(id);
+                                } else {
+                                    types.add(TokenType.valueOf(c.identifier()));
+                                }
+                            } while (!c.atEnd() && !c.peek(','));
+                            if (unless) {
+                                rule.unlessAfter(types, kindIds);
+                            } else {
+                                rule.after(types, kindIds);
                             }
                         }
                         case "pop" -> rule.pop();
@@ -302,7 +341,15 @@ final class RuleLexerParser {
             throw new IllegalArgumentException("Unterminated quoted string");
         }
 
+        private boolean regexFlagI;
+
+        /** True if the regex just read was followed directly by the {@code i} flag. */
+        boolean regexIgnoreCase() {
+            return regexFlagI;
+        }
+
         String regex() {
+            regexFlagI = false;
             space();
             if (at == text.length() || text.charAt(at++) != '/') {
                 throw new IllegalArgumentException("Expected literal, word, regex, or otherwise");
@@ -311,6 +358,11 @@ final class RuleLexerParser {
             while (at < text.length()) {
                 char ch = text.charAt(at++);
                 if (ch == '/') {
+                    if (at < text.length() && text.charAt(at) == 'i'
+                            && (at + 1 == text.length() || !Character.isJavaIdentifierPart(text.charAt(at + 1)))) {
+                        regexFlagI = true;
+                        at++;
+                    }
                     return result.toString();
                 }
                 if (ch == '\\' && at < text.length()) {

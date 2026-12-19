@@ -330,6 +330,39 @@ pops the balanced state. Strings and comments pushed inside it keep their own
 state, so their braces don't alter its depth. Mark paired delimiters separately
 with `pair` for the editor's matching-bracket actions.
 
+**Sharing rules.** `include NAME` inserts every rule of another state at that point, so
+states can share rules instead of copying them; rules after the include are tried after
+the included ones. Circular includes and rules that follow an included `otherwise` are errors.
+
+```text
+state EXPR:                 # a ${...} interpolation: all of CODE, plus its own end
+  "}" -> OPERATOR, pop
+  include CODE
+```
+
+**Remembering text in a state.** `push NAME(1, 2)` stores regex groups of the rule as the
+state's arguments, and rules of that state use them as `${1}`, `${2}` in literals and regexes
+(a regex argument is quoted). The arguments are part of the saved lexer state, so incremental
+edits and multi-line constructs work.
+
+```text
+state CODE:
+  /r(#*)"/ -> STRING, push RAW(1)          # Rust raw string: r##"..."##
+state RAW:
+  "\"${1}" -> STRING, pop                  # closes only with the same number of #
+  otherwise -> STRING
+```
+
+**Conditions on the previous token.** `, after IDENTIFIER NUMBER kind "close"` applies a rule only
+if the previous non-comment token had one of those types or kinds; `, unless after ...` is the
+opposite. A typical use is a regex literal that is allowed only where a division is not:
+
+```text
+  /\/(?![*\/])([^\/\\\n]|\\.)+\// -> REGEX, unless after IDENTIFIER NUMBER STRING kind "close"
+```
+
+**Case-insensitive rules.** `words ignorecase "select from where"` and `/regex/i`.
+
 Kinds can be numbers or declared names with stable nonzero `short` IDs.
 `language.kind("doc.tag")` returns the ID for programmatic style configuration;
 the example uses `Style.COMMENT.1` for the tag. Symbol flags are optional hints.

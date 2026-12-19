@@ -66,4 +66,92 @@ public class RuleLexerFeaturesTest {
                   otherwise -> skip
                 """));
     }
+
+    private static final String RAW = """
+            state CODE:
+              /r(#*)"/ -> STRING, push RAW(1)
+              /[a-z]+/ -> IDENTIFIER
+              otherwise -> skip
+            state RAW:
+              "\\"${1}" -> STRING, pop
+              otherwise -> STRING
+            """;
+
+    @Test
+    public void capturedArgumentsCloseOnlyWithTheSameDelimiter() throws Exception {
+        RuleLexer.Definition definition = read(RAW);
+        String text = "a r##\"x\"# y\"# z\"## b r\"p\" c";
+        assertEquals(List.of("IDENTIFIER:a", "STRING:r##\"", "STRING:x\"# y\"# z", "STRING:\"##", "IDENTIFIER:b",
+                "STRING:r\"", "STRING:p", "STRING:\"", "IDENTIFIER:c"), lex(definition, text));
+        // the argument survives line breaks, and incremental edits agree with a full lex
+        String multi = "r#\"one\ntwo \"quoted\"\nthree\"# done";
+        SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
+        doc.insertString(0, multi, null);
+        doc.insertString(1, "#", null);   // r## : now "# no longer closes
+        doc.remove(1, 1);
+        doc.insertString(multi.length(), " r\"q\"", null);
+        List<String> incremental = new ArrayList<>();
+        String now = doc.getText(0, doc.getLength());
+        for (Token token : doc.tokens) {
+            incremental.add(token.type() + ":" + now.substring(token.start(), token.end()));
+        }
+        assertEquals(lex(definition, now), incremental);
+        assertTrue(incremental.contains("IDENTIFIER:done"));
+    }
+
+    @Test
+    public void capturedArgumentsWorkForHeredocsAndLiterals() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  /<<-?(["']?)([A-Za-z_]+)\\1/ -> OPERATOR, push HEREDOC(2)
+                  /[a-z]+/ -> IDENTIFIER
+                  otherwise -> skip
+                state HEREDOC:
+                  /^[ \\t]*${1}$/ -> OPERATOR, pop
+                  otherwise -> STRING
+                """);
+        assertEquals(List.of("IDENTIFIER:cat", "OPERATOR:<<'EOS'", "STRING:body EOS stays", "STRING:EOSX",
+                "OPERATOR:  EOS", "IDENTIFIER:after"), lex(definition, "cat <<'EOS'\nbody EOS stays\nEOSX\n  EOS\nafter"));
+        assertThrows(IllegalArgumentException.class, () -> read("state A:\n /x/ -> KEYWORD, push A(2)\n"));
+        assertThrows(IllegalArgumentException.class, () -> read("state A:\n \"x\" -> KEYWORD, push A(1)\n"));
+    }
+
+    @Test
+    public void conditionsLookAtThePreviousSignificantToken() throws Exception {
+        RuleLexer.Definition definition = read("""
+                kind "close" = 1
+                state CODE:
+                  /[ \\t]+/ -> skip
+                  /\\/\\*.*?\\*\\// -> COMMENT
+                  /[0-9]+|[a-z]+/ -> IDENTIFIER
+                  ")" -> OPERATOR, kind "close"
+                  "(" -> OPERATOR
+                  /\\/[a-z]+\\// -> REGEX, unless after IDENTIFIER kind "close"
+                  "/" -> OPERATOR
+                  otherwise -> skip
+                """);
+        // regex is allowed at the start, after '(' and after an operator; not after a name or ')',
+        // and a comment in between does not count
+        assertEquals(List.of("REGEX:/ab/", "IDENTIFIER:x", "OPERATOR:/", "IDENTIFIER:y", "OPERATOR:/",
+                "OPERATOR:(", "REGEX:/cd/", "OPERATOR:)", "OPERATOR:/", "IDENTIFIER:z", "COMMENT:/* c */", "OPERATOR:/",
+                "IDENTIFIER:q", "OPERATOR:/"),
+                lex(definition, "/ab/ x /y/ (/cd/) /z/* c */ /q/"));
+        assertThrows(IllegalArgumentException.class, () -> read("state A:\n \"x\" -> KEYWORD, after STRING\n"
+                + " \"y\" -> KEYWORD, unless after kind \"nope\"\n"));
+    }
+
+    @Test
+    public void ignorecaseForWordsAndRegexes() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  words ignorecase "select from Where" -> KEYWORD
+                  /(?:begin|end)\\b/i -> KEYWORD2
+                  /n'[a-z]*'/i -> STRING
+                  /[a-z]+/ -> IDENTIFIER
+                  otherwise -> skip
+                """);
+        assertEquals(List.of("KEYWORD:SELECT", "KEYWORD:From", "KEYWORD:wHeRe", "IDENTIFIER:selects", "KEYWORD2:BEGIN",
+                "KEYWORD2:End", "STRING:N'abC'", "KEYWORD:select"),
+                lex(definition, "SELECT From wHeRe selects BEGIN End N'abC' select"));
+    }
 }

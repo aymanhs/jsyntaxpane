@@ -26,13 +26,13 @@ final class LookaheadGuard {
         this.next = next;
     }
 
-    static LookaheadGuard of(String regex) {
+    static LookaheadGuard of(String regex, int flags) {
         try {
             int at = regex.indexOf("(?=");
             if (at <= 0 || !regex.endsWith(")")) {
                 return null;
             }
-            RunMatcher prefix = RunMatcher.of(regex.substring(0, at));
+            RunMatcher prefix = RunMatcher.of(regex.substring(0, at), flags);
             String inner = regex.substring(at + 3, regex.length() - 1);
             if (prefix == null || !balanced(inner)) {
                 return null;
@@ -42,8 +42,8 @@ final class LookaheadGuard {
                     || (end + 1 < inner.length() && "?+".indexOf(inner.charAt(end + 1)) >= 0)) {
                 return null;
             }
-            BitSet skip = FirstSet.matching(Pattern.compile(inner.substring(0, end)));
-            BitSet next = FirstSet.of(inner.substring(end + 1));
+            BitSet skip = FirstSet.matching(Pattern.compile(inner.substring(0, end), flags));
+            BitSet next = FirstSet.of(inner.substring(end + 1), flags);
             if (next == null || skip.intersects(next)) {
                 return null;
             }

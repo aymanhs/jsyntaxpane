@@ -25,16 +25,23 @@ final class FirstSet {
     private record Part(BitSet set, boolean nullable) {}
 
     private final String s;
+    private final int flags;
     private int p;
 
-    private FirstSet(String regex) {
+    private FirstSet(String regex, int flags) {
         this.s = regex;
+        this.flags = flags;
     }
 
     /** Returns the ASCII characters a match may start with, or null if unknown. */
     static BitSet of(String regex) {
+        return of(regex, 0);
+    }
+
+    /** As {@link #of(String)} for a pattern compiled with the given {@link Pattern} flags. */
+    static BitSet of(String regex, int flags) {
         try {
-            FirstSet analysis = new FirstSet(regex);
+            FirstSet analysis = new FirstSet(regex, flags);
             Part part = analysis.alt();
             if (analysis.p != regex.length() || part.nullable()) {
                 return null;
@@ -116,11 +123,11 @@ final class FirstSet {
                 int end = classEnd();
                 String text = s.substring(p, end);
                 p = end;
-                return new Part(matching(Pattern.compile(text)), false);
+                return new Part(matching(Pattern.compile(text, flags)), false);
             }
             case '.':
                 p++;
-                return new Part(matching(Pattern.compile(".")), false);
+                return new Part(matching(Pattern.compile(".", flags)), false);
             case '^':
             case '$':
                 p++;
@@ -223,13 +230,17 @@ final class FirstSet {
         }
         String text = s.substring(p, end);
         p = end;
-        return new Part(matching(Pattern.compile(text)), false);
+        return new Part(matching(Pattern.compile(text, flags)), false);
     }
 
-    private static Part literal(char c) {
+    private Part literal(char c) {
         BitSet set = new BitSet(128);
         if (c < 128) {
             set.set(c);
+            if ((flags & Pattern.CASE_INSENSITIVE) != 0) {
+                set.set(Character.toLowerCase(c));
+                set.set(Character.toUpperCase(c));
+            }
         }
         return new Part(set, false);
     }
