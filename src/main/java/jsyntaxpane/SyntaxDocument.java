@@ -292,13 +292,12 @@ public class SyntaxDocument extends PlainDocument {
 		int end;
 		int ndx = 0;
 
-		@SuppressWarnings("unchecked")
 		private TokenIterator(int start, int end) {
 			this.start = start;
 			this.end = end;
 			if (tokens != null && !tokens.isEmpty()) {
 				Token token = new Token(TokenType.COMMENT, start, end - start);
-				ndx = Collections.binarySearch((List) tokens, token);
+				ndx = Collections.binarySearch(tokens, token);
 				// we will probably not find the exact token...
 				if (ndx < 0) {
 					// so, start from one before the token where we should be...
@@ -417,7 +416,7 @@ public class SyntaxDocument extends PlainDocument {
 			}
 			depths = d;
 		}
-		int ndx = Collections.binarySearch((List) tokens, token);
+		int ndx = Collections.binarySearch(tokens, token);
 		return ndx >= 0 ? depths[ndx] : 0;
 	}
 

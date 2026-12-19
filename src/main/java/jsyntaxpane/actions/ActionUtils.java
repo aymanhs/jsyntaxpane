@@ -281,7 +281,6 @@ public class ActionUtils {
      *
 	 * @param item the item to insert. if it's null, then nothing is inserted
 	 */
-	@SuppressWarnings("unchecked")
 	public static <E> void insertIntoCombo(JComboBox<E> combo, E item) {
 		if(item == null) {
 			return;

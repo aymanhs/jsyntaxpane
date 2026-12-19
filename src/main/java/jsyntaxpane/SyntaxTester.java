@@ -41,7 +41,6 @@ import jsyntaxpane.actions.CaretMonitor;
 import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.GutterMarkers.Marker;
 import jsyntaxpane.components.GutterMarkers.Shape;
-import jsyntaxpane.lexers.RuleLexer;
 
 public class SyntaxTester extends javax.swing.JFrame {
 

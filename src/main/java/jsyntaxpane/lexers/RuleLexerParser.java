@@ -32,6 +32,8 @@ final class RuleLexerParser {
         return builder.build();
     }
 
+    // the caller owns and closes the reader; the BufferedReader is only a view of it
+    @SuppressWarnings("resource")
     private static Grammar parse(Reader reader) throws IOException {
         BufferedReader input = reader instanceof BufferedReader buffered ? buffered : new BufferedReader(reader);
         List<Line> lines = new ArrayList<>();
