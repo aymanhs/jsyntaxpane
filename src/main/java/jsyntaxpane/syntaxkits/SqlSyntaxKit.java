@@ -14,7 +14,6 @@
 package jsyntaxpane.syntaxkits;
 
 import jsyntaxpane.DefaultSyntaxKit;
-import jsyntaxpane.lexers.SqlLexer;
 
 /**
  *
@@ -23,6 +22,6 @@ import jsyntaxpane.lexers.SqlLexer;
 public class SqlSyntaxKit extends DefaultSyntaxKit {
 
     public SqlSyntaxKit() {
-        super(new SqlLexer());
+        super(); // jsyntaxpane/sql.syntax
     }
 }
