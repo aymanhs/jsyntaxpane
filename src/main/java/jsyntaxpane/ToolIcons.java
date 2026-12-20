@@ -16,8 +16,8 @@ import java.awt.geom.Path2D;
 import javax.swing.AbstractButton;
 import javax.swing.Icon;
 
-/** Small vector icons for the tester's toolbar, drawn in the button's text color so they suit any look and feel. */
-final class ToolIcons {
+/** Small vector icons for the demo toolbars, drawn in the button's text color to suit the look and feel. */
+public final class ToolIcons {
     static final int SIZE = 18;
 
     interface Drawing {
@@ -57,7 +57,7 @@ final class ToolIcons {
         };
     }
 
-    static Icon folder() {
+    public static Icon folder() {
         return of(g -> {
             Path2D p = new Path2D.Float();
             p.moveTo(2, 14);
@@ -71,14 +71,14 @@ final class ToolIcons {
         });
     }
 
-    static Icon dark() {
+    public static Icon dark() {
         return of(g -> {
             g.draw(new Arc2D.Float(2, 2, 14, 14, 0, 360, Arc2D.OPEN));
             g.fill(new Arc2D.Float(2, 2, 14, 14, 90, 180, Arc2D.PIE));
         });
     }
 
-    static Icon tab() {
+    public static Icon tab() {
         return of(g -> {
             g.drawLine(2, 9, 12, 9);
             g.drawLine(9, 6, 12, 9);
@@ -87,7 +87,7 @@ final class ToolIcons {
         });
     }
 
-    static Icon wrap() {
+    public static Icon wrap() {
         return of(g -> {
             g.drawLine(2, 5, 15, 5);
             Path2D p = new Path2D.Float();
@@ -102,7 +102,7 @@ final class ToolIcons {
         });
     }
 
-    static Icon rainbow() {
+    public static Icon rainbow() {
         return of(g -> {
             Color[] colors = {new Color(0xE05252), new Color(0xE0A030), new Color(0x4C9F50), new Color(0x4C7FE0)};
             for (int i = 0; i < colors.length; i++) {
@@ -113,7 +113,7 @@ final class ToolIcons {
         });
     }
 
-    static Icon keys() {
+    public static Icon keys() {
         return of(g -> {
             g.drawRoundRect(1, 4, 15, 10, 3, 3);
             for (int i = 0; i < 4; i++) {
@@ -140,7 +140,7 @@ final class ToolIcons {
         });
     }
 
-    static Icon outline() {
+    public static Icon outline() {
         return of(g -> {
             g.drawLine(3, 3, 3, 14);
             g.drawLine(3, 5, 6, 5);
@@ -152,7 +152,7 @@ final class ToolIcons {
         });
     }
 
-    static Icon breadcrumbs() {
+    public static Icon breadcrumbs() {
         return of(g -> {
             g.drawLine(2, 6, 4, 9);
             g.drawLine(4, 9, 2, 12);
@@ -163,7 +163,7 @@ final class ToolIcons {
         });
     }
 
-    static Icon minimap() {
+    public static Icon minimap() {
         return of(g -> {
             g.drawRect(2, 2, 13, 14);
             g.drawLine(5, 5, 12, 5);

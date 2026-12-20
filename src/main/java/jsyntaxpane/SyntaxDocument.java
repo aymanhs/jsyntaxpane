@@ -91,6 +91,9 @@ public class SyntaxDocument extends PlainDocument {
 		if (lexer == null) {
 			tokens = null;
 			safePoints = null;
+			depths = null;
+			outline = null;
+			folds = null;
 			return;
 		}
 		List<Token> toks = new ArrayList<Token>(getLength() / 10);
@@ -122,6 +125,21 @@ public class SyntaxDocument extends PlainDocument {
 			depths = null;
 			outline = null;
 			folds = null;
+		}
+	}
+
+	/** Changes the lexer without changing the text or its undo history. */
+	void setLexer(Lexer newLexer) {
+		writeLock();
+		try {
+			lexer = newLexer;
+			parse();
+			jsyntaxpane.fold.FoldModel.resetForSyntaxChange(this);
+			DefaultDocumentEvent event = new DefaultDocumentEvent(0, getLength(), DocumentEvent.EventType.CHANGE);
+			event.end();
+			super.fireChangedUpdate(event);
+		} finally {
+			writeUnlock();
 		}
 	}
 

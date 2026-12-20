@@ -438,20 +438,34 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	/** Document property that overrides the {@code RainbowBrackets} configuration key. */
 	public static final String PROPERTY_RAINBOW = "jsyntaxpane.RainbowBrackets";
 
+	/** Whether the editor is configured to color brackets by nesting depth. */
+	public static boolean isRainbowBrackets(JEditorPane pane) {
+		Object value = pane.getDocument().getProperty(PROPERTY_RAINBOW);
+		if (value instanceof Boolean enabled) {
+			return enabled;
+		}
+		return pane.getEditorKit() instanceof DefaultSyntaxKit kit
+			&& kit.getConfig().getBoolean("RainbowBrackets", true);
+	}
+
 	/** Turns rainbow brackets on or off for the editor (rebuilds its view). */
 	public static void setRainbowBrackets(JEditorPane pane, boolean on) {
+		boolean old = isRainbowBrackets(pane);
 		pane.getDocument().putProperty(PROPERTY_RAINBOW, on);
 		pane.updateUI();
 		pane.revalidate();
 		pane.repaint();
+		pane.firePropertyChange(PROPERTY_RAINBOW, old, on);
 	}
 
 	/** Turns word wrapping on or off for the editor (rebuilds its view). */
 	public static void setWordWrap(JEditorPane pane, boolean wrap) {
+		boolean old = isWordWrap(pane);
 		pane.getDocument().putProperty(PROPERTY_WORD_WRAP, wrap);
 		pane.updateUI();
 		pane.revalidate();
 		pane.repaint();
+		pane.firePropertyChange(PROPERTY_WORD_WRAP, old, wrap);
 	}
 
 	/**
@@ -649,6 +663,11 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	@Override
 	public Document createDefaultDocument() {
 		return new SyntaxDocument(lexer);
+	}
+
+	/** Applies this kit's lexer to an existing document, retaining its text and undo history. */
+	public void applyLexer(SyntaxDocument document) {
+		document.setLexer(lexer);
 	}
 
 	/**

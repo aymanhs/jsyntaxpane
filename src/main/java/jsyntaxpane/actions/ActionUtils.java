@@ -593,6 +593,13 @@ public class ActionUtils {
 		return Boolean.TRUE.equals(target.getDocument().getProperty(SyntaxDocument.USE_TABS_PROPERTY));
 	}
 
+	/** Sets the document's indentation preference and notifies the editor. */
+	public static void setUseTabs(JTextComponent target, boolean tabs) {
+		boolean old = usesTabs(target);
+		target.getDocument().putProperty(SyntaxDocument.USE_TABS_PROPERTY, tabs);
+		target.firePropertyChange(SyntaxDocument.USE_TABS_PROPERTY, old, tabs);
+	}
+
 	/**
 	 * Searches all actions of a JTextComponent for ab action of the given class and returns
 	 * the first one that matches that class, or null if no Action is found

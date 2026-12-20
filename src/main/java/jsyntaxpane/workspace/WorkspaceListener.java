@@ -24,8 +24,8 @@ public interface WorkspaceListener {
     }
 
     /**
-     * The editor got a new document (the language was changed, or the dark mode was switched): re-apply anything
-     * you set on the old one, such as word wrap or the indentation preference.
+     * The editor's document or kit changed. Language and dark-mode changes retain the document and its undo
+     * history, but replace the kit's actions and components.
      */
     default void editorReplaced(Workspace workspace, Path file, JEditorPane editor) {
     }

@@ -63,6 +63,17 @@ public final class FoldModel implements DocumentListener {
         }
     }
 
+    /** Clears folding state when a document changes syntax, if a model already exists. */
+    public static void resetForSyntaxChange(SyntaxDocument doc) {
+        FoldModel model = (FoldModel) doc.getProperty(PROPERTY);
+        if (model != null) {
+            model.collapsed.clear();
+            model.initialDone = false;
+            model.ranges = null;
+            model.fire();
+        }
+    }
+
     public void addChangeListener(ChangeListener l) {
         listeners.add(l);
     }

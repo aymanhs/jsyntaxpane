@@ -130,13 +130,26 @@ public class FoldingSyntaxView extends SyntaxView {
     public int viewToModel(float fx, float fy, Shape a, Position.Bias[] bias) {
         if (model.hasHidden() && metrics != null && metrics.getHeight() > 0) {
             java.awt.Rectangle alloc = a instanceof java.awt.Rectangle r ? r : a.getBounds();
+            if (fy < alloc.y || fy > (long) alloc.y + alloc.height) {
+                return super.viewToModel(fx, fy, a, bias);
+            }
             int h = metrics.getHeight();
             float rel = Math.max(0, fy - alloc.y);
             int row = (int) (rel / h);
             Element real = super.getElement();
+            int rows = model.rows(real.getElementCount());
+            if (row >= rows) {
+                bias[0] = Position.Bias.Forward;
+                return getEndOffset() - 1;
+            }
             int line = Math.min(real.getElementCount() - 1,
-                model.lineOfRow(Math.min(row, model.rows(real.getElementCount()) - 1)));
+                model.lineOfRow(row));
             fy = alloc.y + line * h + rel % h;
+            // PlainView checks the remapped y against the allocation's height before finding the logical line.
+            if (fy > (long) alloc.y + alloc.height) {
+                alloc = new java.awt.Rectangle(alloc.x, alloc.y, alloc.width, (int) Math.ceil(fy - alloc.y));
+            }
+            return super.viewToModel(fx, fy, alloc, bias);
         }
         return super.viewToModel(fx, fy, a, bias);
     }

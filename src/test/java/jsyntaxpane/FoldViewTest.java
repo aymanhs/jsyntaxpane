@@ -12,11 +12,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.GraphicsEnvironment;
+import java.awt.image.BufferedImage;
 import java.awt.event.ActionEvent;
 import javax.swing.JEditorPane;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import jsyntaxpane.fold.FoldModel;
+import jsyntaxpane.components.LineNumbersRuler;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
@@ -33,6 +35,18 @@ public class FoldViewTest {
         editor.setText(TEXT);
         scroll.doLayout();
         editor.setSize(600, 400);
+        return editor;
+    }
+
+    private static JEditorPane foldedAtPreferredHeight() {
+        JEditorPane editor = new JEditorPane();
+        new JScrollPane(editor);
+        editor.setBorder(null);
+        editor.setContentType("text/java");
+        editor.setText("import a.A;\nimport a.B;\nimport a.C;\nimport a.D;\n"
+                + "class K {\n  void a() {}\n  void b() {}\n  void c() {}\n"
+                + "  void d() {}\n  void e() {}\n}\n");
+        editor.setSize(500, editor.getPreferredSize().height);
         return editor;
     }
 
@@ -69,6 +83,60 @@ public class FoldViewTest {
                 model.expandAll();
                 assertEquals(top + lh * 2, y(editor, 2), 0.5);
                 assertTrue(editor.getPreferredSize().height > collapsedHeight);
+            } catch (Exception ex) {
+                throw new AssertionError(ex);
+            }
+        });
+    }
+
+    @Test
+    public void hitTestingNearEndOfFoldedDocumentFindsVisibleLines() throws Exception {
+        run(() -> {
+            try {
+                JEditorPane editor = foldedAtPreferredHeight();
+                FoldModel model = FoldingSyntaxView.modelOf(editor);
+                assertTrue(model.isHidden(1));
+                var root = editor.getDocument().getDefaultRootElement();
+                for (int line = 4; line < root.getElementCount(); line++) {
+                    var rect = editor.modelToView2D(root.getElement(line).getStartOffset());
+                    int offset = editor.viewToModel2D(new java.awt.geom.Point2D.Double(0, rect.getCenterY()));
+                    assertEquals(line, root.getElementIndex(offset), "Hit testing line " + (line + 1));
+                }
+                assertEquals(0, editor.viewToModel2D(new java.awt.geom.Point2D.Double(0, -1)));
+                assertEquals(editor.getDocument().getLength(),
+                        editor.viewToModel2D(new java.awt.geom.Point2D.Double(0, editor.getHeight() + 10)));
+            } catch (Exception ex) {
+                throw new AssertionError(ex);
+            }
+        });
+    }
+
+    @Test
+    public void partialGutterRepaintDrawsLinesNearEndAfterFolding() throws Exception {
+        run(() -> {
+            try {
+                JEditorPane editor = foldedAtPreferredHeight();
+                JScrollPane scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, editor);
+                LineNumbersRuler ruler = (LineNumbersRuler) scroll.getRowHeader().getView();
+                ruler.setSize(ruler.getPreferredSize().width, editor.getHeight());
+                var line = editor.getDocument().getDefaultRootElement().getElement(9);
+                var rect = editor.modelToView2D(line.getStartOffset()).getBounds();
+                int clipY = rect.y + rect.height / 2;
+                BufferedImage image = new BufferedImage(ruler.getWidth(), ruler.getHeight(), BufferedImage.TYPE_INT_RGB);
+                var graphics = image.createGraphics();
+                try {
+                    graphics.setClip(0, clipY, ruler.getWidth(), rect.y + rect.height - clipY);
+                    ruler.paint(graphics);
+                } finally {
+                    graphics.dispose();
+                }
+                boolean ink = false;
+                for (int y = clipY; y < rect.y + rect.height; y++) {
+                    for (int x = ruler.getInsets().left; x < ruler.getWidth() - 14; x++) {
+                        ink |= image.getRGB(x, y) != ruler.getBackground().getRGB();
+                    }
+                }
+                assertTrue(ink, "A clipped repaint must draw the visible line number");
             } catch (Exception ex) {
                 throw new AssertionError(ex);
             }

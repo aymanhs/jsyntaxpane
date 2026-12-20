@@ -66,6 +66,7 @@ public final class TabStatusBar extends JPanel {
         Color line = UIManager.getColor("Separator.foreground");
         setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, line != null ? line : Color.GRAY));
         tab.editor.addCaretListener(e -> update());
+        tab.editor.addPropertyChangeListener(SyntaxDocument.USE_TABS_PROPERTY, e -> update());
         clickable(position, "Go to line (Ctrl+G)", this::gotoLine);
         clickable(indent, "Change indentation", () -> indentMenu().show(indent, 0, -indentMenu().getPreferredSize().height));
         clickable(language, "Change the language of this file", () -> {
@@ -110,7 +111,7 @@ public final class TabStatusBar extends JPanel {
         return menu;
     }
 
-    private JPopupMenu indentMenu() {
+    JPopupMenu indentMenu() {
         JPopupMenu menu = new JPopupMenu();
         boolean tabs = ActionUtils.usesTabs(tab.editor);
         ButtonGroup kind = new ButtonGroup();
@@ -139,11 +140,10 @@ public final class TabStatusBar extends JPanel {
     }
 
     private void useTabs(boolean value) {
-        tab.editor.getDocument().putProperty(SyntaxDocument.USE_TABS_PROPERTY, value);
-        update();
+        ActionUtils.setUseTabs(tab.editor, value);
     }
 
-    private JPopupMenu languageMenu() {
+    JPopupMenu languageMenu() {
         JPopupMenu menu = new JPopupMenu();
         List<String> types = new ArrayList<>(List.of(DefaultSyntaxKit.getContentTypes()));
         types.sort((a, b) -> ContentTypes.displayName(a).compareToIgnoreCase(ContentTypes.displayName(b)));
@@ -156,7 +156,12 @@ public final class TabStatusBar extends JPanel {
                     type.equals(tab.editor.getContentType()));
             item.addActionListener(e -> {
                 menu.setVisible(false);
-                tab.setContentType(type);
+                try {
+                    tab.setContentType(type);
+                } catch (UnsupportedOperationException ex) {
+                    javax.swing.JOptionPane.showMessageDialog(this, ex.getMessage(), "Cannot change language",
+                            javax.swing.JOptionPane.WARNING_MESSAGE);
+                }
             });
             group.add(item);
             grid.add(item);

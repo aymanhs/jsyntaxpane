@@ -18,6 +18,44 @@ import static org.junit.jupiter.api.Assertions.*;
 public class SyntaxDocumentTest {
 
     @Test
+    public void changingLexerRefreshesCachesAndFoldsWithoutUndoingText() throws Exception {
+        String text = "import a.A;\nimport a.B;\nclass A {}\n# comment\n";
+        SyntaxDocument doc = document(RuleLexer.bundled("java").newLexer(), text);
+        doc.clearUndos();
+        doc.insertString(doc.getLength(), "extra", null);
+        var model = jsyntaxpane.fold.FoldModel.of(doc);
+        assertTrue(model.isHidden(1));
+        assertTrue(doc.getOutline().supported());
+        int[] changes = {0};
+        doc.addDocumentListener(new javax.swing.event.DocumentListener() {
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { changes[0]++; }
+        });
+
+        new DefaultSyntaxKit("json").applyLexer(doc);
+        assertFalse(model.isHidden(1));
+        assertFalse(doc.getOutline().supported());
+        assertTrue(doc.canUndo());
+        doc.doUndo();
+        assertEquals(text, doc.getText(0, doc.getLength()));
+        assertTrue(doc.canRedo());
+
+        new DefaultSyntaxKit("python").applyLexer(doc);
+        assertEquals(TokenType.COMMENT, doc.getTokenAt(text.indexOf("#")).type());
+        new DefaultSyntaxKit("java").applyLexer(doc);
+        assertTrue(model.isHidden(1), "The new grammar's default folds are applied");
+        assertTrue(doc.canRedo());
+        new DefaultSyntaxKit((Lexer) null).applyLexer(doc);
+        assertNull(doc.getTokenAt(0));
+        assertFalse(doc.getOutline().supported());
+        assertTrue(doc.getFolds().isEmpty());
+        assertEquals(4, changes[0]);
+        doc.doRedo();
+        assertEquals(text + "extra", doc.getText(0, doc.getLength()));
+    }
+
+    @Test
     public void tokenNeighborsAndPairsHandleEquivalentAndAbsentTokens() throws Exception {
         SyntaxDocument doc = document(RuleLexer.bundled("java").newLexer(), "a (b)");
         Token opening = doc.getTokenAt(2);

@@ -19,6 +19,8 @@ import java.beans.PropertyChangeEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.JEditorPane;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -26,13 +28,21 @@ import javax.swing.JScrollPane;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
-import javax.swing.text.EditorKit;
+import jsyntaxpane.DefaultSyntaxKit;
 import jsyntaxpane.SyntaxDocument;
+import jsyntaxpane.components.BreadcrumbComponent;
+import jsyntaxpane.components.MinimapComponent;
+import jsyntaxpane.components.OutlineComponent;
 
 /** One open file: its editor, its line ending, and whether it has unsaved changes. */
 final class EditorTab {
+
+    private static final String[][] DOCKED_COMPONENTS = {
+        {"toggle-outline", OutlineComponent.class.getName()},
+        {"toggle-breadcrumbs", BreadcrumbComponent.class.getName()},
+        {"toggle-minimap", MinimapComponent.class.getName()}
+    };
 
     final Path path;
     final JEditorPane editor = new JEditorPane();
@@ -47,6 +57,7 @@ final class EditorTab {
     private long stamp;
     private long size;
     private boolean modified;
+    private boolean changingKit;
     private JLabel titleLabel;
     private final DocumentListener changes = new DocumentListener() {
         @Override public void insertUpdate(DocumentEvent e) { setModified(true); }
@@ -123,8 +134,10 @@ final class EditorTab {
         if (e.getNewValue() instanceof Document doc) {
             doc.addDocumentListener(changes);
         }
-        status.update();
-        documentReplaced.run();
+        if (!changingKit) {
+            status.update();
+            documentReplaced.run();
+        }
     }
 
     private void applyColors(boolean dark) {
@@ -143,22 +156,10 @@ final class EditorTab {
         }
     }
 
-    /** Dark or light editor colors; the kit derives its palette from them, so the document is rebuilt. */
+    /** Dark or light editor colors; reinstall the kit so its components take the new colors. */
     void setDark(boolean dark) {
         applyColors(dark);
-        String text = editor.getText();
-        int caret = editor.getCaretPosition();
-        boolean was = modified;
-        EditorKit kit = editor.getEditorKit();
-        editor.setEditorKit(kit);
-        try {
-            Document doc = kit.createDefaultDocument();
-            doc.insertString(0, text, null);
-            editor.setDocument(doc);
-        } catch (BadLocationException ex) {
-            throw new IllegalStateException(ex);
-        }
-        restore(caret, was);
+        replaceKit(() -> editor.setEditorKit(editor.getEditorKit()));
     }
 
     /** Highlights the file as another language, keeping its text. */
@@ -166,12 +167,64 @@ final class EditorTab {
         if (type.equals(editor.getContentType())) {
             return;
         }
-        String text = editor.getText();
-        int caret = editor.getCaretPosition();
-        boolean was = modified;
-        editor.setContentType(type);
-        editor.setText(text);
-        restore(caret, was);
+        if (!(editor.getDocument() instanceof SyntaxDocument doc)
+                || !(editor.getEditorKitForContentType(type) instanceof DefaultSyntaxKit kit)
+                || !kit.createDefaultDocument().getClass().isInstance(doc)) {
+            throw new UnsupportedOperationException("Cannot preserve undo history when changing to this language.");
+        }
+        replaceKit(() -> {
+            editor.setContentType(type);
+            ((DefaultSyntaxKit) editor.getEditorKit()).applyLexer(doc);
+        });
+    }
+
+    private void replaceKit(Runnable install) {
+        Document doc = editor.getDocument();
+        int dot = editor.getCaret().getDot();
+        int mark = editor.getCaret().getMark();
+        boolean wasModified = modified;
+        List<String[]> docked = dockedComponents();
+        changingKit = true;
+        try {
+            install.run();
+        } finally {
+            try {
+                if (editor.getDocument() != doc) {
+                    editor.setDocument(doc);
+                }
+            } finally {
+                changingKit = false;
+            }
+        }
+        editor.getCaret().setDot(mark);
+        editor.getCaret().moveDot(dot);
+        setModified(wasModified);
+        status.update();
+        restoreDockedComponents(docked);
+        documentReplaced.run();
+    }
+
+    private List<String[]> dockedComponents() {
+        List<String[]> docked = new ArrayList<>();
+        if (editor.getEditorKit() instanceof DefaultSyntaxKit kit) {
+            for (String[] component : DOCKED_COMPONENTS) {
+                if (kit.isComponentInstalled(editor, component[1])) {
+                    docked.add(component);
+                }
+            }
+        }
+        return docked;
+    }
+
+    private void restoreDockedComponents(List<String[]> docked) {
+        if (editor.getEditorKit() instanceof DefaultSyntaxKit kit) {
+            for (String[] component : docked) {
+                if (editor.getActionMap().get(component[0]) != null
+                        && !kit.isComponentInstalled(editor, component[1])) {
+                    kit.installComponent(editor, component[1]);
+                }
+            }
+        }
     }
 
     private void restore(int caret, boolean wasModified) {

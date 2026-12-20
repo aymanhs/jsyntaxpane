@@ -69,6 +69,13 @@ A file tree on the left, a tab per open file on the right (close button, `*`
 on changed files, Ctrl+S to save), a clickable status bar per tab, Quick Open (Ctrl+P), Find in Files
 (Ctrl+Shift+F), reload of files changed on disk. Try it with
 `java -cp jsyntaxpane.jar jsyntaxpane.workspace.WorkspaceDemo [folder]`.
+Its Help menu lists workspace shortcuts; **Keys** lists the selected editor's shortcuts.
+The toolbar toggles the outline, breadcrumbs, and minimap for the selected tab; outline and breadcrumbs
+are available when the language supports an outline. Tooltips show the corresponding keyboard shortcuts.
+Theme and language changes keep the selection and undo/redo history. The wrap, rainbow, and indentation
+toolbar buttons apply to all open files and set defaults for new ones; per-file shortcut and status-bar
+changes are reflected when that tab is selected. Switching to an incompatible editor kit is refused rather
+than discarding the history.
 
 ## What you get
 
