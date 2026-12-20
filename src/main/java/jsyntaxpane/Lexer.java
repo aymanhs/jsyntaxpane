@@ -34,4 +34,12 @@ public interface Lexer {
      * appropriate List implementation and size.  The parse method just adds to the list
      */
     public void parse(Segment segment, int ofst, List<Token> tokens);
+
+    /**
+     * How a document of this language nests its outline (see {@code jsyntaxpane.outline}); the default,
+     * {@link jsyntaxpane.outline.OutlineStrategy#NONE}, means the language has no outline.
+     */
+    default jsyntaxpane.outline.OutlineStrategy outlineStrategy() {
+        return jsyntaxpane.outline.OutlineStrategy.NONE;
+    }
 }

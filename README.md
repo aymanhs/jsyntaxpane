@@ -249,7 +249,7 @@ which carries the grammar.) Per-language settings are in the grammar's header
 parent (C++ extends C).
 hints. Existing constructors set both to zero. A lexer can combine the
 `Token.SYMBOL_DEFINITION`, `SYMBOL_REFERENCE`, `SYMBOL_FUNCTION`, and
-`SYMBOL_CLASS` flags; the remaining four bits are available to applications.
+`SYMBOL_CLASS` flags; bits 4-7 hold the outline kind (below).
 These are hints, not resolved symbols. For example:
 
 ```java
@@ -263,7 +263,12 @@ to the language. Set `Style.IDENTIFIER.1` and optionally
 without a specific style use their base token type's style. Kind zero always
 uses the base style. Dark styles overlay light styles, including kind styles.
 Equality and ordering include kind but ignore the pair value and symbol hints.
-Bundled lexers do not yet emit symbol hints or provide definition navigation.
+Definition navigation is not provided yet.
+
+**Outline.** A grammar can mark the names of declarations (`-> IDENTIFIER, outline class`) and declare how they
+nest (`outline braces` in the header); `SyntaxDocument.getOutline()` then returns a tree of classes, methods,
+fields, headings and so on, built from the tokens without a parser. It is optional per language (`supported()`
+is false without it); Java, Go, Python, Markdown, JavaScript, TypeScript, Kotlin, Scala, Rust, C, C++, Groovy, Ruby, Lua, Bash, SQL, YAML, TOML and Properties have it. See [docs/OUTLINE.md](docs/OUTLINE.md).
 
 ### Adding a language
 

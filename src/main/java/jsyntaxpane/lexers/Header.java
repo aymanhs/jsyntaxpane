@@ -24,14 +24,17 @@ import java.util.Map;
  * @param completions how completions are provided, or null
  * @param actions actions defined or adjusted by the header, by name
  * @param popup explicit popup menu, or null to derive it
+ * @param outline how the outline is nested, or null if the language has none
+ * @param blocks the openers (like {@code ":"}) of a language whose blocks are set by indentation, or null
  * @param config raw kit properties
  */
 public record Header(String language, String extendsName, List<String> types, List<String> comment,
         List<String> autoclose, boolean dedent, boolean semicolon, List<String> mark, Completions completions,
-        Map<String, ActionSpec> actions, List<Item> popup, Map<String, String> config) {
+        Map<String, ActionSpec> actions, List<Item> popup, jsyntaxpane.outline.OutlineStrategy outline,
+        List<String> blocks, Map<String, String> config) {
 
     public static final Header EMPTY = new Header(null, null, List.of(), null, null, false, false, List.of(), null,
-            Map.of(), null, Map.of());
+            Map.of(), null, null, null, Map.of());
 
     public Header {
         types = List.copyOf(types);

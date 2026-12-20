@@ -7,9 +7,7 @@ action toggle-comments:
   key control NUMBER_SIGN
 action indent:
   set WordRegex "\\w+|\\/(\\*)+"
-action jindent:
-  class jsyntaxpane.actions.PythonIndentAction
-  key ENTER
+blocks indent ":"
 action unindent:
   text "Un-Indent"
   tooltip "Un-Indent block"
@@ -29,7 +27,9 @@ state CODE:
   # soft keywords: only when the rest of the line looks like a match/case/type statement
   /(?:match|case)(?=[ \t]+[^\r\n:]+:)/ -> KEYWORD
   /type(?=[ \t]+[\p{L}_][\p{L}\p{Nd}_]*[ \t]*=)/ -> KEYWORD
-  words "and as assert async await break class continue def del elif else except exec finally for from" -> KEYWORD
+  words "class" -> KEYWORD, outline class
+  words "def" -> KEYWORD, outline function
+  words "and as assert async await break continue del elif else except exec finally for from" -> KEYWORD
   words "global if import in is lambda not nonlocal or pass print self raise return try while with yield" -> KEYWORD
   words "yield Ellipsis False None NotImplemented True __import__ __name__ abs apply bool buffer callable" -> TYPE
   words "chr classmethod cmp coerce compile complex delattr dict dir divmod enumerate eval execfile file" -> TYPE

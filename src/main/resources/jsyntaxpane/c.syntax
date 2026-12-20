@@ -5,16 +5,22 @@ type text/c
 dedent
 semicolon
 identchars "$"
+outline braces
+kind "expr" = 1
+kind "pp" = 2
 initial CODE
 
 state CODE:
   /[ \t\f]+/ -> skip
+  /struct(?=[ \t]+[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*[ \t]*(?:\{|:|<|final|\r|\n|$))/ -> TYPE, outline struct
+  /union(?=[ \t]+[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*[ \t]*(?:\{|:|<|final|\r|\n|$))/ -> TYPE, outline struct
+  /enum(?=[ \t]+[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*[ \t]*(?:\{|:|<|final|\r|\n|$))/ -> KEYWORD, outline enum
   words "break _Generic _Static_assert alignof static_assert constexpr nullptr case catch continue default do else for goto enum if inline mutable noinline return safecast sealed selectany sizeof static_cast switch template this thread throw try typedef typeid typename using uuid value virtual while" -> KEYWORD
   words "static _Atomic _Bool _Thread_local thread_local auto struct union volatile register extern const signed unsigned bool char double int long float short void" -> TYPE
   /"(?:[^"\\]++|\\.)*+(?:"|\\)?|'(?:[^'\\]++|\\.)*+(?:'|\\)?/ -> STRING
   words "true false" -> NUMBER
   /0[xX](?:[0-9a-fA-F](?:'?[0-9a-fA-F])*(?:\.(?:[0-9a-fA-F](?:'?[0-9a-fA-F])*)?)?|\.[0-9a-fA-F](?:'?[0-9a-fA-F])*)[pP][+-]?[0-9](?:'?[0-9])*[fFlL]?|0[xX](?:[0-9a-fA-F](?:'?[0-9a-fA-F])*)?[uU]?[lL]{0,2}[uU]?|0[bB][01](?:'?[01])*[uU]?[lL]{0,2}[uU]?|(?:[0-9](?:'?[0-9])*\.(?:[0-9](?:'?[0-9])*)?|\.[0-9](?:'?[0-9])*)(?:[eE][+-]?[0-9](?:'?[0-9])*)?[fFlLdD]?|[0-9](?:'?[0-9])*[eE][+-]?[0-9](?:'?[0-9])*[fFlLdD]?|[0-9](?:'?[0-9])*(?:[uU]?[lL]{0,2}[uU]?|[fFdD])/ -> NUMBER
-  /#define|#elif|#else|#endif|#error|#ifdef|#ifndef|#if|#import|#include|#line|#pragma|#undef|#using/ -> KEYWORD2
+  /#define|#elif|#else|#endif|#error|#ifdef|#ifndef|#if|#import|#include|#line|#pragma|#undef|#using/ -> KEYWORD2, kind "pp"
   "(" -> OPERATOR, pair 1
   ")" -> OPERATOR, pair -1
   "{" -> OPERATOR, pair 3
@@ -23,8 +29,10 @@ state CODE:
   "]" -> OPERATOR, pair -2
   /\/\/.*/ -> COMMENT
   "/*" -> COMMENT, push BLOCK_COMMENT
-  /[=;,.><!~?:+\-*\/&|^%]/ -> OPERATOR
+  /[;>*&~:]/ -> OPERATOR
+  /[=,.<!?+\-\/|^%]/ -> OPERATOR, kind "expr"
   /#[#A-Z0-9_]*+|[A-Z0-9_]++(?![\p{javaJavaIdentifierPart}])/ -> IDENTIFIER
+  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=[ \t]*\()(?<!defined)(?<!__attribute__)/ -> IDENTIFIER, outline function, unless after kind "expr" kind "pp"
   /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
   otherwise -> skip
 

@@ -480,7 +480,7 @@ public final class RuleLexer extends LineLexer {
         /** Marks the rule as emitting no token; used by the {@code skip} forms. */
         private RuleBuilder skip() { skip = true; return this; }
         public RuleBuilder kind(short value) { kind = value; return this; }
-        public RuleBuilder symbolFlags(byte value) { flags = value; return this; }
+        public RuleBuilder symbolFlags(byte value) { flags |= value; return this; }
         public RuleBuilder pair(byte value) { pair = value; return this; }
         /**
          * Pushes a state. Regex groups of this rule listed in {@code captures} are remembered as
@@ -604,6 +604,12 @@ public final class RuleLexer extends LineLexer {
             throw new IllegalArgumentException("Invalid state name: " + value);
         }
         return value;
+    }
+
+    @Override
+    public jsyntaxpane.outline.OutlineStrategy outlineStrategy() {
+        jsyntaxpane.outline.OutlineStrategy strategy = definition.header().outline();
+        return strategy == null ? jsyntaxpane.outline.OutlineStrategy.NONE : strategy;
     }
 
     @Override

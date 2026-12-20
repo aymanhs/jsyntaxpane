@@ -11,6 +11,7 @@ config:
   Style.NUMBER = 0x999933, 1
   Style.IDENTIFIER = 0x000000, 0
   Style.COMMENT = 0x339933, 2
+outline flat
 kind "cont" = 1
 initial CODE
 
@@ -21,6 +22,7 @@ state CODE:
   /--.*/ -> COMMENT
   /\[(=*)\[/ -> STRING, push LONG_STRING(1)
   words "true false nil" -> KEYWORD
+  /function(?=[ \t]+[\p{L}_])/ -> KEYWORD, outline function
   words "and break do else elseif end for function goto if in local not or repeat return then until while" -> KEYWORD
   /<(?:const|close)>/ -> KEYWORD2
   /[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER

@@ -3,12 +3,13 @@ language "Properties"
 type text/properties
 comment "#"
 autoclose none
+outline flat
 initial CODE
 kind "cont" = 1
 
 state CODE:
   /^[ \t\f]*[#!].*/ -> COMMENT
-  /^[ \t\f]*(?:[^ \t\f\r\n:=\\]++|\\[^\r\n])++[ \t\f]*[=:]?/ -> KEYWORD
+  /^[ \t\f]*(?:[^ \t\f\r\n:=\\]++|\\[^\r\n])++[ \t\f]*[=:]?/ -> KEYWORD, outline key
   /\\$/ -> DEFAULT, kind "cont", push CONTINUED
   /\\./ -> skip
   otherwise -> skip

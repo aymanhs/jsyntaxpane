@@ -36,6 +36,7 @@ one more `Configuration` layer. No action or kit machinery changes. Layer order,
 | `comment "<!--" "-->"` | block comment; selection required | `TemplateAction` + `Template` + `MustHaveSelection` |
 | `autoclose "()" "[]" "\"\""` | the pairs auto-closed on typing. Candidates: `()` `[]` `''` `""`. Omitted = all four; `autoclose none` = none | `Action.parenthesis/brackets/quotes/double-quotes =` (empty) |
 | `dedent` | a typed `}` unindents its line | `Action.close-curly` |
+| `blocks indent ["opener" ...]` | blocks are set by indentation (Python, YAML): Enter after a line ending in an opener (default `":"`) indents one level; implies `outline indent` | `Action.jindent` (`IndentBlockAction`) |
 | `semicolon` | Ctrl+; adds the missing `;` (action and menu entry) | `Action.semicolon*` |
 | `mark IDENTIFIER TYPE TYPE2` | highlight other occurrences of the caret token, for these kinds | `Components` + `TokenMarker.TokenTypes` (java) |
 | `completions res:path` or `completions https://...` | keyword list for `KeywordCompletionProvider` | `Completion.Providers` + `ItemsURL` (lua) |
@@ -130,9 +131,7 @@ semicolon
 language "Python"
 type text/python text/x-python
 comment "#"
-action jindent:
-  class jsyntaxpane.actions.PythonIndentAction
-  key ENTER
+blocks indent ":"
 
 # xml
 language "XML"

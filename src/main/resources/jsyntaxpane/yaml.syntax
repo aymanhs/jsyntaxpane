@@ -5,9 +5,7 @@ type text/yaml
 comment "#"
 action toggle-comments:
   key control NUMBER_SIGN
-action jindent:
-  class jsyntaxpane.actions.PythonIndentAction
-  key ENTER
+blocks indent ":"
 initial CODE
 
 state CODE:
@@ -26,7 +24,7 @@ state COMMON:
   /"(?:[^"\\\r\n]++|\\[^\r\n])*+"?/ -> STRING
   /'(?:[^'\r\n]++|'')*+'?/ -> STRING
   /[&*!][^ \t\r\n,:\[\]{}#"\'&*!|>%@`]++(?:[:#][^ \t\r\n,:\[\]{}#"\'&*!|>%@`]++)*+/ -> TYPE2
-  /[^ \t\r\n,:\[\]{}#"\'&*!|>%@`]++(?:[:#][^ \t\r\n,:\[\]{}#"\'&*!|>%@`]++)*+(?=:)/ -> TYPE
+  /[^ \t\r\n,:\[\]{}#"\'&*!|>%@`]++(?:[:#][^ \t\r\n,:\[\]{}#"\'&*!|>%@`]++)*+(?=:)/ -> TYPE, outline key
   /(?:---|\.\.\.)(?![^ \t\r\n,:\[\]{}#"\'&*!|>%@`]|[:#][^ \t\r\n,:\[\]{}#"\'&*!|>%@`])/ -> KEYWORD
   /(?:true|false|True|False|TRUE|FALSE|null|Null|NULL|~)(?![^ \t\r\n,:\[\]{}#"\'&*!|>%@`]|[:#][^ \t\r\n,:\[\]{}#"\'&*!|>%@`])/ -> KEYWORD
   /[-+]?(?:0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|[0-9][0-9_]*(?:\.[0-9_]*)?(?:[eE][-+]?[0-9]+)?)(?![^ \t\r\n,:\[\]{}#"\'&*!|>%@`]|[:#][^ \t\r\n,:\[\]{}#"\'&*!|>%@`])/ -> NUMBER

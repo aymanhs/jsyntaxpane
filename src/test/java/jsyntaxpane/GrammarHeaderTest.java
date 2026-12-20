@@ -43,6 +43,16 @@ public class GrammarHeaderTest {
     }
 
     @Test
+    public void blocksIndentImpliesIndentOutline() throws IOException {
+        Header h = header("blocks indent \":\" \"=>\"\n");
+        assertEquals(List.of(":", "=>"), h.blocks());
+        assertEquals(jsyntaxpane.outline.OutlineStrategy.INDENT, h.outline());
+        assertEquals(jsyntaxpane.outline.OutlineStrategy.LEVELS, header("blocks indent\noutline levels\n").outline());
+        assertNull(header("").blocks());
+        assertError("Line 1: Expected 'blocks indent'", "blocks braces\n");
+    }
+
+    @Test
     public void noDirectivesGivesAnEmptyHeader() throws IOException {
         Header h = header("");
         assertNull(h.language());

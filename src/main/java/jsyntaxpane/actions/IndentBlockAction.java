@@ -18,13 +18,35 @@ import javax.swing.text.JTextComponent;
 
 import jsyntaxpane.SyntaxDocument;
 
-public class PythonIndentAction extends DefaultSyntaxAction {
+/**
+ * Enter in a language whose blocks are set by indentation: the new line keeps the indent of the current one,
+ * plus one level if the line (ignoring a trailing comment) ends with an opener such as {@code :}. The openers
+ * come from the grammar's {@code blocks indent} directive.
+ */
+public class IndentBlockAction extends DefaultSyntaxAction {
+
+    private java.util.List<String> openers = java.util.List.of(":");
+
+    /** Sets the openers from a space separated list of quoted strings. */
+    public void setOpeners(String value) {
+        java.util.List<String> found = new java.util.ArrayList<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"([^\"]*)\"").matcher(value);
+        while (m.find()) {
+            found.add(m.group(1));
+        }
+        openers = found.isEmpty() ? java.util.List.of(":") : found;
+    }
+
+    private boolean opens(String code) {
+        String t = code.stripTrailing();
+        return openers.stream().anyMatch(t::endsWith);
+    }
 
     /**
-     * creates new PythonIndentAction.
+     * creates new IndentBlockAction.
      */
-    public PythonIndentAction() {
-        super("PYTHONINDENT");
+    public IndentBlockAction() {
+        super("INDENTBLOCK");
     }
 
     /**
@@ -41,12 +63,12 @@ public class PythonIndentAction extends DefaultSyntaxAction {
             String line = ActionUtils.getLine(target);
             String lineToPos = line.substring(0, pos - start);
             String prefix = ActionUtils.getIndent(line);
-            if (lineToPos.trim().endsWith(":")) {
+            if (opens(lineToPos)) {
                 prefix += ActionUtils.getTab(target);
             } else {
                 String noComment = sDoc.getUncommentedText(start, pos); // skip EOL comments
 
-                if (noComment.trim().endsWith(":")) {
+                if (opens(noComment)) {
                     prefix += ActionUtils.getTab(target);
                 }
             }

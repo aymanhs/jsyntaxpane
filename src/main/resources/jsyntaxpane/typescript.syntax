@@ -8,16 +8,25 @@ dedent
 semicolon
 initial CODE
 identchars "$"
+outline braces
 kind "value" = 1
 kind "cont" = 2
 
 state CODE:
   /[ \t\f]+/ -> skip
+  /interface(?=[ \t]+[\p{L}_$])/ -> KEYWORD2, outline interface
+  /type(?=[ \t]+[\p{L}_$][\p{L}\p{Nd}_$]*[ \t]*(?:<[^\r\n]*>)?[ \t]*=)/ -> KEYWORD2, outline alias
+  /namespace(?=[ \t]+[\p{L}_$])/ -> KEYWORD2, outline module
+  /module(?=[ \t]+[\p{L}_$])/ -> KEYWORD2, outline module
+  /enum(?=[ \t]+[\p{L}_$])/ -> KEYWORD2, outline enum
   /(?:interface|type|namespace|module|enum|as|satisfies|extends|implements)(?=[ \t]+[\p{L}_$])/ -> KEYWORD2
   words "asserts declare infer keyof override private protected public readonly static unique" -> KEYWORD2
+  words "class" -> KEYWORD, outline class
+  words "function" -> KEYWORD, outline function
   words "abstract async await break case catch class const continue debugger default delete do else export finally for function if import in instanceof let new return switch throw try typeof var void while with yield" -> KEYWORD
   words "true false null this super" -> KEYWORD, kind "value"
   words "any bigint boolean never number object string symbol unknown" -> TYPE, kind "value"
+  /[\p{L}_$][\p{L}\p{Nd}_$]*(?=[ \t]*(?:<[^>\r\n]*>)?\([^()\r\n]*\)[^{;()\r\n]*\{)/ -> IDENTIFIER, outline method, kind "value"
   /[\p{L}_$][\p{L}\p{Nd}_$]*/ -> IDENTIFIER, kind "value"
   /(?:(?:[0-9](?:[0-9_]*[0-9])?\.(?:[0-9](?:[0-9_]*[0-9])?)?|\.[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?|[0-9](?:[0-9_]*[0-9])?[eE][+-]?[0-9](?:[0-9_]*[0-9])?|(?:0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?|0[bB][01](?:[01_]*[01])?|0[oO][0-7](?:[0-7_]*[0-7])?|[0-9](?:[0-9_]*[0-9])?)n?)/ -> NUMBER, kind "value"
   /\/\/.*/ -> COMMENT

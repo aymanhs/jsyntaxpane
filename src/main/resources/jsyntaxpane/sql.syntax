@@ -3,6 +3,8 @@ language "SQL"
 type text/sql
 comment "--"
 identchars "$"
+outline flat
+kind "create" = 1
 initial CODE
 
 state CODE:
@@ -11,6 +13,15 @@ state CODE:
   "/*" -> COMMENT, push BLOCK_COMMENT
   # multi-word keywords win over the single words they start with
   /(?:allow\s+reverse\s+scans|global\s+temporary|is\s+ref\s+cursor|package\s+body)(?![\p{javaJavaIdentifierPart}])/i -> KEYWORD
+  words ignorecase "CREATE OR REPLACE UNIQUE" -> KEYWORD, kind "create"
+  words ignorecase "TABLE" -> KEYWORD, outline struct, after kind "create"
+  words ignorecase "FUNCTION" -> KEYWORD, outline function, after kind "create"
+  words ignorecase "PROCEDURE" -> KEYWORD, outline function, after kind "create"
+  words ignorecase "TRIGGER" -> KEYWORD, outline function, after kind "create"
+  words ignorecase "INDEX" -> KEYWORD, outline alias, after kind "create"
+  words ignorecase "SEQUENCE" -> KEYWORD, outline variable, after kind "create"
+  words ignorecase "SCHEMA" -> KEYWORD, outline module, after kind "create"
+  words ignorecase "VIEW" -> KEYWORD2, outline alias, after kind "create"
   words ignorecase "FILTER OVER PARTITION RECURSIVE RETURNING WINDOW" -> KEYWORD
   words ignorecase "ADD ALL ALTER ANALYZE AND AS ASC AUTOMATIC BEGIN BEFORE BETWEEN BIGINT BINARY BLOB BOTH" -> KEYWORD
   words ignorecase "BUFFERPOOL BY CACHE CALL CASCADE CASE CHANGE CHAR CHARACTER CHECK COLLATE COLUMN COMMIT" -> KEYWORD

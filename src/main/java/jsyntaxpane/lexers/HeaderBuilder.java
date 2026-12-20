@@ -34,6 +34,8 @@ final class HeaderBuilder {
     private Header.Completions completions;
     private final Map<String, Header.ActionSpec> actions = new LinkedHashMap<>();
     private List<Header.Item> popup;
+    private jsyntaxpane.outline.OutlineStrategy outline;
+    private List<String> blocks;
     private final Map<String, String> config = new LinkedHashMap<>();
 
     /** The open block, or null. */
@@ -65,7 +67,7 @@ final class HeaderBuilder {
     boolean directive(Cursor c, boolean inStates) {
         String keyword = null;
         for (String candidate : List.of("language", "extends", "type", "comment", "autoclose", "dedent", "semicolon",
-                "mark", "completions", "action", "popup", "config")) {
+                "mark", "completions", "outline", "blocks", "action", "popup", "config")) {
             if (c.take(candidate)) {
                 keyword = candidate;
                 break;
@@ -151,6 +153,23 @@ final class HeaderBuilder {
                 }
                 c.end();
             }
+            case "outline" -> {
+                once(outline, keyword);
+                outline = jsyntaxpane.outline.OutlineStrategy.parse(c.word());
+                c.end();
+            }
+            case "blocks" -> {
+                once(blocks, keyword);
+                if (!c.take("indent")) {
+                    throw new IllegalArgumentException("Expected 'blocks indent'");
+                }
+                List<String> openers = new ArrayList<>();
+                while (!c.atEnd()) {
+                    openers.add(c.quoted());
+                }
+                c.end();
+                blocks = openers;
+            }
             case "action" -> {
                 String name = nameAndColon(c);
                 if (actions.containsKey(name)) {
@@ -197,7 +216,8 @@ final class HeaderBuilder {
 
     Header build() {
         return new Header(language, extendsName, types, comment, autoclose, dedent, semicolon, mark, completions,
-                actions, popup, config);
+                actions, popup,
+                outline != null || blocks == null ? outline : jsyntaxpane.outline.OutlineStrategy.INDENT, blocks, config);
     }
 
     private final class ActionBlock implements Block {

@@ -50,6 +50,8 @@ public class SyntaxDocument extends PlainDocument {
 	List<Token> tokens;
 	/** Nesting depth of each token (parallel to tokens), built lazily, dropped on any token change. */
 	private byte[] depths;
+	/** The outline built from the current tokens, or null if not built since the last token change. */
+	private jsyntaxpane.outline.Outline outline;
 	CompoundUndoManager undo;
 
     private final PropertyChangeSupport propSupport;
@@ -116,6 +118,7 @@ public class SyntaxDocument extends PlainDocument {
 			}
 			tokens = toks;
 			depths = null;
+			outline = null;
 		}
 	}
 
@@ -162,6 +165,7 @@ public class SyntaxDocument extends PlainDocument {
 				tailToken = tokens.size();
 			}
 			depths = null;
+			outline = null;
 			tokens.subList(firstToken, tailToken).clear();
 			tokens.addAll(firstToken, collector.tokens);
 			safePoints.replace(restart, tailPoint, collector.points);
@@ -388,6 +392,35 @@ public class SyntaxDocument extends PlainDocument {
 	 * inclusive and its end is exclusive. Returns null for un-tokenized text
 	 * or an offset outside the document.
 	 */
+	/**
+	 * The outline of the document: its declarations as a tree (see docs/OUTLINE.md). Built when asked and
+	 * kept until the next edit; offsets are those of the document now. For a language without an outline,
+	 * {@link jsyntaxpane.outline.Outline#supported()} is false.
+	 */
+	public jsyntaxpane.outline.Outline getOutline() {
+		readLock();
+		try {
+			synchronized (this) {
+				if (outline == null) {
+					jsyntaxpane.outline.OutlineStrategy strategy = lexer == null
+						? jsyntaxpane.outline.OutlineStrategy.NONE : lexer.outlineStrategy();
+					Segment text = new Segment();
+					if (strategy != jsyntaxpane.outline.OutlineStrategy.NONE) {
+						try {
+							getText(0, getLength(), text);
+						} catch (BadLocationException ex) {
+							throw new IllegalStateException(ex);
+						}
+					}
+					outline = jsyntaxpane.outline.OutlineBuilder.build(strategy, tokens, text);
+				}
+				return outline;
+			}
+		} finally {
+			readUnlock();
+		}
+	}
+
 	/**
 	 * Nesting depth (0 based) of a bracket token: openers get the depth of the
 	 * level they open, closers the depth of the one they close. Unbalanced

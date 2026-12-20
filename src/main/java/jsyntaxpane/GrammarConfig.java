@@ -43,6 +43,10 @@ final class GrammarConfig {
         if (h.dedent()) {
             p.put("Action.close-curly", "jsyntaxpane.actions.JUnindentAction, typed }");
         }
+        if (h.blocks() != null) {
+            p.put("Action.jindent", "jsyntaxpane.actions.IndentBlockAction, ENTER");
+            p.put("Action.jindent.Openers", h.blocks().stream().map(o -> "\"" + o + "\"").collect(java.util.stream.Collectors.joining(" ")));
+        }
         List<String> languageActions = new ArrayList<>();
         if (h.semicolon()) {
             p.put("Action.semicolon", "jsyntaxpane.actions.SemicolonAction, control SEMICOLON");

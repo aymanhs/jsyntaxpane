@@ -9,7 +9,7 @@ import javax.swing.text.PlainDocument;
 import jsyntaxpane.actions.IndentAction;
 import jsyntaxpane.actions.JIndentAction;
 import jsyntaxpane.actions.JUnindentAction;
-import jsyntaxpane.actions.PythonIndentAction;
+import jsyntaxpane.actions.IndentBlockAction;
 import jsyntaxpane.actions.UnindentAction;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -140,13 +140,13 @@ public class IndentationTest {
             pythonDocument.putProperty(SyntaxDocument.USE_TABS_PROPERTY, Boolean.TRUE);
             python.setText("\tif ready:");
             python.setCaretPosition(python.getDocument().getLength());
-            new PythonIndentAction().actionPerformed(new ActionEvent(python, ActionEvent.ACTION_PERFORMED, ""));
+            new IndentBlockAction().actionPerformed(new ActionEvent(python, ActionEvent.ACTION_PERFORMED, ""));
             assertEquals("\tif ready:\n\t\t", python.getText());
 
             pythonDocument.putProperty(SyntaxDocument.USE_TABS_PROPERTY, Boolean.FALSE);
             python.setText("\tif ready:");
             python.setCaretPosition(python.getDocument().getLength());
-            new PythonIndentAction().actionPerformed(new ActionEvent(python, ActionEvent.ACTION_PERFORMED, ""));
+            new IndentBlockAction().actionPerformed(new ActionEvent(python, ActionEvent.ACTION_PERFORMED, ""));
             assertEquals("\tif ready:\n\t    ", python.getText());
         });
     }

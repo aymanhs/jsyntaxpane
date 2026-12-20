@@ -250,6 +250,7 @@ final class RuleLexerParser {
                             } while (!c.atEnd() && !c.peek(','));
                             rule.symbolFlags((byte) flags);
                         }
+                        case "outline" -> rule.symbolFlags(jsyntaxpane.outline.OutlineKind.parse(c.hyphenated()).flags());
                         case "pair" -> rule.pair(Byte.parseByte(c.integer()));
                         case "push", "switch" -> {
                             String target = qualify(c.qualified(), prefix, aliasInitial);
@@ -408,6 +409,16 @@ final class RuleLexerParser {
                 at++;
             }
             return text.substring(start, at);
+        }
+
+        /** Identifiers joined by hyphens, such as {@code enum-constant}. */
+        String hyphenated() {
+            StringBuilder name = new StringBuilder(identifier());
+            while (at + 1 < text.length() && text.charAt(at) == '-' && Character.isJavaIdentifierStart(text.charAt(at + 1))) {
+                at++;
+                name.append('-').append(identifier());
+            }
+            return name.toString();
         }
 
         /** An identifier optionally qualified with import aliases, such as {@code js.CODE}. */
