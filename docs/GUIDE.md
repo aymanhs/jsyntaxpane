@@ -176,6 +176,10 @@ removes** an inherited action (`Action.quotes =`). `Action.<name>.MenuText` / `.
 | --- | --- | --- |
 | `quick-find` / `find` / `find-next` | Ctrl+F / Ctrl+H / F3 | |
 | `goto-line` | Ctrl+G | |
+| `show-outline`, `toggle-outline`, `toggle-breadcrumbs` | Ctrl+F12, Ctrl+Shift+F12, Ctrl+Alt+B | languages with an outline ([OUTLINE.md](OUTLINE.md)) |
+| `goto-definition`, `find-usages`, `navigate-back` | F12 (or Ctrl+click), Shift+F12, Alt+Left | by name, from the outline |
+| `toggle-fold`, `fold-all`, `unfold-all` | Ctrl+Shift+-, Ctrl+Alt+-, Ctrl+Alt+= | languages with a `fold:` block ([FOLDING.md](FOLDING.md)) |
+| `toggle-minimap` | Ctrl+Alt+M | |
 | `indent` / `unindent` | Tab / Shift+Tab | |
 | `toggle-comments` | Ctrl+/ | |
 | `delete-lines`, `dup-lines-up`, `dup-lines-down` | Ctrl+E, Ctrl+Shift+Up/Down | |
