@@ -26,15 +26,16 @@ import java.util.Map;
  * @param popup explicit popup menu, or null to derive it
  * @param outline how declarations are found and nested, or null if the language has no outline
  * @param blocks the openers (like {@code ":"}) of a language whose blocks are set by indentation, or null
+ * @param fold what can be folded, or null if the language has no folding
  * @param config raw kit properties
  */
 public record Header(String language, String extendsName, List<String> types, List<String> comment,
         List<String> autoclose, boolean dedent, boolean semicolon, List<String> mark, Completions completions,
         Map<String, ActionSpec> actions, List<Item> popup, jsyntaxpane.outline.OutlineSpec outline,
-        List<String> blocks, Map<String, String> config) {
+        List<String> blocks, jsyntaxpane.fold.FoldSpec fold, Map<String, String> config) {
 
     public static final Header EMPTY = new Header(null, null, List.of(), null, null, false, false, List.of(), null,
-            Map.of(), null, null, null, Map.of());
+            Map.of(), null, null, null, null, Map.of());
 
     public Header {
         types = List.copyOf(types);

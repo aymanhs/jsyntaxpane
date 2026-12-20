@@ -68,6 +68,16 @@ final class GrammarConfig {
             p.put("Action.toggle-breadcrumbs.MenuText", "Toggle Breadcrumbs");
             p.put("Action.toggle-breadcrumbs.Component", "jsyntaxpane.components.BreadcrumbComponent");
         }
+        if (h.fold() != null) {
+            p.put("Action.toggle-fold", "jsyntaxpane.actions.FoldActions$Toggle, control shift MINUS");
+            p.put("Action.toggle-fold.MenuText", "Fold / Unfold");
+            p.put("Action.toggle-fold.ToolTip", "Collapse or expand the block at the caret");
+            p.put("Action.fold-all", "jsyntaxpane.actions.FoldActions$CollapseAll, control alt MINUS");
+            p.put("Action.fold-all.MenuText", "Fold All");
+            p.put("Action.unfold-all", "jsyntaxpane.actions.FoldActions$ExpandAll, control alt EQUALS");
+            p.put("Action.unfold-all.MenuText", "Unfold All");
+            addComponent(parent, p, "jsyntaxpane.components.FoldComponent");
+        }
         p.put("Action.toggle-minimap", "jsyntaxpane.actions.ToggleComponentAction, control alt M");
         p.put("Action.toggle-minimap.MenuText", "Toggle Minimap");
         p.put("Action.toggle-minimap.Component", "jsyntaxpane.components.MinimapComponent");

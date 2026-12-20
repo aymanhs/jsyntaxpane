@@ -37,6 +37,7 @@ final class HeaderBuilder {
     private List<Header.Item> popup;
     private jsyntaxpane.outline.OutlineSpec outline;
     private List<String> blocks;
+    private jsyntaxpane.fold.FoldSpec fold;
     private boolean pendingOutline;
     private final Map<String, String> config = new LinkedHashMap<>();
 
@@ -69,7 +70,7 @@ final class HeaderBuilder {
     boolean directive(Cursor c, boolean inStates) {
         String keyword = null;
         for (String candidate : List.of("language", "extends", "type", "comment", "autoclose", "dedent", "semicolon",
-                "mark", "completions", "outline", "blocks", "action", "popup", "config")) {
+                "mark", "completions", "outline", "blocks", "fold", "action", "popup", "config")) {
             if (c.take(candidate)) {
                 keyword = candidate;
                 break;
@@ -171,6 +172,12 @@ final class HeaderBuilder {
                 outline = null;
                 pendingOutline = true;
             }
+            case "fold" -> {
+                once(fold, keyword);
+                c.require(":");
+                c.end();
+                block = new FoldBlock();
+            }
             case "blocks" -> {
                 once(blocks, keyword);
                 if (!c.take("indent")) {
@@ -229,7 +236,60 @@ final class HeaderBuilder {
 
     Header build() {
         return new Header(language, extendsName, types, comment, autoclose, dedent, semicolon, mark, completions,
-                actions, popup, outline, blocks, config);
+                actions, popup, outline, blocks, fold, config);
+    }
+
+    /** The lines of a {@code fold} block: braces, brackets, comments, outline, indent, imports words... */
+    private final class FoldBlock implements Block {
+        private boolean braces;
+        private boolean brackets;
+        private boolean comments;
+        private boolean outlineFolds;
+        private boolean indentFolds;
+        private final List<String> imports = new ArrayList<>();
+        private final java.util.Set<jsyntaxpane.fold.Fold.Kind> collapsed = java.util.EnumSet.noneOf(jsyntaxpane.fold.Fold.Kind.class);
+
+        @Override
+        public void line(int indent, Cursor c, String raw) {
+            jsyntaxpane.fold.Fold.Kind kind;
+            if (c.take("braces")) {
+                braces = true;
+                kind = jsyntaxpane.fold.Fold.Kind.BRACES;
+            } else if (c.take("brackets")) {
+                brackets = true;
+                kind = jsyntaxpane.fold.Fold.Kind.BRACKETS;
+            } else if (c.take("comments")) {
+                comments = true;
+                kind = jsyntaxpane.fold.Fold.Kind.COMMENT;
+            } else if (c.take("outline")) {
+                outlineFolds = true;
+                kind = jsyntaxpane.fold.Fold.Kind.OUTLINE;
+            } else if (c.take("indent")) {
+                indentFolds = true;
+                kind = jsyntaxpane.fold.Fold.Kind.INDENT;
+            } else if (c.take("imports")) {
+                kind = jsyntaxpane.fold.Fold.Kind.IMPORTS;
+                while (!c.atEnd() && ! c.ahead("collapsed")) {
+                    imports.add(c.word());
+                }
+                if (imports.isEmpty()) {
+                    throw new IllegalArgumentException("'imports' needs the words that start an import: " + raw);
+                }
+            } else {
+                throw new IllegalArgumentException(
+                    "Expected braces, brackets, comments, outline, indent or imports: " + raw);
+            }
+            if (c.take("collapsed")) {
+                collapsed.add(kind);
+            }
+            c.end();
+        }
+
+        @Override
+        public void end() {
+            fold = new jsyntaxpane.fold.FoldSpec(braces, brackets, comments, outlineFolds, indentFolds, imports,
+                collapsed);
+        }
     }
 
     /**

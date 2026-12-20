@@ -69,6 +69,11 @@ public class LineNumbersRuler extends JPanel
 	private Status status;
 	private final static int MAX_HEIGHT = Integer.MAX_VALUE - 1000000;
 	private static final int MARKER_LANE_WIDTH = 18;
+	private static final int FOLD_LANE_WIDTH = 14;
+	private jsyntaxpane.fold.FoldModel watchedFolds;
+	private final ChangeListener foldListener = e -> {
+		repaint();
+	};
 	//  Text component this TextTextLineNumber component is in sync with
 	private JEditorPane editor;
 	private int minimumDisplayDigits = 2;
@@ -157,7 +162,13 @@ public class LineNumbersRuler extends JPanel
 		mouseListener = new MouseAdapter() {
 			@Override
 			public void mouseClicked(MouseEvent e) {
-				if (markers != null && e.getX() >= 0 && e.getX() < MARKER_LANE_WIDTH) {
+				jsyntaxpane.fold.FoldModel folds = foldModel();
+				if (folds != null && e.getX() >= getWidth() - FOLD_LANE_WIDTH && e.getY() >= getInsets().top) {
+					int line = lineAt(e.getY());
+					if (folds.foldAt(line) != null) {
+						folds.toggle(line);
+					}
+				} else if (markers != null && e.getX() >= 0 && e.getX() < MARKER_LANE_WIDTH) {
 					int y = e.getY();
 					int line = (editor.getWidth() > 0 ? lineAt(y)
 						: (y - getInsets().top) / getFontMetrics(getFont()).getHeight()) + 1;
@@ -186,6 +197,10 @@ public class LineNumbersRuler extends JPanel
 		editor.removeCaretListener(this);
 		editor.removePropertyChangeListener(this);
 		editor.removeComponentListener(resizeListener);
+		if (watchedFolds != null) {
+			watchedFolds.removeChangeListener(foldListener);
+			watchedFolds = null;
+		}
 		JScrollPane sp = getScrollPane(editor);
 		if (sp != null) {
 			sp.setRowHeaderView(null);
@@ -229,13 +244,34 @@ public class LineNumbersRuler extends JPanel
 			int width = fontMetrics.charWidth('0') * digits;
 			Insets insets = getInsets();
 			int preferredWidth = insets.left + insets.right + width
-				+ (markers == null ? 0 : MARKER_LANE_WIDTH);
+				+ (markers == null ? 0 : MARKER_LANE_WIDTH) + foldLaneWidth();
 
 			Dimension d = getPreferredSize();
 			d.setSize(preferredWidth, MAX_HEIGHT);
 			setPreferredSize(d);
 			setSize(d);
 		}
+	}
+
+	/** Width of the lane for the fold markers: the grammar has folding and the editor shows folds. */
+	private int foldLaneWidth() {
+		return editor != null && editor.getDocument() instanceof SyntaxDocument d && d.getFoldSpec() != null
+			? FOLD_LANE_WIDTH : 0;
+	}
+
+	/** The fold model if the editor folds, and this ruler listens to it. */
+	private jsyntaxpane.fold.FoldModel foldModel() {
+		jsyntaxpane.fold.FoldModel m = jsyntaxpane.FoldingSyntaxView.modelOf(editor);
+		if (m != watchedFolds) {
+			if (watchedFolds != null) {
+				watchedFolds.removeChangeListener(foldListener);
+			}
+			watchedFolds = m;
+			if (m != null) {
+				m.addChangeListener(foldListener);
+			}
+		}
+		return m;
 	}
 
 	/** Logical (0 based) line shown at editor y, wrapped rows included. */
@@ -275,7 +311,12 @@ public class LineNumbersRuler extends JPanel
 		java.util.Map<Integer, GutterMarkers.Marker> lineMarkers = markers == null
 			? java.util.Collections.emptyMap() : markers.getMarkers();
 		
+		jsyntaxpane.fold.FoldModel folds = foldModel();
+		int foldLane = folds == null ? 0 : FOLD_LANE_WIDTH;
 		for (int line = topLine; line < bottomLine; line++) {
+			if (folds != null && folds.isHidden(line)) {
+				continue;
+			}
 			String lineNumber = String.format(numbersFormat, line + 1);
 			int y = line * lh + insets.top;
 			if (laidOut) {
@@ -299,6 +340,9 @@ public class LineNumbersRuler extends JPanel
 				g.setColor(getForeground());
 				g.drawString(lineNumber, insets.left + (markers == null ? 0 : MARKER_LANE_WIDTH), yt);
 			}
+			if (folds != null) {
+				paintFoldMarker(g, folds, line, y, lh);
+			}
 			GutterMarkers.Marker marker = lineMarkers.get(line + 1);
 			if (marker != null) {
 				int size = Math.max(1, Math.min(10, lh - 4));
@@ -315,6 +359,28 @@ public class LineNumbersRuler extends JPanel
 				g.setColor(SyntaxStyles.blend(getBackground(), getForeground(), 0.25f));
 				g.drawLine(MARKER_LANE_WIDTH - 1, clip.y, MARKER_LANE_WIDTH - 1, clip.y + clip.height - 1);
 			}
+		}
+	}
+
+	/** The triangle of the fold lane: down if the fold on the line is expanded, right if collapsed. */
+	private void paintFoldMarker(Graphics g, jsyntaxpane.fold.FoldModel folds, int line, int y, int lh) {
+		if (folds.foldAt(line) == null) {
+			return;
+		}
+		boolean collapsed = folds.isCollapsed(line);
+		int size = Math.max(5, Math.min(8, lh - 6));
+		int x = getWidth() - FOLD_LANE_WIDTH + (FOLD_LANE_WIDTH - size) / 2;
+		int top = y + (lh - size) / 2;
+		java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+		try {
+			g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setColor(SyntaxStyles.blend(getBackground(), getForeground(), collapsed ? 0.9f : 0.5f));
+			java.awt.Polygon p = collapsed
+				? new java.awt.Polygon(new int[] {x, x + size - 1, x}, new int[] {top, top + size / 2, top + size - 1}, 3)
+				: new java.awt.Polygon(new int[] {x, x + size, x + size / 2}, new int[] {top, top, top + size - 1}, 3);
+			g2.fillPolygon(p);
+		} finally {
+			g2.dispose();
 		}
 	}
 
@@ -400,7 +466,7 @@ public class LineNumbersRuler extends JPanel
 			}
 			if (evt.getNewValue() instanceof SyntaxDocument newDocument && status.equals(Status.INSTALLING)) {
 				newDocument.addDocumentListener(this);
-				setPreferredWidth(false);
+				setPreferredWidth(true);
 				repaint();
 			}
 		} else if (prop.equals("font") && evt.getNewValue() instanceof Font font) {

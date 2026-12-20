@@ -10,6 +10,10 @@ outline braces:
   module      keyword object
   function    keyword fun
   alias       keyword typealias
+fold:
+  braces
+  comments
+  imports import collapsed
 initial CODE
 
 state CODE:

@@ -12,6 +12,10 @@ outline braces:
   enum        keyword enum
   function    keyword def
   alias       keyword type
+fold:
+  braces
+  comments
+  imports import collapsed
 initial CODE
 
 state CODE:

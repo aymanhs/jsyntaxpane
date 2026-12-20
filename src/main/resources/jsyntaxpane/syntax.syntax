@@ -6,7 +6,7 @@ initial CODE
 state CODE:
   /[ \t]+/ -> skip
   /#.*/ -> COMMENT
-  /^(?:language|extends|type|comment|autoclose|dedent|semicolon|mark|completions|outline|blocks|action|popup|config|initial|identchars|kind|import)(?![\p{L}\p{Nd}_])/ -> KEYWORD
+  /^(?:language|extends|type|comment|autoclose|dedent|semicolon|mark|completions|outline|blocks|fold|action|popup|config|initial|identchars|kind|import)(?![\p{L}\p{Nd}_])/ -> KEYWORD
   /^state(?![\p{L}\p{Nd}_])/ -> KEYWORD, push STATE_NAME
   /(?:include)(?![\p{L}\p{Nd}_])/ -> KEYWORD, push NAME_REF
   words "otherwise eol word words ignorecase as class key text tooltip icon off set submenu none braces indent levels flat" -> KEYWORD

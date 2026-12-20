@@ -480,7 +480,7 @@ public class EditorRenderingTest {
                 }
             });
             ruler.dispatchEvent(new MouseEvent(ruler, MouseEvent.MOUSE_CLICKED, 1, 0,
-                    ruler.getWidth() - 1, ruler.getInsets().top + lineHeight / 2, 1, false, MouseEvent.BUTTON1));
+                    ruler.getWidth() - 20, ruler.getInsets().top + lineHeight / 2, 1, false, MouseEvent.BUTTON1));
             assertTrue(openedGoto.get(), "The line-number lane still opens Go to Line");
 
             DefaultSyntaxKit kit = (DefaultSyntaxKit) editor.getEditorKit();

@@ -15,6 +15,10 @@ outline braces:
   enum        keyword enum
   trait       keyword trait
   function    keyword def  when /[ \t]+[\p{L}_$][\p{L}\p{Nd}_$]*[ \t]*\(/
+fold:
+  braces
+  comments
+  imports import collapsed
 initial CODE
 
 state CODE:

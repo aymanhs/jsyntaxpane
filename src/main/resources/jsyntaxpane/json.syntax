@@ -12,6 +12,9 @@ popup:
   unindent
   -
   @edit-tools
+fold:
+  braces
+  brackets
 initial CODE
 
 state CODE:

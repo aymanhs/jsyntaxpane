@@ -79,6 +79,10 @@ outline braces:
   annotation  keyword @interface
   member
   ignore statement package import
+fold:
+  braces
+  comments
+  imports import collapsed
 initial CODE
 
 state CODE:

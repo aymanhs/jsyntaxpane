@@ -9,6 +9,8 @@ action toggle-comments:
 outline braces:
   function    keyword function  when /[ \t]+[A-Za-z_]/
   function    token IDENTIFIER  when /[ \t]*\([ \t]*\)/
+fold:
+  braces
 initial CODE
 
 state CODE:

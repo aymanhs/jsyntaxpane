@@ -21,6 +21,9 @@ popup:
 outline indent:
   class       keyword class
   function    keyword def
+fold:
+  indent
+  imports import from collapsed
 initial CODE
 kind "cont" = 1
 

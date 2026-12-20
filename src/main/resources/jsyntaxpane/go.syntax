@@ -8,6 +8,10 @@ outline braces:
   struct      keyword type  when /[ \t]+[\p{L}_][\p{L}\p{Nd}_]*(?:\[[^\]\r\n]*\])?[ \t]+struct(?![\p{L}\p{Nd}_])/
   interface   keyword type  when /[ \t]+[\p{L}_][\p{L}\p{Nd}_]*(?:\[[^\]\r\n]*\])?[ \t]+interface(?![\p{L}\p{Nd}_])/
   alias       keyword type
+fold:
+  braces
+  comments
+  imports import collapsed
 initial CODE
 
 state CODE:

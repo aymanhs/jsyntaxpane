@@ -12,6 +12,9 @@ outline braces:
   skip /^[ \t]*#/
   ignore name /[A-Z][A-Z0-9_]*/
   ignore statement typedef using extern
+fold:
+  braces
+  comments
 initial CODE
 
 state CODE:

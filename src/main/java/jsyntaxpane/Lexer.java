@@ -42,4 +42,9 @@ public interface Lexer {
     default jsyntaxpane.outline.OutlineSpec outline() {
         return null;
     }
+
+    /** What can be folded in a document of this language (see {@code jsyntaxpane.fold}), or null for nothing. */
+    default jsyntaxpane.fold.FoldSpec fold() {
+        return null;
+    }
 }

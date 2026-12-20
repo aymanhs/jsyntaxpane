@@ -8,6 +8,8 @@ action toggle-comments:
 blocks indent ":"
 outline indent:
   key         token TYPE
+fold:
+  indent
 initial CODE
 
 state CODE:

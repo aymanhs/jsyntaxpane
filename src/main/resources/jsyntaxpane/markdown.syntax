@@ -7,6 +7,8 @@ action jindent:
   off
 outline levels:
   heading     token KEYWORD /^ {0,3}(#{1,6})[ \t]+(.*?)[ \t#]*$/  level 1  name 2
+fold:
+  outline
 initial CODE
 
 state CODE:

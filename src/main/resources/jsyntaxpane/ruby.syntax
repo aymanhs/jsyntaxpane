@@ -14,6 +14,9 @@ outline indent:
   function    keyword def
   class       keyword class
   module      keyword module
+fold:
+  indent
+  comments
 initial CODE
 
 state CODE:

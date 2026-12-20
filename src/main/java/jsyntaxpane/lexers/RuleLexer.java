@@ -607,6 +607,11 @@ public final class RuleLexer extends LineLexer {
     }
 
     @Override
+    public jsyntaxpane.fold.FoldSpec fold() {
+        return definition.header().fold();
+    }
+
+    @Override
     public jsyntaxpane.outline.OutlineSpec outline() {
         return definition.header().outline();
     }

@@ -52,6 +52,8 @@ public class SyntaxDocument extends PlainDocument {
 	private byte[] depths;
 	/** The outline built from the current tokens, or null if not built since the last token change. */
 	private jsyntaxpane.outline.Outline outline;
+	/** The folds built from the current tokens, or null if not built since the last token change. */
+	private java.util.List<jsyntaxpane.fold.Fold> folds;
 	CompoundUndoManager undo;
 
     private final PropertyChangeSupport propSupport;
@@ -119,6 +121,7 @@ public class SyntaxDocument extends PlainDocument {
 			tokens = toks;
 			depths = null;
 			outline = null;
+			folds = null;
 		}
 	}
 
@@ -166,6 +169,7 @@ public class SyntaxDocument extends PlainDocument {
 			}
 			depths = null;
 			outline = null;
+			folds = null;
 			tokens.subList(firstToken, tailToken).clear();
 			tokens.addAll(firstToken, collector.tokens);
 			safePoints.replace(restart, tailPoint, collector.points);
@@ -414,6 +418,43 @@ public class SyntaxDocument extends PlainDocument {
 					outline = jsyntaxpane.outline.OutlineBuilder.build(spec, tokens, text);
 				}
 				return outline;
+			}
+		} finally {
+			readUnlock();
+		}
+	}
+
+	/** What the language can fold, or null (see {@code jsyntaxpane.fold}). */
+	public jsyntaxpane.fold.FoldSpec getFoldSpec() {
+		return lexer == null ? null : lexer.fold();
+	}
+
+	/**
+	 * The regions of the document that can be folded, ordered by header line, at most one per line; empty for
+	 * a language without a {@code fold} block. Kept until the next edit.
+	 */
+	public java.util.List<jsyntaxpane.fold.Fold> getFolds() {
+		jsyntaxpane.fold.FoldSpec spec = lexer == null ? null : lexer.fold();
+		if (spec == null) {
+			return java.util.List.of();
+		}
+		jsyntaxpane.outline.Outline o = spec.outline() ? getOutline() : null;
+		readLock();
+		try {
+			synchronized (this) {
+				if (tokens == null) {
+					return java.util.List.of();
+				}
+				if (folds == null) {
+					Segment text = new Segment();
+					try {
+						getText(0, getLength(), text);
+					} catch (BadLocationException ex) {
+						throw new IllegalStateException(ex);
+					}
+					folds = jsyntaxpane.fold.FoldBuilder.build(spec, tokens, text, o);
+				}
+				return folds;
 			}
 		} finally {
 			readUnlock();

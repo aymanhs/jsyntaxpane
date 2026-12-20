@@ -415,6 +415,9 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		if (isWordWrap(element.getDocument())) {
 			return new WrappedSyntaxView(element, getConfig());
 		}
+		if (lexer != null && lexer.fold() != null && element.getDocument() instanceof SyntaxDocument) {
+			return new FoldingSyntaxView(element, getConfig());
+		}
 		return new SyntaxView(element, getConfig());
 	}
 

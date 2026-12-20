@@ -37,6 +37,7 @@ one more `Configuration` layer. No action or kit machinery changes. Layer order,
 | `autoclose "()" "[]" "\"\""` | the pairs auto-closed on typing. Candidates: `()` `[]` `''` `""`. Omitted = all four; `autoclose none` = none | `Action.parenthesis/brackets/quotes/double-quotes =` (empty) |
 | `dedent` | a typed `}` unindents its line | `Action.close-curly` |
 | `outline <strategy>:` block | how declarations are found and nested for the outline (`Ctrl+F12`, `OutlinePanel`); see [OUTLINE.md](OUTLINE.md) | `show-outline`, `toggle-outline` actions |
+| `fold:` block | what can be folded (`braces`, `brackets`, `comments`, `outline`, `indent`, `imports words`), each optionally `collapsed`; see [FOLDING.md](FOLDING.md) | `toggle-fold`, `fold-all`, `unfold-all` actions, fold lane in the ruler |
 | `blocks indent ["opener" ...]` | blocks are set by indentation (Python, YAML): Enter after a line ending in an opener (default `":"`) indents one level | `Action.jindent` (`IndentBlockAction`) |
 | `semicolon` | Ctrl+; adds the missing `;` (action and menu entry) | `Action.semicolon*` |
 | `mark IDENTIFIER TYPE TYPE2` | highlight other occurrences of the caret token, for these kinds | `Components` + `TokenMarker.TokenTypes` (java) |
