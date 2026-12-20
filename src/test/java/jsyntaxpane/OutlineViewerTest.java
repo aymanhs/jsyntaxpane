@@ -30,44 +30,75 @@ public class OutlineViewerTest {
             editor.setText(TEXT);
             OutlineViewer viewer = new OutlineViewer(editor);
             try {
-                DefaultMutableTreeNode root = (DefaultMutableTreeNode) viewer.tree.getModel().getRoot();
+                DefaultMutableTreeNode root = (DefaultMutableTreeNode) viewer.panel.getTree().getModel().getRoot();
                 assertEquals(2, root.getChildCount());
-                assertEquals(3, viewer.tree.getRowCount(), "fields are hidden by default: A, m, B");
+                assertEquals(3, viewer.panel.getTree().getRowCount(), "fields are hidden by default: A, m, B");
 
                 // picking an entry moves the caret to its name
-                viewer.tree.setSelectionRow(1);
+                viewer.panel.getTree().setSelectionRow(1);
                 assertEquals(TEXT.indexOf("m()"), editor.getSelectionStart());
                 assertEquals(TEXT.indexOf("m()") + 1, editor.getSelectionEnd());
 
                 // moving the caret selects the innermost entry around it
                 editor.setCaretPosition(TEXT.indexOf("class B") + 2);
-                viewer.followCaret();
-                Object selected = ((DefaultMutableTreeNode) viewer.tree.getSelectionPath().getLastPathComponent())
+                viewer.panel.followCaret();
+                Object selected = ((DefaultMutableTreeNode) viewer.panel.getTree().getSelectionPath().getLastPathComponent())
                         .getUserObject();
                 assertEquals("B", ((OutlineNode) selected).name());
 
                 // a hidden entry selects the entry around it
                 editor.setCaretPosition(TEXT.indexOf("int f"));
-                viewer.followCaret();
-                assertEquals("A", ((OutlineNode) ((DefaultMutableTreeNode) viewer.tree.getSelectionPath()
+                viewer.panel.followCaret();
+                assertEquals("A", ((OutlineNode) ((DefaultMutableTreeNode) viewer.panel.getTree().getSelectionPath()
                         .getLastPathComponent()).getUserObject()).name());
-                viewer.setShowFields(true);
-                assertEquals(4, viewer.tree.getRowCount(), "with fields: A, f, m, B");
-                viewer.setShowFields(false);
+                viewer.panel.setShown(jsyntaxpane.components.OutlinePanel.Group.FIELDS, true);
+                assertEquals(4, viewer.panel.getTree().getRowCount(), "with fields: A, f, m, B");
+                viewer.panel.setShown(jsyntaxpane.components.OutlinePanel.Group.FIELDS, false);
+
+                // the filter keeps matches and their parents
+                viewer.panel.setFilter("m");
+                assertEquals(2, viewer.panel.getTree().getRowCount(), "A (parent of m) and m");
+                viewer.panel.setFilter("");
 
                 // an edit rebuilds the tree
                 editor.getDocument().insertString(0, "class Z {}\n", null);
-                viewer.refresh();
-                assertEquals(3, ((DefaultMutableTreeNode) viewer.tree.getModel().getRoot()).getChildCount());
+                viewer.panel.refresh();
+                assertEquals(3, ((DefaultMutableTreeNode) viewer.panel.getTree().getModel().getRoot()).getChildCount());
 
                 // a language without an outline says so
                 editor.setContentType("text/plain");
-                assertTrue(viewer.tree.getModel().getRoot().toString().contains("no outline"));
+                assertTrue(viewer.panel.getTree().getModel().getRoot().toString().contains("no outline"));
             } catch (javax.swing.text.BadLocationException ex) {
                 throw new AssertionError(ex);
             } finally {
                 viewer.dispose();
             }
+        });
+    }
+
+    @Test
+    public void showOutlineActionOpensAFilterPopupForLanguagesWithAnOutline() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        DefaultSyntaxKit.initKit();
+        SwingUtilities.invokeAndWait(() -> {
+            JEditorPane editor = new JEditorPane();
+            editor.setContentType("text/java");
+            editor.setText(TEXT);
+            assertTrue(editor.getActionMap().get("show-outline") != null, "java has an outline action");
+            editor.getActionMap().get("show-outline").actionPerformed(
+                    new java.awt.event.ActionEvent(editor, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
+            javax.swing.JDialog popup = null;
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (w instanceof javax.swing.JDialog d && d.getContentPane() instanceof jsyntaxpane.components.OutlinePanel) {
+                    popup = d;
+                }
+            }
+            assertTrue(popup != null && popup.isVisible());
+            popup.dispose();
+
+            JEditorPane plain = new JEditorPane();
+            plain.setContentType("text/plain");
+            assertTrue(plain.getActionMap().get("show-outline") == null, "plain text has none");
         });
     }
 }

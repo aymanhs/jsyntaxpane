@@ -83,7 +83,7 @@ linear in the number of tokens, only when asked, and a UI should debounce on doc
 1. Core (flags, rule syntax, header directive, builder, `getOutline`) with Java. Done.
 2. Go, Markdown, Python. Done.
 3. Remaining grammars: JavaScript, TypeScript, Kotlin, Scala, Rust, C, C++, Groovy, Ruby (by indent), Lua (flat), Bash, SQL (flat, `CREATE ...` objects), YAML (keys by indent), TOML (flat tables), Properties (flat keys). Done. Not done: XML, JSON, Clojure.
-4. UI: a `JTree` component, a toggle action, click to navigate, follow the caret.
+4. UI: `jsyntaxpane.components.OutlinePanel` (a `JTree` that follows edits and the caret, navigates on click, has Fields/Constants/Variables toggles, hidden by default, and a name filter) and the `show-outline` action (Ctrl+F12, offered by every language with an outline) that shows it in a popup: type to filter, Up/Down, Enter or double click to go, Esc to close. Done.
 
 ## 5. Limits
 

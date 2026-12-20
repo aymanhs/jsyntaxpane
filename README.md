@@ -268,7 +268,7 @@ Definition navigation is not provided yet.
 **Outline.** A grammar can mark the names of declarations (`-> IDENTIFIER, outline class`) and declare how they
 nest (`outline braces` in the header); `SyntaxDocument.getOutline()` then returns a tree of classes, methods,
 fields, headings and so on, built from the tokens without a parser. It is optional per language (`supported()`
-is false without it); Java, Go, Python, Markdown, JavaScript, TypeScript, Kotlin, Scala, Rust, C, C++, Groovy, Ruby, Lua, Bash, SQL, YAML, TOML and Properties have it. See [docs/OUTLINE.md](docs/OUTLINE.md).
+is false without it); Java, Go, Python, Markdown, JavaScript, TypeScript, Kotlin, Scala, Rust, C, C++, Groovy, Ruby, Lua, Bash, SQL, YAML, TOML and Properties have it. Ctrl+F12 opens the outline as a filterable popup, and `jsyntaxpane.components.OutlinePanel` is a dockable tree for your own layout. See [docs/OUTLINE.md](docs/OUTLINE.md).
 
 ### Adding a language
 
