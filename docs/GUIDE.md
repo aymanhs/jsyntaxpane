@@ -79,18 +79,18 @@ Completion.Provider.KeywordCompletionProvider.ItemsURL = ${class_path}/combocomp
 
 Open the popup automatically after typing certain characters: `Action.complete.TriggerChars = .` (the Java kit does).
 
-### What ships (jsyntaxpane.completion, registered by `initKit()` → `ExampleCompletions.registerAll()`)
+### What ships
 
 | Class | What |
 | --- | --- |
 | `KeywordCompletionProvider` | words from `jsyntaxpane/completion/<lang>.keywords.txt` (one per line); quiet after `.` |
 | `JavaReflectionCompletionProvider` | after `Foo.` or `var.`: members found by reflection; methods insert `name(#{p:Type arg0}, ...)` |
-| `JavaAbbreviationProvider` | Java snippets (`psvm`, `sout`, `fori`, `fore`, ...) |
-| `AbbreviationCompletionProvider` (core) | snippets from a properties file, used by the other languages |
+| Grammar abbreviations | snippets from each language's `.syntax` header (`psvm`, `sout`, `fori`, ...) |
+| `AbbreviationCompletionProvider` (core) | programmatically supplied snippets or snippets from a properties file |
 
-Languages with keywords + snippets: Java, Groovy, Python, JavaScript, TypeScript, Go, Rust, Kotlin, Scala, C, C++, Bash, Ruby,
-SQL, Clojure, DOS batch (Lua through its config). To replace them: `CompletionProviders.clear(type)`; or copy
-`ExampleCompletions` as a starting point.
+Keywords and reflection examples are registered by `initKit()` through `ExampleCompletions`; Lua's keyword list
+comes from its grammar. Snippets are declared in the `.syntax` files, including Lua, XML, XHTML, Markdown, YAML,
+TOML and JSON. To replace registered providers: `CompletionProviders.clear(type)`.
 
 ## Snippets and abbreviations
 
@@ -102,11 +102,19 @@ Template syntax (used by abbreviations, snippet completions, and `ActionUtils.in
 | `#{p:}` | empty tab-stop |
 | same default text twice | the stops mirror each other while you type (`for (int #{p:i} = 0; #{p:i} < n; #{p:i}++)`) |
 | `#{selection}` | the selected text (removed if none) |
-| `\n` | new line (in a properties file); following lines get the indentation of the current one |
+| `\n` | new line (in a `.syntax` or properties file); following lines get the indentation of the current one |
 
 **Abbreviations**: type the abbreviation, press Tab, and it expands (also listed on F8, where Enter inserts the
 selected one, and in the completion popup). Any registered provider that also implements `AbbreviationProvider`
-(`Map<String,String> abbreviations()`) contributes. Easiest:
+(`Map<String,String> abbreviations()`) contributes. Add entries directly to a grammar header:
+
+```
+abbreviations:
+  pr "print(#{p:})"
+  def "def #{p:name}(#{p:args}):\n    #{p:pass}"
+```
+
+Or register your own provider:
 
 ```java
 AbbreviationCompletionProvider abbs = new AbbreviationCompletionProvider();

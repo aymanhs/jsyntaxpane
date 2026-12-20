@@ -15,11 +15,11 @@ That's the whole integration. Everything below is optional.
 
 Requires Java 21 or later.
 
-Download `jsyntaxpane-3.1.0.jar` from the
+Download the JAR from the
 [Releases page](https://github.com/aymanhs/jsyntaxpane/releases) and add it to
 your classpath or module path. It has no required dependencies. The release also
 has `jsyntaxpane-demo.zip`: the JAR plus FlatLaf, to run the `SyntaxTester` demo
-with `java -jar jsyntaxpane-3.1.0.jar`.
+with `java -jar` and the included JAR.
 
 Maven Central publishing is pending namespace verification. Until then, use
 the release JAR, or install it into your local repository from a checkout with
@@ -29,7 +29,7 @@ the release JAR, or install it into your local repository from a checkout with
 <dependency>
   <groupId>io.github.aymanhs</groupId>
   <artifactId>jsyntaxpane</artifactId>
-  <version>3.1.0</version>
+  <version>3.1.1</version>
 </dependency>
 ```
 
@@ -57,7 +57,8 @@ type offers it on Ctrl+Space (and after `.` in Java). Keywords, snippets
 registered by `initKit()`; replace or extend them with `CompletionProviders`.
 
 Snippets and abbreviations (`psvm`, `fori`, ...) use `#{p:default}` tab-stops and expand with Tab, F8 or the
-popup. Everything is documented, with copy-paste examples, in the **[guide](docs/GUIDE.md)**.
+popup. Add or edit them in each language's `.syntax` file. Everything is documented, with copy-paste examples,
+in the **[guide](docs/GUIDE.md)**.
 
 For a folder-and-tabs editor, use the ready-made component:
 
@@ -506,7 +507,7 @@ existing editors and dialogs do not update when the locale changes.
 To try a language in the tester, for example:
 
 ```sh
-java -Duser.language=fr -jar target/jsyntaxpane-3.1.0.jar
+java -Duser.language=fr -jar target/jsyntaxpane-3.1.1.jar
 ```
 
 Translations use `src/main/resources/jsyntaxpane/Bundle_<language>.properties`

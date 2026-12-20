@@ -1,6 +1,10 @@
 # DOS/Windows batch files. Commands are case-insensitive. The text of echo is a string.
 language "DOS Batch"
 type text/dosbatch
+abbreviations:
+  hdr "@echo off\nsetlocal enabledelayedexpansion\n#{p:}"
+  ife "if #{p:condition} (\n    #{p:}\n) else (\n)"
+  fore "for %%#{p:i} in (#{p:items}) do (\n    #{p:}\n)"
 comment "rem"
 action toggle-comments:
   key control NUMBER_SIGN

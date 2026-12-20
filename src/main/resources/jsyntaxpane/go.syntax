@@ -1,6 +1,20 @@
 # Go.
 language "Go"
 type text/go
+abbreviations:
+  main "func main() {\n    #{p:}\n}"
+  fn "func #{p:name}(#{p:args}) #{p:error} {\n    #{p:}\n}"
+  iferr "if err != nil {\n    return #{p:err}\n}"
+  fori "for #{p:i} := 0; #{p:i} < #{p:n}; #{p:i}++ {\n    #{p:}\n}"
+  forr "for #{p:_}, #{p:v} := range #{p:items} {\n    #{p:}\n}"
+  ife "if #{p:condition} {\n    #{p:}\n} else {\n}"
+  sw "switch #{p:expr} {\ncase #{p:value}:\n    #{p:}\ndefault:\n}"
+  st "type #{p:Name} struct {\n    #{p:}\n}"
+  intf "type #{p:Name} interface {\n    #{p:}\n}"
+  pl "fmt.Println(#{p:})"
+  pf "fmt.Printf(\"#{p:%v}\\n\", #{p:})"
+  go "go func() {\n    #{p:}\n}()"
+  df "defer #{p:}"
 comment "//"
 dedent
 outline braces:

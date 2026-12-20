@@ -1,6 +1,14 @@
 # Lua 5.x. Long brackets ([[ ]], [==[ ]==]) work for strings and comments; the level is remembered.
 language "Lua"
 type text/lua
+abbreviations:
+  fn "local function #{p:name}(#{p:args})\n    #{p:}\nend"
+  iff "if #{p:condition} then\n    #{p:}\nend"
+  ife "if #{p:condition} then\n    #{p:}\nelse\n    #{p:}\nend"
+  fori "for #{p:i} = 1, #{p:n} do\n    #{p:}\nend"
+  fore "for #{p:key}, #{p:value} in pairs(#{p:items}) do\n    #{p:}\nend"
+  wh "while #{p:condition} do\n    #{p:}\nend"
+  pr "print(#{p:})"
 comment "--"
 dedent
 completions res:jsyntaxpane/lua-completions.txt

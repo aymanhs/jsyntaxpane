@@ -3,6 +3,16 @@
 # a space-then-no-space form (puts /x/) still counts.
 language "Ruby"
 type text/ruby
+abbreviations:
+  def "def #{p:name}(#{p:args})\n  #{p:}\nend"
+  cl "class #{p:Name}\n  def initialize(#{p:})\n    #{p:}\n  end\nend"
+  mod "module #{p:Name}\n  #{p:}\nend"
+  ife "if #{p:condition}\n  #{p:}\nelse\n  \nend"
+  each "#{p:items}.each do |#{p:item}|\n  #{p:}\nend"
+  map "#{p:items}.map { |#{p:x}| #{p:} }"
+  case "case #{p:expr}\nwhen #{p:value}\n  #{p:}\nelse\nend"
+  beg "begin\n  #{p:}\nrescue #{p:StandardError} => e\n  raise\nend"
+  attr "attr_accessor :#{p:name}"
 comment "#"
 action toggle-comments:
   key control NUMBER_SIGN

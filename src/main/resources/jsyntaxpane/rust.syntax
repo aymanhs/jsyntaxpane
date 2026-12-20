@@ -2,6 +2,21 @@
 # forms (raw strings, r#ident, macros, suffixed numbers) come before what they start with.
 language "Rust"
 type text/rust
+abbreviations:
+  main "fn main() {\n    #{p:}\n}"
+  fn "fn #{p:name}(#{p:args}) -> #{p:()} {\n    #{p:}\n}"
+  pl "println!(\"#{p:{}}\", #{p:});"
+  ife "if #{p:condition} {\n    #{p:}\n} else {\n}"
+  iflet "if let Some(#{p:x}) = #{p:opt} {\n    #{p:}\n}"
+  fori "for #{p:i} in 0..#{p:n} {\n    #{p:}\n}"
+  fore "for #{p:item} in #{p:items} {\n    #{p:}\n}"
+  mat "match #{p:expr} {\n    #{p:pattern} => #{p:},\n    _ => {}\n}"
+  st "struct #{p:Name} {\n    #{p:}\n}"
+  im "impl #{p:Name} {\n    #{p:}\n}"
+  en "enum #{p:Name} {\n    #{p:}\n}"
+  tr "trait #{p:Name} {\n    #{p:}\n}"
+  tst "#[test]\nfn #{p:name}() {\n    #{p:}\n}"
+  der "#[derive(Debug, Clone)]"
 comment "//"
 autoclose "()" "[]" "\"\""
 dedent

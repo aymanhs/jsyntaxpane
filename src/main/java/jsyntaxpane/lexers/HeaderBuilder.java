@@ -40,6 +40,8 @@ final class HeaderBuilder {
     private jsyntaxpane.fold.FoldSpec fold;
     private boolean pendingOutline;
     private final Map<String, String> config = new LinkedHashMap<>();
+    private final Map<String, String> abbreviations = new LinkedHashMap<>();
+    private boolean hasAbbreviations;
 
     /** The open block, or null. */
     private Block block;
@@ -70,7 +72,7 @@ final class HeaderBuilder {
     boolean directive(Cursor c, boolean inStates) {
         String keyword = null;
         for (String candidate : List.of("language", "extends", "type", "comment", "autoclose", "dedent", "semicolon",
-                "mark", "completions", "outline", "blocks", "fold", "action", "popup", "config")) {
+                "mark", "completions", "abbreviations", "outline", "blocks", "fold", "action", "popup", "config")) {
             if (c.take(candidate)) {
                 keyword = candidate;
                 break;
@@ -156,6 +158,22 @@ final class HeaderBuilder {
                 }
                 c.end();
             }
+            case "abbreviations" -> {
+                if (hasAbbreviations) {
+                    throw new IllegalArgumentException("Duplicate abbreviations");
+                }
+                c.require(":");
+                c.end();
+                hasAbbreviations = true;
+                block = (indent, entry, raw) -> {
+                    String name = entry.word();
+                    String template = entry.quoted();
+                    entry.end();
+                    if (abbreviations.putIfAbsent(name, template) != null) {
+                        throw new IllegalArgumentException("Duplicate abbreviation: " + name);
+                    }
+                };
+            }
             case "outline" -> {
                 if (pendingOutline) {
                     throw new IllegalArgumentException("Duplicate outline");
@@ -236,7 +254,7 @@ final class HeaderBuilder {
 
     Header build() {
         return new Header(language, extendsName, types, comment, autoclose, dedent, semicolon, mark, completions,
-                actions, popup, outline, blocks, fold, config);
+                actions, popup, outline, blocks, fold, config, abbreviations);
     }
 
     /** The lines of a {@code fold} block: braces, brackets, comments, outline, indent, imports words... */

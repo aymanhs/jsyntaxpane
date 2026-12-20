@@ -15,7 +15,6 @@ package jsyntaxpane.completion;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import jsyntaxpane.AbbreviationCompletionProvider;
 import jsyntaxpane.CompletionProviders;
 
 /**
@@ -23,8 +22,6 @@ import jsyntaxpane.CompletionProviders;
  * <ul>
  *   <li>keywords (and common library names) for the bundled languages, from
  *       {@code jsyntaxpane/completion/<lang>.keywords.txt}</li>
- *   <li>abbreviations / snippets, from {@code jsyntaxpane/completion/<lang>.abbreviations.properties}
- *       (Java and Groovy: {@link JavaAbbreviationProvider})</li>
  *   <li>member completion by reflection for Java and Groovy</li>
  * </ul>
  * They are ordinary providers in the {@link CompletionProviders} registry: an application can add its own, or
@@ -48,7 +45,6 @@ public final class ExampleCompletions {
 
         for (String type : new String[] {"text/java", "text/groovy"}) {
             CompletionProviders.register(type, new JavaReflectionCompletionProvider());
-            CompletionProviders.register(type, new JavaAbbreviationProvider());
             addKeywords(type, type.substring(5));
         }
 
@@ -60,14 +56,7 @@ public final class ExampleCompletions {
         }
         others.put("text/javascript", "javascript");
         others.put("text/js", "javascript");
-        others.forEach((type, lang) -> {
-            addKeywords(type, lang);
-            AbbreviationCompletionProvider abbs = new AbbreviationCompletionProvider();
-            abbs.setAbbreviationsURL(RESOURCES + lang + ".abbreviations");
-            if (!abbs.abbreviations().isEmpty()) {
-                CompletionProviders.register(type, abbs);
-            }
-        });
+        others.forEach(ExampleCompletions::addKeywords);
     }
 
     private static void addKeywords(String type, String lang) {

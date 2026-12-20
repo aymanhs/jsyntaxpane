@@ -69,6 +69,17 @@ public class GrammarHeaderTest {
         assertError("Line 1: Expected a content type", "type mine\n");
         assertError("Line 1: Empty comment delimiter", "comment \" \"\n");
         assertError("Line 4: 'comment' belongs in the header", STATES + "\ncomment \"#\"\n");
+        assertError("Line 3: Duplicate abbreviation: hi", "abbreviations:\n  hi \"one\"\n  hi \"two\"\n");
+        assertError("Line 2: Invalid string escape", "abbreviations:\n  hi \"bad\\q\"\n");
+        assertError("Line 2: Duplicate abbreviations", "abbreviations:\nabbreviations:\n");
+    }
+
+    @Test
+    public void abbreviationsAcceptEscapedTemplatesAndSymbolKeys() throws IOException {
+        Header h = header("abbreviations:\n  /** \"/**\\n * #{p:}\\n */\"\n  quote \"\\\\\\\"x\\\\\\\"\"\n");
+        assertEquals("/**\n * #{p:}\n */", h.abbreviations().get("/**"));
+        assertEquals("\\\"x\\\"", h.abbreviations().get("quote"));
+        assertThrows(UnsupportedOperationException.class, () -> h.abbreviations().put("x", "y"));
     }
 
     private static void assertError(String message, String text) {

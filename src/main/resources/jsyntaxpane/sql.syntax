@@ -1,6 +1,15 @@
 # SQL (keywords are case-insensitive). Reserved words come from the former JFlex lexer.
 language "SQL"
 type text/sql
+abbreviations:
+  sel "SELECT #{p:*}\nFROM #{p:table}\nWHERE #{p:condition};"
+  ins "INSERT INTO #{p:table} (#{p:columns})\nVALUES (#{p:values});"
+  upd "UPDATE #{p:table}\nSET #{p:column} = #{p:value}\nWHERE #{p:condition};"
+  del "DELETE FROM #{p:table}\nWHERE #{p:condition};"
+  crt "CREATE TABLE #{p:name} (\n    id INTEGER PRIMARY KEY,\n    #{p:}\n);"
+  jn "JOIN #{p:table} ON #{p:a.id} = #{p:b.id}"
+  cte "WITH #{p:name} AS (\n    #{p:}\n)\nSELECT * FROM #{p:name};"
+  gb "GROUP BY #{p:column}\nHAVING #{p:COUNT(*) > 1}"
 comment "--"
 identchars "$"
 outline flat ignorecase:

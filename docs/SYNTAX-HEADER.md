@@ -7,7 +7,7 @@ header. Status: implemented. All bundled grammars use it; the per-language `conf
 
 ## Rules
 
-- One directive per line, `keyword args`, before the first `state`. Blocks (`action`, `popup`, `config`) are
+- One directive per line, `keyword args`, before the first `state`. Blocks (`abbreviations`, `action`, `popup`, `config`) are
   `keyword ...:` followed by indented lines, like `state`.
 - Only the main grammar's header applies. Headers of `import`ed grammars are ignored (as `identchars` is today
   for kit purposes).
@@ -43,6 +43,7 @@ one more `Configuration` layer. No action or kit machinery changes. Layer order,
 | `mark IDENTIFIER TYPE TYPE2` | highlight other occurrences of the caret token, for these kinds | `Components` + `TokenMarker.TokenTypes` (java) |
 | `completions res:path` or `completions https://...` | keyword list for `KeywordCompletionProvider` | `Completion.Providers` + `ItemsURL` (lua) |
 | `completions class com.x.Provider` | explicit provider class, overrides autodetect | `Completion.Providers` |
+| `abbreviations:` block | abbreviations and snippet templates offered by Tab, F8 and completion | separate abbreviation files |
 
 Examples with lines like `comment "//"` expand as the table says. `comment` and `semicolon` are shorthand for
 `action` blocks and take part in the popup like any other action.
@@ -52,6 +53,20 @@ Examples with lines like `comment "//"` expand as the table says. `comment` and 
 If `completions` is absent, the kit looks for a provider by name: `jsyntaxpane.completion.<Language>CompletionProvider`
 (`language` with spaces removed), then a provider already registered in `CompletionProviders` for one of the
 `type`s. First hit wins. The `completions` directive overrides both.
+
+## abbreviations block
+
+```
+abbreviations:
+  pr "print(#{p:})"
+  def "def #{p:name}(#{p:args}):\n    #{p:pass}"
+```
+
+Each line has an abbreviation followed by a quoted template. Use `\n`, `\t`, `\"` and `\\` for newlines,
+tabs, quotes and backslashes; `#{p:default}` marks an editable tab stop. Duplicate names are errors.
+The grammar's content types and aliases use these snippets automatically. `extends` inherits kit configuration,
+not abbreviations; declare the abbreviations each grammar needs. Imported grammar headers are ignored.
+Registered `AbbreviationProvider`s remain supported and can override a grammar abbreviation.
 
 ## action block
 

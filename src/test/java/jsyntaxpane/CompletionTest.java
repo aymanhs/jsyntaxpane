@@ -1,5 +1,6 @@
 package jsyntaxpane;
 
+import java.io.StringReader;
 import java.util.List;
 import javax.swing.JEditorPane;
 import javax.swing.SwingUtilities;
@@ -8,6 +9,7 @@ import jsyntaxpane.actions.CompletionAction;
 import jsyntaxpane.completion.ExampleCompletions;
 import jsyntaxpane.completion.JavaReflectionCompletionProvider;
 import jsyntaxpane.completion.KeywordCompletionProvider;
+import jsyntaxpane.lexers.RuleLexer;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -83,10 +85,11 @@ public class CompletionTest {
             JEditorPane lua = new JEditorPane();
             lua.setContentType("text/lua");
             List<CompletionProvider> providers = CompletionProviders.forContentType("text/lua");
-            assertEquals(1, providers.size());
-            KeywordCompletionProvider kw = (KeywordCompletionProvider) providers.get(0);
+            KeywordCompletionProvider kw = providers.stream().filter(KeywordCompletionProvider.class::isInstance)
+                    .map(KeywordCompletionProvider.class::cast).findFirst().orElseThrow();
             assertFalse(kw.isEmpty(), "ItemsURL applied from Completion.Provider.* config");
-            assertTrue(CompletionProviders.forContentType("text/yaml").isEmpty());
+            assertTrue(CompletionProviders.abbreviations("text/lua").containsKey("fn"));
+            assertTrue(CompletionProviders.forContentType("text/plain").isEmpty());
         });
     }
 
@@ -170,11 +173,100 @@ public class CompletionTest {
                 assertTrue(e.getText().startsWith("zzRegisteredOnly"));
                 JEditorPane other = editor("zzR", 3);
                 other.setContentType("text/yaml");
-                assertTrue(CompletionProviders.forContentType("text/yaml").isEmpty());
+                assertFalse(CompletionProviders.forContentType("text/yaml").contains(p));
             } finally {
                 CompletionProviders.unregister("text/java", p);
             }
             assertFalse(CompletionProviders.forContentType("TEXT/java").contains(p));
         });
     }
+
+    @Test
+    public void grammarAbbreviationsWorkForAliasesAndCanBeReplaced() throws Exception {
+        RuleLexer.Definition first = RuleLexer.read(new StringReader("""
+                language "Abbreviation Test"
+                type text/abb-alias
+                abbreviations:
+                  zq "hello #{p:name}\\nnext"
+                state CODE:
+                  otherwise -> skip
+                """));
+        RuleLexer.Definition second = RuleLexer.read(new StringReader("""
+                abbreviations:
+                  other "replacement"
+                state CODE:
+                  otherwise -> skip
+                """));
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            DefaultSyntaxKit.registerSyntax("text/abb-test", "abb-test", first);
+            try {
+                assertEquals("hello #{p:name}\nnext", CompletionProviders.abbreviations("text/abb-alias").get("zq"));
+                JEditorPane editor = new JEditorPane();
+                editor.setContentType("text/abb-test");
+                editor.setText("zq");
+                editor.setCaretPosition(2);
+                editor.getActionMap().get("indent").actionPerformed(new java.awt.event.ActionEvent(editor, 0, ""));
+                assertEquals("hello name\nnext\n", editor.getText());
+                editor.setText("zq");
+                editor.setCaretPosition(2);
+                new CompletionAction().actionPerformed(editor, (SyntaxDocument) editor.getDocument(), 2, null);
+                assertEquals("hello name\nnext\n", editor.getText());
+
+                AbbreviationCompletionProvider custom = new AbbreviationCompletionProvider().add("other", "override");
+                CompletionProviders.register("text/abb-test", custom);
+                try {
+                    DefaultSyntaxKit.registerSyntax("text/abb-test", "abb-test", second);
+                    assertFalse(CompletionProviders.abbreviations("text/abb-test").containsKey("zq"));
+                    assertEquals("override", CompletionProviders.abbreviations("text/abb-test").get("other"));
+                } finally {
+                    CompletionProviders.unregister("text/abb-test", custom);
+                }
+                assertEquals("replacement", CompletionProviders.abbreviations("text/abb-test").get("other"));
+                CompletionProviders.clear("text/abb-test");
+                assertTrue(CompletionProviders.abbreviations("text/abb-test").isEmpty());
+            } finally {
+                CompletionProviders.clear("text/abb-test");
+                CompletionProviders.clear("text/abb-alias");
+            }
+        });
+    }
+
+    @Test
+    public void inMemoryGrammarUsesItsOwnAbbreviationsWithoutReplacingTheRegistry() throws Exception {
+        RuleLexer.Definition definition = RuleLexer.read(new StringReader("""
+                abbreviations:
+                  zq "local"
+                state CODE:
+                  otherwise -> skip
+                """));
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            DefaultSyntaxKit kit = new DefaultSyntaxKit("java", definition);
+            assertFalse(kit.getAbbreviations().containsKey("psvm"));
+            assertTrue(CompletionProviders.abbreviations("text/java").containsKey("psvm"));
+            JEditorPane editor = new JEditorPane();
+            editor.setEditorKit(kit);
+            editor.setText("zq");
+            editor.setCaretPosition(2);
+            new CompletionAction().actionPerformed(editor, (SyntaxDocument) editor.getDocument(), 2, null);
+            assertEquals("local", editor.getText());
+            assertFalse(CompletionProviders.abbreviations("text/java").containsKey("zq"));
+        });
+    }
+
+    @Test
+    public void newGrammarAbbreviationsAndAliasesAreAvailable() {
+        DefaultSyntaxKit.initKit();
+        for (String type : List.of("lua", "xml", "xhtml", "markdown", "yaml", "toml", "json", "properties",
+                "xpath", "syntax")) {
+            assertFalse(CompletionProviders.abbreviations("text/" + type).isEmpty(), type);
+        }
+        assertEquals(CompletionProviders.abbreviations("text/javascript"), CompletionProviders.abbreviations("text/js"));
+        assertEquals("public ", CompletionProviders.abbreviations("text/java").get("pu"));
+        assertEquals("if __name__ == \"__main__\":\n    #{p:main()}",
+                CompletionProviders.abbreviations("text/python").get("main"));
+        assertEquals("printf(\"#{p:%d}\\n\", #{p:});", CompletionProviders.abbreviations("text/c").get("pf"));
+    }
+
 }

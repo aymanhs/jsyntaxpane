@@ -30,15 +30,16 @@ import jsyntaxpane.util.ReflectUtils;
 public final class CompletionProviders {
 
     private static final Map<String, List<CompletionProvider>> BY_TYPE = new ConcurrentHashMap<>();
+    private static final Map<String, AbbreviationCompletionProvider> GRAMMAR_ABBREVIATIONS = new HashMap<>();
 
     private CompletionProviders() {
     }
 
-    public static void register(String contentType, CompletionProvider provider) {
+    public static synchronized void register(String contentType, CompletionProvider provider) {
         BY_TYPE.computeIfAbsent(key(contentType), k -> new CopyOnWriteArrayList<>()).add(provider);
     }
 
-    public static void unregister(String contentType, CompletionProvider provider) {
+    public static synchronized void unregister(String contentType, CompletionProvider provider) {
         List<CompletionProvider> l = BY_TYPE.get(key(contentType));
         if (l != null) {
             l.remove(provider);
@@ -46,7 +47,7 @@ public final class CompletionProviders {
     }
 
     /** Removes every provider registered for the content type, including the bundled examples. */
-    public static void clear(String contentType) {
+    public static synchronized void clear(String contentType) {
         BY_TYPE.remove(key(contentType));
     }
 
@@ -58,13 +59,41 @@ public final class CompletionProviders {
 
     /** Abbreviations of all registered providers of the content type that implement {@link AbbreviationProvider}. */
     public static Map<String, String> abbreviations(String contentType) {
+        return abbreviations(forContentType(contentType));
+    }
+
+    static Map<String, String> abbreviations(List<CompletionProvider> providers) {
         Map<String, String> all = new HashMap<>();
-        for (CompletionProvider p : forContentType(contentType)) {
+        for (CompletionProvider p : providers) {
             if (p instanceof AbbreviationProvider ap) {
                 all.putAll(ap.abbreviations());
             }
         }
         return all;
+    }
+
+    static synchronized List<CompletionProvider> withoutGrammarAbbreviations(String contentType) {
+        AbbreviationCompletionProvider grammar = GRAMMAR_ABBREVIATIONS.get(key(contentType));
+        return forContentType(contentType).stream().filter(provider -> provider != grammar).toList();
+    }
+
+    static synchronized void registerGrammarAbbreviations(String contentType, Map<String, String> abbreviations) {
+        String type = key(contentType);
+        AbbreviationCompletionProvider previous = GRAMMAR_ABBREVIATIONS.remove(type);
+        List<CompletionProvider> providers = BY_TYPE.get(type);
+        int index = previous == null || providers == null ? -1 : providers.indexOf(previous);
+        if (!abbreviations.isEmpty()) {
+            AbbreviationCompletionProvider provider = new AbbreviationCompletionProvider();
+            abbreviations.forEach(provider::add);
+            GRAMMAR_ABBREVIATIONS.put(type, provider);
+            if (index >= 0) {
+                providers.set(index, provider);
+            } else {
+                register(type, provider);
+            }
+        } else if (index >= 0) {
+            providers.remove(index);
+        }
     }
 
     /**

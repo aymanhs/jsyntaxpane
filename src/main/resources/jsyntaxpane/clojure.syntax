@@ -1,6 +1,11 @@
 # Clojure. ; comments, #_ discards, #"regex", :keywords, \characters, maps/sets/vectors.
 language "Clojure"
 type text/clojure
+abbreviations:
+  defn "(defn #{p:name} [#{p:args}]\n  #{p:})"
+  let "(let [#{p:x} #{p:value}]\n  #{p:})"
+  ns "(ns #{p:name}\n  (:require [#{p:lib} :as #{p:l}]))"
+  cond "(cond\n  #{p:test} #{p:expr}\n  :else #{p:default})"
 comment ";"
 autoclose "()" "[]" "\"\""
 initial CODE

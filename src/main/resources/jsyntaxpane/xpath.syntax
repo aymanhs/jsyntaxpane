@@ -2,6 +2,10 @@
 # value, so elements with those names still work as path steps.
 language "XPath"
 type text/xpath
+abbreviations:
+  desc "//#{p:element}"
+  attr "@#{p:attribute}"
+  pred "#{p:element}[@#{p:attribute}='#{p:value}']"
 popup:
   @default-edit
   -

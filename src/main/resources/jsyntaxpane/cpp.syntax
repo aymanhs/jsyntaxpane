@@ -3,6 +3,19 @@
 language "Cpp"
 extends c
 type text/cpp
+abbreviations:
+  main "int main(int argc, char *argv[]) {\n    #{p:}\n    return 0;\n}"
+  inc "#include <#{p:iostream}>"
+  incl "#include \"#{p:file.h}\""
+  fori "for (int #{p:i} = 0; #{p:i} < #{p:n}; ++#{p:i}) {\n    #{p:}\n}"
+  fore "for (const auto& #{p:item} : #{p:items}) {\n    #{p:}\n}"
+  ife "if (#{p:condition}) {\n    #{p:}\n} else {\n}"
+  cl "class #{p:Name} {\npublic:\n    #{p:}\nprivate:\n};"
+  st "struct #{p:Name} {\n    #{p:}\n};"
+  ns "namespace #{p:name} {\n#{p:}\n}"
+  tpl "template <typename #{p:T}>"
+  cout "std::cout << #{p:} << std::endl;"
+  once "#pragma once"
 identchars "$"
 outline braces:
   class       keyword class  when /[ \t]+[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*[ \t]*(?:\{|:|<|final|\r|\n|$)/

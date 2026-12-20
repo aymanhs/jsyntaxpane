@@ -733,6 +733,8 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		JEditorPane.registerEditorKitForContentType(type, jsyntaxpane.syntaxkits.GrammarKit.class.getName(),
 			new TypeLoader(type, syntaxName, definition));
 		CONTENT_TYPES.add(type);
+		RuleLexer.Definition grammar = definition != null ? definition : RuleLexer.bundled(syntaxName);
+		CompletionProviders.registerGrammarAbbreviations(type, grammar.header().abbreviations());
 	}
 
 	/** Registers the {@code type}s a grammar's header declares, except those that already have a kit. */
@@ -947,12 +949,24 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		}
 	}
 
-	/**
-	 * Abbreviations for this kit's content type, from the registered providers that implement
-	 * {@link AbbreviationProvider}.
-	 */
+	/** Completion providers for this kit, including a locally supplied grammar's abbreviations. */
+	public List<CompletionProvider> getCompletionProviders() {
+		if (ownConfig == null) {
+			return CompletionProviders.forContentType(getContentType());
+		}
+		List<CompletionProvider> providers = new ArrayList<>();
+		if (!definition.header().abbreviations().isEmpty()) {
+			AbbreviationCompletionProvider local = new AbbreviationCompletionProvider();
+			definition.header().abbreviations().forEach(local::add);
+			providers.add(local);
+		}
+		providers.addAll(CompletionProviders.withoutGrammarAbbreviations(getContentType()));
+		return providers;
+	}
+
+	/** Abbreviations for this kit from its completion providers. */
 	public Map<String, String> getAbbreviations() {
-		return CompletionProviders.abbreviations(getContentType());
+		return CompletionProviders.abbreviations(getCompletionProviders());
 	}
 
 	private static void loadConfig(Configuration conf, Class<? extends EditorKit> kit) {

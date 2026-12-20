@@ -1,6 +1,10 @@
 # JSON. An object key (a string followed by a colon) is a TYPE, other strings are STRING.
 language "JSON"
 type text/json
+abbreviations:
+  obj "{\n    \"#{p:key}\": #{p:value}\n}"
+  arr "[\n    #{p:value}\n]"
+  kv "\"#{p:key}\": \"#{p:value}\""
 autoclose "[]" "\"\""
 dedent
 action toggle-comments:

@@ -1,6 +1,10 @@
 # TOML.
 language "TOML"
 type text/toml
+abbreviations:
+  kv "#{p:key} = \"#{p:value}\""
+  table "[#{p:section}]\n#{p:key} = \"#{p:value}\""
+  array "#{p:key} = [#{p:}]"
 comment "#"
 outline flat:
   section     token TYPE2 /^[ \t]*\[+[ \t]*([^\]]*?)[ \t]*\]+/

@@ -2,6 +2,10 @@
 # opened it, so each indented line runs in LINE with its indentation as argument.
 language "YAML"
 type text/yaml
+abbreviations:
+  kv "#{p:key}: #{p:value}"
+  list "#{p:key}:\n  - #{p:item}"
+  obj "#{p:key}:\n  #{p:nested}: #{p:value}"
 comment "#"
 action toggle-comments:
   key control NUMBER_SIGN

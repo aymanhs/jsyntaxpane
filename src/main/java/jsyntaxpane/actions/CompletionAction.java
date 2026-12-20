@@ -30,6 +30,7 @@ import jsyntaxpane.Completion;
 import jsyntaxpane.CompletionContext;
 import jsyntaxpane.CompletionProvider;
 import jsyntaxpane.CompletionProviders;
+import jsyntaxpane.DefaultSyntaxKit;
 import jsyntaxpane.SyntaxDocument;
 import jsyntaxpane.actions.gui.CompletionPopup;
 import jsyntaxpane.util.Configuration;
@@ -91,7 +92,11 @@ public class CompletionAction extends DefaultSyntaxAction {
 
     /** The providers to ask: those registered for the editor's content type. */
     protected List<CompletionProvider> providersFor(JTextComponent target) {
-        return target instanceof JEditorPane pane ? CompletionProviders.forContentType(pane.getContentType()) : List.of();
+        if (target instanceof JEditorPane pane) {
+            return pane.getEditorKit() instanceof DefaultSyntaxKit kit
+                    ? kit.getCompletionProviders() : CompletionProviders.forContentType(pane.getContentType());
+        }
+        return List.of();
     }
 
     @Override
