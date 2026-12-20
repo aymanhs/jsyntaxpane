@@ -607,9 +607,8 @@ public final class RuleLexer extends LineLexer {
     }
 
     @Override
-    public jsyntaxpane.outline.OutlineStrategy outlineStrategy() {
-        jsyntaxpane.outline.OutlineStrategy strategy = definition.header().outline();
-        return strategy == null ? jsyntaxpane.outline.OutlineStrategy.NONE : strategy;
+    public jsyntaxpane.outline.OutlineSpec outline() {
+        return definition.header().outline();
     }
 
     @Override

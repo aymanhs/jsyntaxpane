@@ -52,17 +52,12 @@ public class OutlineTest {
     }
 
     @Test
-    public void kindsRoundTripThroughFlags() {
+    public void kindsParseTheirGrammarNames() {
         for (OutlineKind kind : OutlineKind.values()) {
-            assertEquals(kind, OutlineKind.of(kind.flags()), kind.name());
             assertEquals(kind, OutlineKind.parse(kind.grammarName()));
-            Token token = new Token(TokenType.IDENTIFIER, 0, 1, (byte) 0, (short) 0, kind.flags());
-            assertEquals(kind, token.outlineKind());
         }
-        assertNull(new Token(TokenType.IDENTIFIER, 0, 1).outlineKind());
-        // a plain symbol hint is not an outline entry
-        assertNull(OutlineKind.of((byte) (Token.SYMBOL_DEFINITION | Token.SYMBOL_FUNCTION)));
-        assertTrue(OutlineKind.CLASS.container() && !OutlineKind.METHOD.container());
+        assertEquals(OutlineKind.ENUM_CONSTANT, OutlineKind.parse("enum-constant"));
+        assertTrue(OutlineKind.CLASS.container() && !OutlineKind.METHOD.container() && OutlineKind.METHOD.function());
     }
 
     @Test
@@ -221,27 +216,19 @@ public class OutlineTest {
 
     // --- the other strategies, with small grammars of their own ---
 
-    private static final String TOKENS = """
-            initial CODE
-            kind "h1" = 1
-            kind "h2" = 2
-            kind "h3" = 3
-            kind "m1" = 4
-            kind "m2" = 5
-            kind "m3" = 6
-            state CODE:
-              /[ \\t]+/ -> skip
-            """;
-
     @Test
     public void indentStrategy() throws Exception {
-        RuleLexer.Definition python = RuleLexer.read(new StringReader("outline indent\n" + TOKENS + """
-              /(?:def|class)(?=[ \\t])/ -> KEYWORD
-              /[A-Za-z_]\\w*/ -> IDENTIFIER, outline function, after KEYWORD
-              /[A-Za-z_]\\w*/ -> IDENTIFIER
-              otherwise -> skip
-            """));
-        // names after def/class both get "function": a function directly in a container becomes a method
+        RuleLexer.Definition python = RuleLexer.read(new StringReader("""
+                outline indent:
+                  function keyword def class
+                initial CODE
+                state CODE:
+                  /[ \\t]+/ -> skip
+                  /(?:def|class)(?=[ \\t])/ -> KEYWORD
+                  /[A-Za-z_]\\w*/ -> IDENTIFIER
+                  otherwise -> skip
+                """));
+        // a function directly in a container is a method
         assertEquals("""
                 function top
                   function inner
@@ -257,15 +244,14 @@ public class OutlineTest {
 
     @Test
     public void levelsStrategy() throws Exception {
-        RuleLexer.Definition markdown = RuleLexer.read(new StringReader("outline levels\n" + TOKENS + """
-              /^#(?= )/ -> KEYWORD, kind "m1"
-              /^##(?= )/ -> KEYWORD, kind "m2"
-              /^###(?= )/ -> KEYWORD, kind "m3"
-              /[^\\n]+/ -> IDENTIFIER, kind "h1", outline heading, after kind "m1"
-              /[^\\n]+/ -> IDENTIFIER, kind "h2", outline heading, after kind "m2"
-              /[^\\n]+/ -> IDENTIFIER, kind "h3", outline heading, after kind "m3"
-              otherwise -> skip
-            """));
+        RuleLexer.Definition markdown = RuleLexer.read(new StringReader("""
+                outline levels:
+                  heading token KEYWORD /^(#+) (.*)$/ level 1 name 2
+                initial CODE
+                state CODE:
+                  /^#+ [^\\n]*/ -> KEYWORD
+                  otherwise -> skip
+                """));
         Outline outline = doc(markdown, "# One\ntext\n## Sub\n### Deep\n## Sub2\n# Two\n").getOutline();
         assertEquals("""
                 heading One
@@ -278,27 +264,51 @@ public class OutlineTest {
     }
 
     @Test
-    public void flatStrategy() throws Exception {
-        RuleLexer.Definition grammar = RuleLexer.read(new StringReader("outline flat\n" + TOKENS + """
-              /\\w+(?=:)/ -> IDENTIFIER, outline key
-              otherwise -> skip
-            """));
-        assertEquals("key a\nkey b", render(doc(grammar, "a:\n  b:\n").getOutline()));
+    public void flatStrategyAndAfterClause() throws Exception {
+        RuleLexer.Definition grammar = RuleLexer.read(new StringReader("""
+                outline flat ignorecase:
+                  key token IDENTIFIER /\\w+/ after make
+                initial CODE
+                state CODE:
+                  /[ \\t\\n]+/ -> skip
+                  /\\w+/ -> IDENTIFIER
+                  otherwise -> skip
+                """));
+        assertEquals("key a\nkey b", render(doc(grammar, "MAKE a\nmake b\nc\n").getOutline()));
+    }
+
+    @Test
+    public void memberRulesReadStatements() throws Exception {
+        // functions need a body, so calls are not declarations; fields are not asked for
+        RuleLexer.Definition js = RuleLexer.bundled("javascript");
+        assertEquals("function f\nclass C\n  method m", render(doc(js,
+                "function f() {}\nfoo(1);\nclass C { m(a) { bar(a); } }\n").getOutline()));
     }
 
     @Test
     public void headerAndRuleErrors() {
-        assertThrows(IllegalArgumentException.class, () -> RuleLexer.read(new StringReader("outline tree\n" + TOKENS)));
-        assertThrows(IllegalArgumentException.class, () -> RuleLexer.read(new StringReader(
-                "outline flat\noutline braces\n" + TOKENS)));
-        assertThrows(IllegalArgumentException.class, () -> RuleLexer.read(new StringReader(
-                "initial CODE\nstate CODE:\n  /x/ -> IDENTIFIER, outline gadget\n")));
+        String tail = "initial CODE\nstate CODE:\n  otherwise -> skip\n";
+        assertError("Unknown outline strategy", "outline tree:\n  class keyword class\n" + tail);
+        assertError("Duplicate outline", "outline flat:\n  class keyword class\noutline braces:\n  class keyword x\n" + tail);
+        assertError("Unknown outline kind", "outline flat:\n  gadget keyword x\n" + tail);
+        assertError("The outline has no rules", "outline flat:\n" + tail);
+        assertError("Expected 'keyword' or 'token'", "outline flat:\n  class word x\n" + tail);
+        assertError("Unknown token type", "outline flat:\n  class token NOPE\n" + tail);
+        assertError("has only 0 groups", "outline flat:\n  class token IDENTIFIER /x/ name 2\n" + tail);
+        assertError("Invalid regex", "outline flat:\n  class keyword x when /(/\n" + tail);
+        assertError("only for 'outline levels'", "outline flat:\n  heading token KEYWORD /(a)/ level 1\n" + tail);
+    }
+
+    private static void assertError(String message, String grammar) {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> RuleLexer.read(new StringReader(grammar)));
+        assertTrue(ex.getMessage().contains(message), ex.getMessage());
     }
 
     @Test
-    public void bundledGrammarsDeclareTheirStrategy() throws IOException {
-        assertEquals(jsyntaxpane.outline.OutlineStrategy.BRACES, RuleLexer.bundled("java").newLexer().outlineStrategy());
-        assertEquals(jsyntaxpane.outline.OutlineStrategy.NONE, RuleLexer.bundled("plain").newLexer().outlineStrategy());
+    public void bundledGrammarsDeclareTheirOutline() throws IOException {
+        assertEquals(jsyntaxpane.outline.OutlineStrategy.BRACES, RuleLexer.bundled("java").newLexer().outline().strategy());
+        assertNull(RuleLexer.bundled("plain").newLexer().outline());
     }
 
     private static String outline(String grammar, String text) throws BadLocationException {
@@ -444,7 +454,7 @@ public class OutlineTest {
                 int main(int argc, char **argv) { printf("x"); return 0; }
                 MODULE_LICENSE("GPL");
                 """));
-        assertEquals("module ns\n  class Box\n    constructor Box\n    method get\n    struct Inner\nfunction bar", outline("cpp", """
+        assertEquals("module ns\n  class Box\n    constructor Box\n    method get\n    struct Inner\nfunction ns::Foo::bar", outline("cpp", """
                 namespace ns {
                 template <class T> class Box : public Base {
                 public:

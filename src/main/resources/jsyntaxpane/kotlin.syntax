@@ -4,16 +4,16 @@ type text/kotlin
 comment "//"
 dedent
 semicolon
-outline braces
+outline braces:
+  class       keyword class
+  interface   keyword interface
+  module      keyword object
+  function    keyword fun
+  alias       keyword typealias
 initial CODE
 
 state CODE:
   /[ \t\f]+/ -> skip
-  words "class" -> KEYWORD, outline class
-  words "interface" -> KEYWORD, outline interface
-  words "object" -> KEYWORD, outline module
-  words "fun" -> KEYWORD, outline function
-  words "typealias" -> KEYWORD, outline alias
   words "as break class continue do else false for fun if import in interface is null object package return super this throw true try typealias typeof val var when while" -> KEYWORD
   words "actual abstract annotation companion const crossinline data enum expect external final infix inline inner internal lateinit noinline open operator out override private protected public reified sealed suspend tailrec vararg" -> KEYWORD2
   words "Any Boolean Byte Char Double Float Int Long Nothing Short String UByte UInt ULong UShort Unit" -> TYPE

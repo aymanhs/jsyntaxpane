@@ -61,20 +61,17 @@ public class SyntaxTester extends javax.swing.JFrame {
 	private JButton grammarButton;
 	private GrammarPlayground playground;
 	private JButton outlineButton;
-	private OutlineViewer outlineViewer;
 
 	/** The button that opens the (preliminary) outline window of the current document. */
 	private JButton outlineButton() {
 		if (outlineButton == null) {
 			outlineButton = new JButton("Outline");
 			outlineButton.setFocusable(false);
-			outlineButton.setToolTipText("Show the declarations of this document as a tree");
+			outlineButton.setToolTipText("Dock the declarations of this document as a tree next to the editor");
 			outlineButton.addActionListener(e -> {
-				if (outlineViewer == null || !outlineViewer.isDisplayable()) {
-					outlineViewer = new OutlineViewer(jEdtTest);
+				if (jEdtTest.getEditorKit() instanceof DefaultSyntaxKit kit) {
+					kit.toggleComponent(jEdtTest, "jsyntaxpane.components.OutlineComponent");
 				}
-				outlineViewer.setVisible(true);
-				outlineViewer.toFront();
 			});
 		}
 		return outlineButton;
@@ -171,9 +168,6 @@ public class SyntaxTester extends javax.swing.JFrame {
 
 	@Override
 	public void dispose() {
-		if (outlineViewer != null) {
-			outlineViewer.dispose();
-		}
 		if (caretMonitor != null) {
 			caretMonitor.close();
 			caretMonitor = null;

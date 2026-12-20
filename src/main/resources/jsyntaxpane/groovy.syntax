@@ -7,9 +7,14 @@ config:
   Style.COMMENT = 0x666666, 2
   Style.COMMENT2 = 0x666666, 3
 identchars "$"
-outline braces
 kind "value" = 1
 kind "cont" = 2
+outline braces:
+  class       keyword class
+  interface   keyword interface
+  enum        keyword enum
+  trait       keyword trait
+  function    keyword def  when /[ \t]+[\p{L}_$][\p{L}\p{Nd}_$]*[ \t]*\(/
 initial CODE
 
 state CODE:
@@ -21,11 +26,6 @@ state BODY:
   /[ \t\f]+/ -> skip
   /^#!.*/ -> COMMENT
   words "true false null this super" -> KEYWORD, kind "value"
-  words "class" -> KEYWORD, outline class
-  words "interface" -> KEYWORD, outline interface
-  words "enum" -> KEYWORD, outline enum
-  words "trait" -> KEYWORD, outline trait
-  /def(?=[ \t]+[\p{L}_$][\p{L}\p{Nd}_$]*[ \t]*\()/ -> KEYWORD, outline function
   words "abstract as assert boolean break byte case catch char class const continue def default do double else enum extends final finally float for goto if implements import in instanceof int interface long native new package private protected public return short static strictfp switch synchronized threadsafe throw throws trait transient try var void volatile while" -> KEYWORD
   words "Boolean Byte Character Double Float Integer Object Short String Void Class Number Package StringBuffer StringBuilder CharSequence Thread BigDecimal BigInteger List Map Set Closure Script Throwable Cloneable Comparable Serializable Runnable" -> TYPE, kind "value"
   words "ArithmeticException ArrayIndexOutOfBoundsException ClassCastException ClassNotFoundException CloneNotSupportedException Exception IllegalAccessException IllegalArgumentException IllegalStateException IllegalThreadStateException IndexOutOfBoundsException InstantiationException InterruptedException NegativeArraySizeException NoSuchFieldException NoSuchMethodException NullPointerException NumberFormatException RuntimeException SecurityException StringIndexOutOfBoundsException UnsupportedOperationException" -> TYPE2, kind "value"

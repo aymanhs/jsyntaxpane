@@ -249,7 +249,7 @@ which carries the grammar.) Per-language settings are in the grammar's header
 parent (C++ extends C).
 hints. Existing constructors set both to zero. A lexer can combine the
 `Token.SYMBOL_DEFINITION`, `SYMBOL_REFERENCE`, `SYMBOL_FUNCTION`, and
-`SYMBOL_CLASS` flags; bits 4-7 hold the outline kind (below).
+`SYMBOL_CLASS` flags (bits 4-7 are free for your own use).
 These are hints, not resolved symbols. For example:
 
 ```java
@@ -265,8 +265,8 @@ uses the base style. Dark styles overlay light styles, including kind styles.
 Equality and ordering include kind but ignore the pair value and symbol hints.
 Definition navigation is not provided yet.
 
-**Outline.** A grammar can mark the names of declarations (`-> IDENTIFIER, outline class`) and declare how they
-nest (`outline braces` in the header); `SyntaxDocument.getOutline()` then returns a tree of classes, methods,
+**Outline.** A grammar header can declare how declarations are found and nest (an `outline braces:` block with
+lines like `class keyword class`); `SyntaxDocument.getOutline()` then returns a tree of classes, methods,
 fields, headings and so on, built from the tokens without a parser. It is optional per language (`supported()`
 is false without it); Java, Go, Python, Markdown, JavaScript, TypeScript, Kotlin, Scala, Rust, C, C++, Groovy, Ruby, Lua, Bash, SQL, YAML, TOML and Properties have it. Ctrl+F12 opens the outline as a filterable popup, and `jsyntaxpane.components.OutlinePanel` is a dockable tree for your own layout. See [docs/OUTLINE.md](docs/OUTLINE.md).
 

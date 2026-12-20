@@ -70,24 +70,25 @@ popup:
   @edit-tools
 config:
   SingleColorSelect = true
-outline braces
 identchars "$"
-kind "expr" = 1
+outline braces:
+  class       keyword class
+  interface   keyword interface
+  enum        keyword enum
+  record      keyword record
+  annotation  keyword @interface
+  member
+  ignore statement package import
 initial CODE
 
 state CODE:
   /[ \t\f]+/ -> skip
-  /record(?=[ \t\f]+[\p{javaJavaIdentifierStart}])/ -> KEYWORD, outline record
   /(?:record|var|module|requires|transitive|exports|opens|uses|provides|to|with)(?=[ \t\f]+[\p{javaJavaIdentifierStart}])/ -> KEYWORD
   /(?:sealed|non-sealed)(?=[ \t\f]+(?:class|interface)(?![\p{L}\p{Nd}_$]))/ -> KEYWORD
   /permits(?=[ \t\f]+[\p{javaJavaIdentifierStart}])/ -> KEYWORD
   /open(?=[ \t\f]+module)/ -> KEYWORD
-  /@interface(?![\p{L}\p{Nd}_$])/ -> KEYWORD, outline annotation
+  /@interface(?![\p{L}\p{Nd}_$])/ -> KEYWORD
   /@[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?:\.[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*)*/ -> ANNOTATION
-  words "package import" -> KEYWORD, kind "expr"
-  words "class" -> KEYWORD, outline class
-  words "interface" -> KEYWORD, outline interface
-  words "enum" -> KEYWORD, outline enum
   words "abstract boolean break byte case catch char class const continue do double enum else extends final finally float for default implements import instanceof int interface long native new goto if public short super switch synchronized package private protected transient return void static while this throw throws try volatile strictfp _ true false null" -> KEYWORD
   words "Boolean Byte Character Double Float Integer Object Short Void Class Number Package StringBuffer StringBuilder CharSequence Thread String Throwable Cloneable Comparable Serializable Runnable" -> TYPE
   words "WARNING" -> WARNING
@@ -107,11 +108,8 @@ state CODE:
   "\"" -> STRING, push STRING
   "'" -> STRING, push CHARACTER
   /0[xX](?:[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?(?:\.(?:[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?)?)?|\.[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?)[pP][+-]?[0-9](?:[0-9_]*[0-9])?[fFdD]?|0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?[lL]?|0[bB][01](?:[01_]*[01])?[lL]?|(?:0|[1-9](?:[0-9_]*[0-9])?|0[0-7_]*[0-7])[lL]|(?:[0-9](?:[0-9_]*[0-9])?\.(?:[0-9](?:[0-9_]*[0-9])?)?|\.[0-9](?:[0-9_]*[0-9])?|[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?[fFdD]?/ -> NUMBER
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=[ \t\f]*\()/ -> IDENTIFIER, outline method, unless after kind "expr"
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=[ \t\f]*[=;])/ -> IDENTIFIER, outline field, unless after kind "expr"
   /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
-  />>>(?!=)|>>(?![=>])|>(?![=>])|;/ -> OPERATOR
-  />>>=|<<=|>>=|\.\.\.|>>>|==|<=|>=|!=|&&|\|\||\+\+|--|[+\-*\/&|^%]=|<<|>>|->|::|[;,.=><!~?:+\-*\/&|^%]/ -> OPERATOR, kind "expr"
+  />>>=|<<=|>>=|\.\.\.|>>>|==|<=|>=|!=|&&|\|\||\+\+|--|[+\-*\/&|^%]=|<<|>>|->|::|[;,.=><!~?:+\-*\/&|^%]/ -> OPERATOR
   otherwise -> skip
 
 state STRING:

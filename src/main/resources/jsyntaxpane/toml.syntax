@@ -2,13 +2,14 @@
 language "TOML"
 type text/toml
 comment "#"
-outline flat
+outline flat:
+  section     token TYPE2 /^[ \t]*\[+[ \t]*([^\]]*?)[ \t]*\]+/
 initial CODE
 
 state CODE:
   /#.*/ -> COMMENT
-  /^[ \t]*\[\[[A-Za-z0-9_. \t"'-]+\]\]/ -> TYPE2, outline section
-  /^[ \t]*\[[A-Za-z0-9_. \t"'-]+\]/ -> TYPE2, outline section
+  /^[ \t]*\[\[[A-Za-z0-9_. \t"'-]+\]\]/ -> TYPE2
+  /^[ \t]*\[[A-Za-z0-9_. \t"'-]+\]/ -> TYPE2
   /[ \t\f]+/ -> skip
   /(?:[A-Za-z0-9_-]++|"(?:[^"\\\r\n]++|\\[^\r\n])*+"|'[^'\r\n]*+')(?:[ \t]*\.[ \t]*(?:[A-Za-z0-9_-]++|"(?:[^"\\\r\n]++|\\[^\r\n])*+"|'[^'\r\n]*+'))*+(?=[ \t]*=)/ -> TYPE
   "\"\"\"" -> STRING, push ML_BASIC

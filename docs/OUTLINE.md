@@ -2,49 +2,58 @@
 
 An outline is a tree of the declarations in a document (classes, their methods and fields, Go structs and
 funcs, Markdown headings, ...). It is built from what the lexer already knows, without a parser. It is
-**optional**: a grammar that declares no `outline` strategy has no outline, costs nothing, and
+**optional**: a grammar without an `outline` block has no outline, costs nothing, and
 `SyntaxDocument.getOutline()` says so (`supported() == false`).
 
-## 1. What the lexer marks
+## 1. The `outline` block
 
-A declaration is marked on one **anchor token**, in `Token.symbolFlags`. There are three kinds of anchor:
-
-- **Keyword** (`class`, `def`, `func`, `type`): the builder takes the name as the next identifier token. For
-  function kinds it first skips one `( ... )` group (a Go receiver, which makes it a method) and requires the
-  name to be followed by `(` or `[`, so function literals and `Foo.class` are not entries.
-- **Whole line** (Markdown headings, sections): the name is the token text without `#`, `[`, `]` and blanks.
-- **Name** (Java methods and fields, where no keyword exists): the token itself is the name.
-
-The flags:
-
-| Bits | Meaning |
-|---|---|
-| 0-3 | existing: `DEFINITION`, `REFERENCE`, `FUNCTION`, `CLASS` |
-| 4-7 | outline detail, 1..15; 0 = not an outline entry (these four bits used to be free for applications) |
-
-An outline entry is a token with `DEFINITION` set and a nonzero detail. The coarse bit selects the group, the
-detail the entry kind (`OutlineKind`):
-
-| Group | Kinds (detail 1, 2, 3, ...) |
-|---|---|
-| `CLASS` (containers) | class, interface, enum, struct, record, trait, module, annotation, impl |
-| `FUNCTION` | function, method, constructor |
-| neither | field, constant, variable, property, enum-constant, heading, section, key, alias |
-
-`Token.outlineKind()` returns the `OutlineKind` or null.
-
-In a grammar a rule says it with `outline <kind>` (it implies `symbol DEFINITION` and the group):
+The outline is its own section of the grammar header. The lexer and the tokens are untouched: the builder
+reads the token stream and the text, and the header says what to look for.
 
 ```
-words "class" -> KEYWORD, outline class
+outline braces:                       # how entries nest: braces | indent | levels | flat
+  class       keyword class           # the name is the next identifier
+  struct      keyword type  when /[ \t]+\w+[ \t]+struct\b/
+  function    keyword func
+  heading     token KEYWORD /^ {0,3}(#{1,6})[ \t]+(.*?)[ \t#]*$/  level 1  name 2
+  member                              # methods and fields by the shape of the statement
+  skip /^[ \t]*#/                     # lines that are not code
+  ignore name /[A-Z][A-Z0-9_]*/       # names that are never members
+  ignore statement package import     # statements that declare nothing
 ```
 
-The kind names are the lower-case enum names, `enum-constant` with a hyphen. For `levels` outlines the
-token's `kind` is the level (1 = top).
+Lines of the block:
+
+- **`<kind> keyword w1 w2 ...`** an entry when a token (a keyword, type or identifier) has one of these texts.
+  The name is the next identifier. For function kinds one `( ... )` group may come first (a Go receiver, which
+  makes it a method) and then the name must be followed by parameters, so function literals and `Foo.class`
+  are not entries. A generic `<T>` list, Ruby's `self.` and qualified names (`a.b`, `A::B`, Lua `a:b`) are
+  handled; `impl Trait for Type` is named after the type.
+- **`<kind> token TYPE [/regex/]`** an entry when a token of that type matches. The name and level are groups
+  of the regex (`name N`, `level N`; without a regex the whole token is the name). For `levels` the level is
+  the length of the `level` group.
+- Both forms accept **`when /regex/`** (matched against the text after the token, so a keyword can
+  require more than itself, like Go's `type X struct`) and **`after w1 w2 ...`** (the token before must be one
+  of these, like SQL's `create or replace function`). Rules are tried in order; `ignorecase` after the
+  strategy compares keywords ignoring case.
+- **`member [function] [field] [body]`** finds declarations that have no keyword. Statements start after
+  `;`, `{` or `}`. The name before the first `(` is a function, the name before the first `=` or the `;` is a
+  field. `body` means a function counts only if a `{` follows its parameters (so `foo(x);` is not one).
+  Annotations and their arguments are skipped.
+- **`skip`**, **`ignore name`**, **`ignore statement`**: C preprocessor lines, macro calls, `package` and
+  `import`.
+
+The kinds are the lower-case names of `OutlineKind`, `enum-constant` with a hyphen:
+
+| Group | Kinds |
+|---|---|
+| containers | class, interface, enum, struct, record, trait, module, annotation, impl |
+| functions | function, method, constructor |
+| other | field, constant, variable, property, enum-constant, heading, section, key, alias |
 
 ## 2. Nesting
 
-The header chooses how the tree is built: `outline braces | indent | levels | flat`. The builder makes one pass
+The strategy chooses how the tree is built. The builder makes one pass
 over the token list (not `getPairFor` per token, which scans).
 
 - **braces**: a stack of `{ }` frames (pair id 3). A declaration is *pending* until its next `{` (its body) or
@@ -55,9 +64,9 @@ over the token list (not `getPairFor` per token, which scans).
   a new type or function abandons a pending one (Go has no `;` to close a bodyless declaration). In an `enum` body the entries before the first `;` are constants
   and are ignored. A function directly in a container becomes a method; a method named like its container
   becomes a constructor.
-- **indent**: a stack on the line indent of the name (tab stop 8). An entry ends before the next anchor at the
+- **indent**: a stack on the indent (tab stop 8): the line indent for a keyword, the column of the name for a token rule (YAML keys). An entry ends before the next anchor at the
   same or a lower indent.
-- **levels**: a stack on `kind` (the level). An entry ends before the next anchor of the same or a lower level.
+- **levels**: a stack on the level. An entry ends before the next anchor of the same or a lower level.
 - **flat**: a list.
 
 Later: XML element nesting and `end`-keyword matching (Ruby, Lua).
@@ -83,7 +92,7 @@ linear in the number of tokens, only when asked, and a UI should debounce on doc
 1. Core (flags, rule syntax, header directive, builder, `getOutline`) with Java. Done.
 2. Go, Markdown, Python. Done.
 3. Remaining grammars: JavaScript, TypeScript, Kotlin, Scala, Rust, C, C++, Groovy, Ruby (by indent), Lua (flat), Bash, SQL (flat, `CREATE ...` objects), YAML (keys by indent), TOML (flat tables), Properties (flat keys). Done. Not done: XML, JSON, Clojure.
-4. UI: `jsyntaxpane.components.OutlinePanel` (a `JTree` that follows edits and the caret, navigates on click, has Fields/Constants/Variables toggles, hidden by default, and a name filter) and the `show-outline` action (Ctrl+F12, offered by every language with an outline) that shows it in a popup: type to filter, Up/Down, Enter or double click to go, Esc to close. Done.
+4. UI: `jsyntaxpane.components.OutlinePanel` (a `JTree` that follows edits and the caret, navigates on click, has Fields/Constants/Variables toggles, hidden by default, and a name filter) and the `show-outline` action (Ctrl+F12, offered by every language with an outline) that shows it in a popup: type to filter, Up/Down, Enter or double click to go, Esc to close. Done. `OutlineComponent` docks the panel next to the editor in a split pane (`toggle-outline`, Ctrl+Shift+F12; `Outline.Side` left|right, `Outline.Width`); the tester's Outline button toggles it.
 
 ## 5. Limits
 

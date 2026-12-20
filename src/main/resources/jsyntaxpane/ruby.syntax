@@ -8,9 +8,12 @@ action toggle-comments:
   key control NUMBER_SIGN
 action complete-word:
   set WordsRegexp "\\w+(\\?)?"
-outline indent
 kind "value" = 1
 kind "ident" = 2
+outline indent:
+  function    keyword def
+  class       keyword class
+  module      keyword module
 initial CODE
 
 state CODE:
@@ -26,9 +29,7 @@ state BODY:
   /<<[~-]?'([A-Za-z_][A-Za-z0-9_]*)'/ -> STRING, push HEREDOC_RAW(1)
   /<<[~-]?(?:"([A-Za-z_][A-Za-z0-9_]*)"|`([A-Za-z_][A-Za-z0-9_]*)`|([A-Z_][A-Za-z0-9_]*))/ -> STRING, push HEREDOC(1, 2, 3)
   /defined\?/ -> KEYWORD
-  words "def" -> KEYWORD, push DEF_NAME, outline function
-  words "class" -> KEYWORD, outline class
-  words "module" -> KEYWORD, outline module
+  words "def" -> KEYWORD, push DEF_NAME
   words "true false nil self super" -> KEYWORD, kind "value"
   words "BEGIN END alias and begin break case class def do else elsif end ensure for if in module next not or redo rescue retry return then undef unless until when while yield __FILE__ __LINE__ __method__ __dir__" -> KEYWORD
   /@@?[\p{L}_][\p{L}\p{Nd}_]*|\$(?:[\p{L}_][\p{L}\p{Nd}_]*|[0-9]+|[!@&`'+~=\/\\,;.<>_*$?:"])/ -> TYPE2, kind "value"

@@ -6,7 +6,14 @@ comment "//"
 autoclose "()" "[]" "\"\""
 dedent
 semicolon
-outline braces
+outline braces:
+  function    keyword fn
+  struct      keyword struct
+  enum        keyword enum
+  trait       keyword trait
+  impl        keyword impl
+  module      keyword mod
+  alias       keyword type
 initial CODE
 
 state CODE:
@@ -15,13 +22,6 @@ state CODE:
   /\/\/.*/ -> COMMENT
   # a macro call such as str!(..) or matches!(..) wins over a keyword or type it starts with
   /[\p{L}_][\p{L}\p{Nd}_]*!(?!=)/ -> KEYWORD2
-  words "fn" -> KEYWORD, outline function
-  words "struct" -> KEYWORD, outline struct
-  words "enum" -> KEYWORD, outline enum
-  words "trait" -> KEYWORD, outline trait
-  words "impl" -> KEYWORD, outline impl
-  words "mod" -> KEYWORD, outline module
-  words "type" -> KEYWORD, outline alias
   words "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while" -> KEYWORD
   words "bool char str u8 u16 u32 u64 u128 usize i8 i16 i32 i64 i128 isize f32 f64" -> TYPE
   # r"..", r#".."#, br"..", cr"..": the closing quote needs the same number of #

@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import jsyntaxpane.TokenType;
 import jsyntaxpane.lexers.RuleLexerParser.Cursor;
 
 /**
@@ -34,8 +35,9 @@ final class HeaderBuilder {
     private Header.Completions completions;
     private final Map<String, Header.ActionSpec> actions = new LinkedHashMap<>();
     private List<Header.Item> popup;
-    private jsyntaxpane.outline.OutlineStrategy outline;
+    private jsyntaxpane.outline.OutlineSpec outline;
     private List<String> blocks;
+    private boolean pendingOutline;
     private final Map<String, String> config = new LinkedHashMap<>();
 
     /** The open block, or null. */
@@ -154,9 +156,20 @@ final class HeaderBuilder {
                 c.end();
             }
             case "outline" -> {
-                once(outline, keyword);
-                outline = jsyntaxpane.outline.OutlineStrategy.parse(c.word());
+                if (pendingOutline) {
+                    throw new IllegalArgumentException("Duplicate outline");
+                }
+                String strategy = c.word();
+                boolean ignoreCase = c.take("ignorecase");
+                if (strategy.endsWith(":")) {
+                    strategy = strategy.substring(0, strategy.length() - 1);
+                } else {
+                    c.require(":");
+                }
                 c.end();
+                block = new OutlineBlock(jsyntaxpane.outline.OutlineStrategy.parse(strategy), ignoreCase);
+                outline = null;
+                pendingOutline = true;
             }
             case "blocks" -> {
                 once(blocks, keyword);
@@ -216,8 +229,147 @@ final class HeaderBuilder {
 
     Header build() {
         return new Header(language, extendsName, types, comment, autoclose, dedent, semicolon, mark, completions,
-                actions, popup,
-                outline != null || blocks == null ? outline : jsyntaxpane.outline.OutlineStrategy.INDENT, blocks, config);
+                actions, popup, outline, blocks, config);
+    }
+
+    /**
+     * The lines of an {@code outline} block: declaration rules ({@code <kind> keyword ...} or
+     * {@code <kind> token ...}), {@code member}, {@code skip /re/}, {@code ignore name /re/} and
+     * {@code ignore statement words...}.
+     */
+    private final class OutlineBlock implements Block {
+        private final jsyntaxpane.outline.OutlineStrategy strategy;
+        private final boolean ignoreCase;
+        private final List<jsyntaxpane.outline.OutlineSpec.Rule> rules = new ArrayList<>();
+        private jsyntaxpane.outline.OutlineSpec.Member member;
+        private java.util.regex.Pattern skipLines;
+        private java.util.regex.Pattern ignoreNames;
+        private final List<String> ignoreStatements = new ArrayList<>();
+
+        OutlineBlock(jsyntaxpane.outline.OutlineStrategy strategy, boolean ignoreCase) {
+            this.strategy = strategy;
+            this.ignoreCase = ignoreCase;
+        }
+
+        private java.util.regex.Pattern pattern(Cursor c, int flags) {
+            try {
+                return java.util.regex.Pattern.compile(c.regex(), flags);
+            } catch (java.util.regex.PatternSyntaxException ex) {
+                throw new IllegalArgumentException("Invalid regex: " + ex.getDescription());
+            }
+        }
+
+        @Override
+        public void line(int indent, Cursor c, String raw) {
+            if (c.take("member")) {
+                if (member != null) {
+                    throw new IllegalArgumentException("Duplicate member");
+                }
+                boolean functions = false;
+                boolean fields = false;
+                boolean body = false;
+                while (!c.atEnd()) {
+                    if (c.take("function")) {
+                        functions = true;
+                    } else if (c.take("field")) {
+                        fields = true;
+                    } else if (c.take("body")) {
+                        body = true;
+                    } else {
+                        throw new IllegalArgumentException("Expected function, field or body: " + raw);
+                    }
+                }
+                if (!functions && !fields) {
+                    functions = true;
+                    fields = true;
+                }
+                member = new jsyntaxpane.outline.OutlineSpec.Member(functions, fields, body);
+                return;
+            }
+            if (c.take("skip")) {
+                skipLines = pattern(c, 0);
+                c.end();
+                return;
+            }
+            if (c.take("ignore")) {
+                if (c.take("name")) {
+                    ignoreNames = pattern(c, 0);
+                } else if (c.take("statement")) {
+                    do {
+                        ignoreStatements.add(c.word());
+                    } while (!c.atEnd());
+                } else {
+                    throw new IllegalArgumentException("Expected 'ignore name /regex/' or 'ignore statement words'");
+                }
+                c.end();
+                return;
+            }
+            jsyntaxpane.outline.OutlineKind kind = jsyntaxpane.outline.OutlineKind.parse(c.hyphenated());
+            List<String> words = null;
+            TokenType type = null;
+            java.util.regex.Pattern pattern = null;
+            if (c.take("keyword")) {
+                words = new ArrayList<>();
+                do {
+                    words.add(c.word());
+                } while (!c.atEnd() && !c.ahead("when") && !c.ahead("after"));
+            } else if (c.take("token")) {
+                String typeName = c.word();
+                try {
+                    type = TokenType.valueOf(typeName);
+                } catch (IllegalArgumentException ex) {
+                    throw new IllegalArgumentException("Unknown token type: " + typeName);
+                }
+                if (c.peek('/')) {
+                    pattern = pattern(c, 0);
+                }
+            } else {
+                throw new IllegalArgumentException("Expected 'keyword' or 'token' after " + kind.grammarName());
+            }
+            java.util.regex.Pattern when = null;
+            List<String> after = new ArrayList<>();
+            int level = 0;
+            int name = -1;
+            while (!c.atEnd()) {
+                if (c.take("when")) {
+                    when = pattern(c, java.util.regex.Pattern.MULTILINE);
+                } else if (c.take("after")) {
+                    do {
+                        after.add(c.word());
+                    } while (!c.atEnd() && !c.ahead("when") && !c.ahead("level") && !c.ahead("name"));
+                } else if (c.take("level")) {
+                    level = Integer.parseInt(c.integer());
+                } else if (c.take("name")) {
+                    name = Integer.parseInt(c.integer());
+                } else {
+                    throw new IllegalArgumentException("Unexpected text in outline rule: " + raw);
+                }
+            }
+            if (words != null && (level != 0 || name >= 0)) {
+                throw new IllegalArgumentException("'level' and 'name' belong to token rules");
+            }
+            int groups = pattern == null ? 0 : pattern.matcher("").groupCount();
+            if (name < 0) {
+                name = groups >= 1 ? 1 : 0;
+            }
+            if (name > groups || level > groups) {
+                throw new IllegalArgumentException("The regex has only " + groups + " groups");
+            }
+            if (strategy != jsyntaxpane.outline.OutlineStrategy.LEVELS && level != 0) {
+                throw new IllegalArgumentException("'level' is only for 'outline levels'");
+            }
+            rules.add(new jsyntaxpane.outline.OutlineSpec.Rule(kind, words, type, pattern, when, List.copyOf(after),
+                    level, name));
+        }
+
+        @Override
+        public void end() {
+            if (rules.isEmpty() && member == null) {
+                throw new IllegalArgumentException("The outline has no rules");
+            }
+            outline = new jsyntaxpane.outline.OutlineSpec(strategy, ignoreCase, rules, member, skipLines,
+                    ignoreNames, ignoreStatements);
+        }
     }
 
     private final class ActionBlock implements Block {

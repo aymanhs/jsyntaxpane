@@ -250,7 +250,6 @@ final class RuleLexerParser {
                             } while (!c.atEnd() && !c.peek(','));
                             rule.symbolFlags((byte) flags);
                         }
-                        case "outline" -> rule.symbolFlags(jsyntaxpane.outline.OutlineKind.parse(c.hyphenated()).flags());
                         case "pair" -> rule.pair(Byte.parseByte(c.integer()));
                         case "push", "switch" -> {
                             String target = qualify(c.qualified(), prefix, aliasInitial);
@@ -366,6 +365,14 @@ final class RuleLexerParser {
             }
             at = end;
             return true;
+        }
+
+        /** True if the text ahead starts with the word, without reading it. */
+        boolean ahead(String value) {
+            int mark = at;
+            boolean found = take(value);
+            at = mark;
+            return found;
         }
 
         void require(String value) {

@@ -27,15 +27,16 @@ popup:
   -
   @edit-tools
 identchars "$"
-outline braces
+outline braces:
+  class       keyword class
+  function    keyword function
+  member function body
 initial CODE
 kind "cont" = 1
 
 state CODE:
   /[ \t\f]+/ -> skip
   /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*:/ -> TYPE
-  words "class" -> KEYWORD, outline class
-  words "function" -> KEYWORD, outline function
   words "break await case catch continue class const do else export extends finally for default delete new goto if import let switch return super while this try var function with yield in true false null" -> KEYWORD
   /async(?=[ \t]+function|[ \t]+[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*[ \t]*=>)/ -> KEYWORD
   words "Infinity NaN undefined decodeURI encodeURIComponent escape eval isFinite isNaN parseFloat parseInt unescape" -> KEYWORD2
@@ -53,7 +54,6 @@ state CODE:
   /\/\/.*/ -> COMMENT
   "/*" -> COMMENT, push BLOCK_COMMENT
   />>>=|===|!==|\*\*=|&&=|\|\|=|\?\?=|\.\.\.|<<=|>>=|>>>|=>|\?\.|\?\?|\*\*|==|<=|>=|!=|&&|\|\||\+\+|--|[+\-*\/&|^%]=|<<|>>|[;,.=><!~?:+\-*\/&|^%]/ -> OPERATOR
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=[ \t]*(?:<[^>\r\n]*>)?\([^()\r\n]*\)[^{;()\r\n]*\{)/ -> IDENTIFIER, outline method
   /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
   otherwise -> skip
 

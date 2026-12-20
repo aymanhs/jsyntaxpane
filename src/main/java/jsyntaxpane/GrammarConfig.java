@@ -47,10 +47,13 @@ final class GrammarConfig {
             p.put("Action.jindent", "jsyntaxpane.actions.IndentBlockAction, ENTER");
             p.put("Action.jindent.Openers", h.blocks().stream().map(o -> "\"" + o + "\"").collect(java.util.stream.Collectors.joining(" ")));
         }
-        if (h.outline() != null && h.outline() != jsyntaxpane.outline.OutlineStrategy.NONE) {
+        if (h.outline() != null) {
             p.put("Action.show-outline", "jsyntaxpane.actions.ShowOutlineAction, control F12");
             p.put("Action.show-outline.MenuText", "Show Outline");
             p.put("Action.show-outline.ToolTip", "Show the declarations of the document (type to filter)");
+            p.put("Action.toggle-outline", "jsyntaxpane.actions.ToggleComponentAction, control shift F12");
+            p.put("Action.toggle-outline.MenuText", "Toggle Outline Panel");
+            p.put("Action.toggle-outline.Component", "jsyntaxpane.components.OutlineComponent");
         }
         List<String> languageActions = new ArrayList<>();
         if (h.semicolon()) {

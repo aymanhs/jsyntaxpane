@@ -36,7 +36,7 @@ state ACTIONS:
   /[ \t]+/ -> skip
   /#.*/ -> COMMENT
   /(?:push|switch)(?![\p{L}\p{Nd}_])/ -> KEYWORD, push NAME_REF
-  /(?:skip|pop|retry|balanced|balanceOpen|balanceClose|pair|symbol|outline|kind|after|unless)(?![\p{L}\p{Nd}_])/ -> KEYWORD
+  /(?:skip|pop|retry|balanced|balanceOpen|balanceClose|pair|symbol|kind|after|unless)(?![\p{L}\p{Nd}_])/ -> KEYWORD
   /[A-Z][A-Z0-9_]*(?![\p{L}\p{Nd}_])/ -> KEYWORD2
   /"(?:[^"\\\r\n]|\\.)*"?/ -> STRING
   /\^?-?[0-9]+/ -> NUMBER

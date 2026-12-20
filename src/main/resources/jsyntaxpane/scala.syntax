@@ -5,7 +5,13 @@ type text/scala
 comment "//"
 dedent
 identchars "$"
-outline braces
+outline braces:
+  class       keyword class
+  trait       keyword trait
+  module      keyword object
+  enum        keyword enum
+  function    keyword def
+  alias       keyword type
 initial CODE
 
 state CODE:
@@ -18,12 +24,6 @@ state BODY:
   /[\p{L}_][\p{L}\p{Nd}_]*"""/ -> STRING, push ITSQ
   /[\p{L}_][\p{L}\p{Nd}_]*"/ -> STRING, push ITDQ
   /(?:given|using|extension|opaque|inline|transparent|infix|open|derives|end)(?=[ \t]+[\p{L}_`\[(])/ -> KEYWORD2
-  words "class" -> KEYWORD, outline class
-  words "trait" -> KEYWORD, outline trait
-  words "object" -> KEYWORD, outline module
-  words "enum" -> KEYWORD, outline enum
-  words "def" -> KEYWORD, outline function
-  words "type" -> KEYWORD, outline alias
   words "abstract case catch class def do else enum export extends final finally for forSome given if implicit import lazy macro match new object override package private protected return sealed super then this throw trait try type val var while with yield" -> KEYWORD
   words "true false null" -> KEYWORD
   words "_" -> KEYWORD

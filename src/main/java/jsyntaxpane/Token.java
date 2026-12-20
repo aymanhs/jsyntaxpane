@@ -53,17 +53,6 @@ public record Token(TokenType type, int start, int length, byte pairValue, short
     /** The symbol may be a class. */
     public static final byte SYMBOL_CLASS = 8;
     /**
-     * Bits 4-7 of the symbol flags hold the outline detail (1..15, 0 for none), see
-     * {@link jsyntaxpane.outline.OutlineKind}.
-     */
-    public static final int OUTLINE_SHIFT = 4;
-
-    /** What outline entry this token declares, or null if it is not the name of a declaration. */
-    public jsyntaxpane.outline.OutlineKind outlineKind() {
-        return jsyntaxpane.outline.OutlineKind.of(symbolFlags);
-    }
-
-    /**
      * Constructs a new token
      */
     public Token(TokenType type, int start, int length) {

@@ -43,11 +43,10 @@ public class GrammarHeaderTest {
     }
 
     @Test
-    public void blocksIndentImpliesIndentOutline() throws IOException {
+    public void blocksIndentTakesOpeners() throws IOException {
         Header h = header("blocks indent \":\" \"=>\"\n");
         assertEquals(List.of(":", "=>"), h.blocks());
-        assertEquals(jsyntaxpane.outline.OutlineStrategy.INDENT, h.outline());
-        assertEquals(jsyntaxpane.outline.OutlineStrategy.LEVELS, header("blocks indent\noutline levels\n").outline());
+        assertNull(h.outline(), "indent blocks do not give an outline by themselves");
         assertNull(header("").blocks());
         assertError("Line 1: Expected 'blocks indent'", "blocks braces\n");
     }

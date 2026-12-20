@@ -402,17 +402,16 @@ public class SyntaxDocument extends PlainDocument {
 		try {
 			synchronized (this) {
 				if (outline == null) {
-					jsyntaxpane.outline.OutlineStrategy strategy = lexer == null
-						? jsyntaxpane.outline.OutlineStrategy.NONE : lexer.outlineStrategy();
+					jsyntaxpane.outline.OutlineSpec spec = lexer == null ? null : lexer.outline();
 					Segment text = new Segment();
-					if (strategy != jsyntaxpane.outline.OutlineStrategy.NONE) {
+					if (spec != null) {
 						try {
 							getText(0, getLength(), text);
 						} catch (BadLocationException ex) {
 							throw new IllegalStateException(ex);
 						}
 					}
-					outline = jsyntaxpane.outline.OutlineBuilder.build(strategy, tokens, text);
+					outline = jsyntaxpane.outline.OutlineBuilder.build(spec, tokens, text);
 				}
 				return outline;
 			}

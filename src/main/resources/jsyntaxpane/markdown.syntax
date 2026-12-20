@@ -5,24 +5,14 @@ comment "<!--" "-->"
 autoclose none
 action jindent:
   off
-outline levels
-kind "h1" = 1
-kind "h2" = 2
-kind "h3" = 3
-kind "h4" = 4
-kind "h5" = 5
-kind "h6" = 6
+outline levels:
+  heading     token KEYWORD /^ {0,3}(#{1,6})[ \t]+(.*?)[ \t#]*$/  level 1  name 2
 initial CODE
 
 state CODE:
   /^ {0,3}(`{3,})[^\r\n]*/ -> STRING, push BACKTICK_FENCE(1)
   /^ {0,3}(~{3,})[^\r\n]*/ -> STRING, push TILDE_FENCE(1)
-  /^ {0,3}#(?!#)[ \t]+[^\r\n]*/ -> KEYWORD, kind "h1", outline heading
-  /^ {0,3}##(?!#)[ \t]+[^\r\n]*/ -> KEYWORD, kind "h2", outline heading
-  /^ {0,3}###(?!#)[ \t]+[^\r\n]*/ -> KEYWORD, kind "h3", outline heading
-  /^ {0,3}####(?!#)[ \t]+[^\r\n]*/ -> KEYWORD, kind "h4", outline heading
-  /^ {0,3}#####(?!#)[ \t]+[^\r\n]*/ -> KEYWORD, kind "h5", outline heading
-  /^ {0,3}######(?!#)[ \t]+[^\r\n]*/ -> KEYWORD, kind "h6", outline heading
+  /^ {0,3}#{1,6}[ \t]+.*/ -> KEYWORD
   /^ {0,3}>/ -> KEYWORD2
   /^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+/ -> OPERATOR
   "<!--" -> COMMENT, push HTML_COMMENT
