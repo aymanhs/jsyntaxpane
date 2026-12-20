@@ -312,7 +312,6 @@ public class LineNumbersRuler extends JPanel
 			? java.util.Collections.emptyMap() : markers.getMarkers();
 		
 		jsyntaxpane.fold.FoldModel folds = foldModel();
-		int foldLane = folds == null ? 0 : FOLD_LANE_WIDTH;
 		for (int line = topLine; line < bottomLine; line++) {
 			if (folds != null && folds.isHidden(line)) {
 				continue;

@@ -10,6 +10,7 @@ open module io.github.aymanhs.jsyntaxpane {
     exports jsyntaxpane.actions.gui;
     exports jsyntaxpane.completion;
     exports jsyntaxpane.components;
+    exports jsyntaxpane.fold;
     exports jsyntaxpane.lexers;
     exports jsyntaxpane.outline;
     exports jsyntaxpane.syntaxkits;

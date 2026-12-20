@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtensionContext;
  * Windows a test class leaves open are closed after it, so they cannot pile up on the desktop or disturb the
  * next class.
  */
+@SuppressWarnings("exports")
 public class NoFocusStealing implements BeforeAllCallback, AfterAllCallback {
     private static boolean installed;
 

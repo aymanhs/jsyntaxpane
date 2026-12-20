@@ -165,7 +165,7 @@ public class ResourceCleanupTest {
         @Override public String getProgram(String... statements) { return ""; }
 
         // a public service provider must expose the script types; the test module does not export them to clients
-        @SuppressWarnings("module")
+        @SuppressWarnings("exports")
         @Override
         public ScriptEngine getScriptEngine() {
             return new AbstractScriptEngine() {

@@ -288,7 +288,6 @@ public final class WorkspaceDemo {
     }
 
     private static final class EditorComponentToggle {
-        private final Workspace workspace;
         private final String description;
         private final String actionName;
         private final String componentName;
@@ -303,7 +302,6 @@ public final class WorkspaceDemo {
 
         private EditorComponentToggle(Workspace workspace, String name, Icon icon, String description,
                 String actionName, String componentName) {
-            this.workspace = workspace;
             this.description = description;
             this.actionName = actionName;
             this.componentName = componentName;

@@ -18,7 +18,8 @@ fold:
   closing line stays, and the placeholder is `…`.
 - One fold per header line: the one that hides most wins, braces win a tie.
 - `SyntaxDocument.getFolds()` returns the `Fold`s (cached until the next edit); `FoldModel.of(doc)` holds
-  which are collapsed (by `Position`, so edits keep them) and answers geometry questions.
+  which are collapsed (by `Position`, so edits keep them) and answers geometry questions. These types are in
+  the exported `jsyntaxpane.fold` package.
 - `FoldingSyntaxView` is used by the kit when the grammar has a `fold:` block and word wrap is off. It lays out
   a view of the lines without the hidden ones, so painting and hit testing are those of `PlainView`.
 - `FoldComponent` expands a fold when the caret lands in its hidden lines (find, go to line, jump to definition,

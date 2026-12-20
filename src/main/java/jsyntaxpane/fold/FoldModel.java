@@ -6,8 +6,6 @@
 package jsyntaxpane.fold;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -41,7 +39,6 @@ public final class FoldModel implements DocumentListener {
     private int[][] ranges;
     /** hiddenBefore[k]: hidden lines in ranges before k. */
     private int[] before;
-    private List<Fold> shown = List.of();
     /** The collapsed folds that exist now, by header line (also those inside collapsed ones). */
     private java.util.Map<Integer, Fold> live = java.util.Map.of();
     private java.util.Map<Integer, Fold> drawn = java.util.Map.of();
@@ -147,7 +144,6 @@ public final class FoldModel implements DocumentListener {
             initialDone |= doc.getLength() > 0;
             ranges = new int[0][];
             before = new int[0];
-            shown = List.of();
             live = java.util.Map.of();
             drawn = java.util.Map.of();
             return;
@@ -201,7 +197,6 @@ public final class FoldModel implements DocumentListener {
             sum += merged.get(k)[1] - merged.get(k)[0] + 1;
         }
         ranges = merged.toArray(new int[0][]);
-        shown = outer;
         drawn = new java.util.HashMap<>();
         outer.forEach(f -> drawn.put(f.headerLine(), f));
     }
