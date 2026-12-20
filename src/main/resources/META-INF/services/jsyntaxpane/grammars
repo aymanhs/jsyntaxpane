@@ -1,0 +1,31 @@
+# The bundled grammars (jsyntaxpane/<name>.syntax), one per line. A grammar says which content
+# types it serves with its own `type` line; this index only tells the library which files exist,
+# because a jar cannot be listed at run time. java-like is a tester example, not a content type.
+c
+cpp
+java
+groovy
+go
+kotlin
+javascript
+json
+typescript
+xml
+sql
+properties
+python
+tal
+syntax
+ruby
+rust
+scala
+clojure
+dosbatch
+bash
+xpath
+xhtml
+lua
+markdown
+yaml
+plain
+toml

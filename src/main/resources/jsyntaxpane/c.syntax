@@ -1,6 +1,9 @@
 # C. As in the JFlex lexer, all-caps names are IDENTIFIER, and an unterminated string runs to
 # the end of its line.
 language "C"
+type text/c
+dedent
+semicolon
 identchars "$"
 initial CODE
 

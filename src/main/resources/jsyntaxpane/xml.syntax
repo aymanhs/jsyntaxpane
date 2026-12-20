@@ -1,6 +1,28 @@
 # XML. Tags, attributes and their values may span lines; entity references are highlighted in
 # text and in attribute values; DOCTYPE internal subsets are understood.
 language "XML"
+type text/xml
+comment "<!--" "-->"
+autoclose none
+action prettify:
+  class jsyntaxpane.actions.XmlPrettifyAction
+  key control P
+  text "Reformat XML"
+  tooltip "Reformat XML"
+  set IndentAmount 2
+action tag-close:
+  class jsyntaxpane.actions.XmlTagCompleteAction
+  key typed >
+popup:
+  @default-edit
+  -
+  toggle-comments
+  prettify
+  toggle-lines
+  -
+  @edit-tools
+config:
+  PairMarker.Color = 0xffeeaa
 initial CODE
 
 state CODE:

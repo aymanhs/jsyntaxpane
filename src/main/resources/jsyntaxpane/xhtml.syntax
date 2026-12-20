@@ -1,6 +1,23 @@
 # XHTML/HTML. Known HTML5 tag and attribute names are highlighted differently from other names.
 # Everything is case-insensitive. Tags and attributes must fit on one line.
 language "XHTML"
+type text/xhtml
+comment "<!--" "-->"
+autoclose none
+action html-preview:
+  class jsyntaxpane.actions.HTMLPreviewAction
+  key F1
+  text "Preview HTML"
+  tooltip "Preview in Java Swing internal Viewer, with auto update"
+popup:
+  @default-edit
+  -
+  toggle-comments
+  html-preview
+  -
+  toggle-lines
+  -
+  @edit-tools
 initial CODE
 
 state CODE:

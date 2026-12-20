@@ -1,0 +1,168 @@
+# The .syntax header (draft)
+
+Goal: a language is one `.syntax` file. Everything a kit needs besides the lexer states (comment syntax,
+typing helpers, actions, popup menu, content types, completions, translations) is declared in the file's
+header. Status: implemented. All bundled grammars use it and the bundled `config.properties` files are gone (a
+`config.properties` of your own still works and is applied on top).
+
+## Rules
+
+- One directive per line, `keyword args`, before the first `state`. Blocks (`action`, `popup`, `config`) are
+  `keyword ...:` followed by indented lines, like `state`.
+- Only the main grammar's header applies. Headers of `import`ed grammars are ignored (as `identchars` is today
+  for kit purposes).
+- Unknown directive, bad argument or duplicate singleton directive: error with file and line number.
+- Everything is optional. The default kit config supplies the rest.
+
+## How it is applied
+
+Directives compile down to the same `Action.*` / `Components` / `PopupMenu` properties the kits use today, as
+one more `Configuration` layer. No action or kit machinery changes. Layer order, lowest first:
+
+1. `defaultsyntaxkit/config.properties`
+2. the `extends` parent's header layer
+3. this file's directives
+4. this file's `config:` block
+5. legacy `syntaxkits/<name>syntaxkit/config.properties` (until all are migrated, then removed)
+
+## Directives
+
+| Directive | Meaning | Replaces |
+|---|---|---|
+| `language "Rust"` | display name; also the language submenu title | (parsed and dropped today) |
+| `extends c` | inherit the parent's header layer (cpp→c, groovy→java). Kit config only; `import` stays lexer composition | `Extends` |
+| `type text/rust text/x-rust` | content types served by this grammar; several per line, several lines allowed | `kitsfortypes.properties` |
+| `comment "//"` | line comment for toggle-comments | `Action.toggle-comments.LineComments` |
+| `comment "<!--" "-->"` | block comment; selection required | `TemplateAction` + `Template` + `MustHaveSelection` |
+| `autoclose "()" "[]" "\"\""` | the pairs auto-closed on typing. Candidates: `()` `[]` `''` `""`. Omitted = all four; `autoclose none` = none | `Action.parenthesis/brackets/quotes/double-quotes =` (empty) |
+| `dedent` | a typed `}` unindents its line | `Action.close-curly` |
+| `semicolon` | Ctrl+; adds the missing `;` (action and menu entry) | `Action.semicolon*` |
+| `mark IDENTIFIER TYPE TYPE2` | highlight other occurrences of the caret token, for these kinds | `Components` + `TokenMarker.TokenTypes` (java) |
+| `completions res:path` or `completions https://...` | keyword list for `KeywordCompletionProvider` | `Completion.Providers` + `ItemsURL` (lua) |
+| `completions class com.x.Provider` | explicit provider class, overrides autodetect | `Completion.Providers` |
+
+Examples with lines like `comment "//"` expand as the table says. `comment` and `semicolon` are shorthand for
+`action` blocks and take part in the popup like any other action.
+
+### Completion provider autodetect
+
+If `completions` is absent, the kit looks for a provider by name: `jsyntaxpane.completion.<Language>CompletionProvider`
+(`language` with spaces removed), then a provider already registered in `CompletionProviders` for one of the
+`type`s. First hit wins. The `completions` directive overrides both.
+
+## action block
+
+```
+action prettify:
+  class jsyntaxpane.actions.XmlPrettifyAction
+  key control P                  # or: key typed >
+  text "Reformat XML"
+  tooltip "Reformat XML"
+  icon comment.png
+  set IndentAmount 2             # -> Action.prettify.IndentAmount
+```
+
+- Defines a new action, or overrides fields of an existing one by name (`action unindent:` with just `text`).
+- Field names map 1:1: `class`/`key` → `Action.<name> = <class>, <key>`, `text` → `.MenuText`,
+  `tooltip` → `.ToolTip`, `icon` → `.SmallIcon`, `set X v` → `.X = v`.
+- A new action must have `class`. `key` is optional.
+
+## popup block
+
+```
+popup:
+  @default-edit
+  -
+  toggle-comments
+  submenu xml "XML":
+    prettify
+    tag-close
+  -
+  @edit-tools
+```
+
+Items: action name, `-` separator, `@default-edit`, `@edit-tools` (today's `${DEFAULT_EDIT_MENU}` and
+`${EDIT_TOOLS_MENU}`), `submenu id "Title":` with indented items (`id` optional, used by translations). An explicit `popup:` replaces the menu
+entirely.
+
+Without `popup:` the menu is derived: `@default-edit`, `-`, the language actions, `-`, `@edit-tools`. Language
+actions are the `action` blocks plus those implied by `comment`/`semicolon`. **Two or more** go into a submenu
+titled by `language`; exactly one goes directly into the main menu; none, no section and no extra separator.
+
+## config block
+
+```
+config:
+  Style.KEYWORD = 0x3333ee, 0
+  PairMarker.Color = 0xffeeaa
+```
+
+Raw `.properties` lines, indented, layered above the directives. The escape hatch for anything without a
+directive (styles, `Components`, anything rare). Never needed for the common cases.
+
+## Translations
+
+Optional sidecar bundles beside the grammar: `<grammar>_<locale>.properties`, standard `ResourceBundle`
+fallback (`de_CH` → `de` → root). The English text lives in the `.syntax` file; a bundle only overrides.
+
+```
+action.surround-try.text    = Try-Catch-Block
+action.surround-try.tooltip = Auswahl mit einem Try-Catch-Block umgeben
+submenu.SURROUND_WITH       = Umschließen mit
+```
+
+User-supplied grammars get the same treatment by adding a bundle next to their `.syntax`. The seven
+`javasyntaxkit/config_xx.properties` files convert mechanically (`Action.X.MenuText` → `action.X.text`,
+`.ToolTip` → `.tooltip`).
+
+## Examples
+
+```
+# rust
+language "Rust"
+type text/rust
+comment "//"
+autoclose "()" "[]" "\"\""          # no ' pairing: it is a lifetime marker
+dedent "}"
+semicolon
+
+# python
+language "Python"
+type text/python text/x-python
+comment "#"
+action jindent:
+  class jsyntaxpane.actions.PythonIndentAction
+  key ENTER
+
+# xml
+language "XML"
+type text/xml
+comment "<!--" "-->"
+autoclose none
+action prettify:
+  class jsyntaxpane.actions.XmlPrettifyAction
+  key control P
+  text "Reformat XML"
+  set IndentAmount 2
+action tag-close:
+  class jsyntaxpane.actions.XmlTagCompleteAction
+  key typed >
+```
+
+## Notes
+
+- No `wordchars` directive: `Action.indent.WordRegex` and `Action.complete-word.WordsRegexp` are plain action
+  parameters, so `action indent:` with `set WordRegex "..."` does it.
+- An `action` block with `key` and no `class` adjusts an existing action and keeps its class (`action
+  toggle-comments:` / `key control NUMBER_SIGN`). `off` removes an action (empty `Action.<name>`).
+- A submenu `id` must be a plain identifier (`submenu surround "Surround with":`); its title is stored as
+  `Submenu_<id>` because `${...}` substitution only accepts word characters. Translation key: `submenu.<id>`.
+- The derived menu works through `${LANGUAGE_MENU}` in the default `PopupMenu`; it is empty unless the header
+  defines language actions. Only actions with a `class` and a `text` count (typed-key helpers like `tag-close`
+  stay out of menus), plus `semicolon` and the token marker implied by `mark`.
+- Translations are found by grammar name on the class path (`jsyntaxpane/<name>_<lang>[_<country>].properties`,
+  UTF-8), so they work for grammars you register yourself as well.
+- `completions https://...` and `res:` feed `KeywordCompletionProvider`; with no `completions` line the kit
+  uses `jsyntaxpane.completion.<Language>CompletionProvider` if that class exists.
+- `kitsfortypes.properties` still wins over a grammar's `type`.
+- Not done: `GrammarPlayground` applies only the lexer of the grammar you edit, not its header.

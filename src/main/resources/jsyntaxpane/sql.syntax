@@ -1,5 +1,7 @@
 # SQL (keywords are case-insensitive). Reserved words come from the former JFlex lexer.
 language "SQL"
+type text/sql
+comment "--"
 identchars "$"
 initial CODE
 

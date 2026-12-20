@@ -2,6 +2,12 @@
 # possible where a value cannot end the previous token (kind "value"); after a bare method name
 # a space-then-no-space form (puts /x/) still counts.
 language "Ruby"
+type text/ruby
+comment "#"
+action toggle-comments:
+  key control NUMBER_SIGN
+action complete-word:
+  set WordsRegexp "\\w+(\\?)?"
 kind "value" = 1
 kind "ident" = 2
 initial CODE

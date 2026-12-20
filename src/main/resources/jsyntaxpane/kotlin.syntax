@@ -1,5 +1,9 @@
 # Kotlin. String templates are part of the STRING token, nested comments are supported.
 language "Kotlin"
+type text/kotlin
+comment "//"
+dedent
+semicolon
 initial CODE
 
 state CODE:

@@ -1,5 +1,16 @@
 # Lua 5.x. Long brackets ([[ ]], [==[ ]==]) work for strings and comments; the level is remembered.
 language "Lua"
+type text/lua
+comment "--"
+dedent
+completions res:jsyntaxpane/lua-completions.txt
+config:
+  Style.OPERATOR = 0x000000, 0
+  Style.KEYWORD = 0x3333ee, 0
+  Style.STRING = 0xcc6600, 0
+  Style.NUMBER = 0x999933, 1
+  Style.IDENTIFIER = 0x000000, 0
+  Style.COMMENT = 0x339933, 2
 kind "cont" = 1
 initial CODE
 

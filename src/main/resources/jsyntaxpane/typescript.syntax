@@ -2,6 +2,10 @@
 # so every token that ends a value carries kind "value" and the regex rule says "unless after".
 # Template literals are one STRING, `${ }` expressions included.
 language "TypeScript"
+type text/typescript
+comment "//"
+dedent
+semicolon
 initial CODE
 identchars "$"
 kind "value" = 1

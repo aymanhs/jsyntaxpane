@@ -141,14 +141,6 @@ public class GrammarTest {
     }
 
     @Test
-    public void jflex() {
-        check("jflex", "package p;\nimport java.util.*;\n%%\n%class Foo\n%{ int x = 1; %}\nId = [a-z]+\n%%\n<YYINITIAL> {\n  \"if\" { return token(TokenType.KEYWORD); }\n  {Id}+ | <<EOF>> { if (a) { b(); } }\n}\n",
-                "KEYWORD:package", "KEYWORD2:%%", "KEYWORD2:%class", "KEYWORD2:%{", "KEYWORD:int", "NUMBER:1", "KEYWORD2:%}", "TYPE:Id",
-                "STRING2:[a-z]", "KEYWORD2:%%", "TYPE2:<YYINITIAL> {", "STRING:\"if\"", "KEYWORD:return", "TYPE:{Id}", "TYPE2:<<EOF>>",
-                "KEYWORD:if");
-    }
-
-    @Test
     public void syntaxFiles() {
         check("syntax", "# c\nlanguage \"X\"\nkind \"v\" = 1\nstate CODE:\n  words ignorecase \"a b\" -> KEYWORD, kind \"v\" # t\n"
                 + "  /re+\\/x/i -> STRING, push OTHER(1, ^2) balanced\n  include BASE\n  eol -> pop, unless after kind \"v\"",

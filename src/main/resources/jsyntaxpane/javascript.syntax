@@ -1,6 +1,31 @@
 # JavaScript. Template literals are one STRING, `${ }` expressions included. Like the JFlex
 # lexer, `name:` is a TYPE (object keys and labels) and there is no regex literal rule.
 language "JavaScript"
+type text/javascript text/js
+dedent
+semicolon
+action indent:
+  set WordRegex "\\w+|\\/(\\*)+"
+action execute-script:
+  class jsyntaxpane.actions.ScriptRunnerAction
+  key control R
+  text "Execute Script"
+  tooltip "Execute JavaScript in internal JRE"
+  icon play.png
+  set ScriptExtension js
+popup:
+  @default-edit
+  -
+  indent
+  unindent
+  -
+  toggle-comments
+  -
+  toggle-lines
+  -
+  execute-script
+  -
+  @edit-tools
 identchars "$"
 initial CODE
 kind "cont" = 1

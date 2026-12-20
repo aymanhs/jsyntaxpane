@@ -1,14 +1,15 @@
 # The .syntax format itself: header lines, "state NAME:" blocks and "form -> actions" rules.
 language "Syntax"
+type text/syntax
 initial CODE
 
 state CODE:
   /[ \t]+/ -> skip
   /#.*/ -> COMMENT
-  /^(?:language|initial|identchars|kind|import)(?![\p{L}\p{Nd}_])/ -> KEYWORD
+  /^(?:language|extends|type|comment|autoclose|dedent|semicolon|mark|completions|action|popup|config|initial|identchars|kind|import)(?![\p{L}\p{Nd}_])/ -> KEYWORD
   /^state(?![\p{L}\p{Nd}_])/ -> KEYWORD, push STATE_NAME
   /(?:include)(?![\p{L}\p{Nd}_])/ -> KEYWORD, push NAME_REF
-  words "otherwise eol word words ignorecase as" -> KEYWORD
+  words "otherwise eol word words ignorecase as class key text tooltip icon off set submenu none" -> KEYWORD
   "->" -> OPERATOR, push ACTIONS
   /"(?:[^"\\\r\n]|\\.)*"?/ -> STRING
   /\/(?:[^\/\\\r\n\[]|\\.|\[(?:[^\]\\\r\n]|\\.)*\]?)+\/?i?/ -> REGEX

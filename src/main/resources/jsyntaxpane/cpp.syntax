@@ -1,6 +1,8 @@
 # Cpp. As in the JFlex lexer, all-caps names are TYPE, and an unterminated string runs to
 # the end of its line.
 language "Cpp"
+extends c
+type text/cpp
 identchars "$"
 initial CODE
 

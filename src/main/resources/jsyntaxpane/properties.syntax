@@ -1,5 +1,8 @@
 # Java .properties. Keys are KEYWORD; a line ending in a backslash continues on the next line.
 language "Properties"
+type text/properties
+comment "#"
+autoclose none
 initial CODE
 kind "cont" = 1
 

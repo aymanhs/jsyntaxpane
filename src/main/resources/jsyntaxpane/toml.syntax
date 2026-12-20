@@ -1,5 +1,7 @@
 # TOML.
 language "TOML"
+type text/toml
+comment "#"
 initial CODE
 
 state CODE:

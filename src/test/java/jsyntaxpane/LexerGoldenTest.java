@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class LexerGoldenTest {
     static final String[] LEXERS = {"Bash", "C", "Clojure", "Cpp", "DOSBatch", "Go", "Groovy", "Java",
-        "JavaScript", "JFlex", "Json", "Kotlin", "Lua", "Markdown", "Properties", "Python", "Ruby",
+        "JavaScript", "Json", "Kotlin", "Lua", "Markdown", "Properties", "Python", "Ruby",
         "Rust", "Scala", "Sql", "TAL", "Toml", "TypeScript", "XHTML", "Xml", "XPath", "Yaml"};
 
     private static final String[] HOSTILE = {

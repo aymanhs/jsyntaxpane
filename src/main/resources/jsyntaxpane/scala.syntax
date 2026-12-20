@@ -1,6 +1,9 @@
 # Scala. Interpolated strings (s"..", f"..", raw"..") highlight their ${ } expressions as code;
 # block comments nest. given/using/extension... are keywords only where a name follows.
 language "Scala"
+type text/scala
+comment "//"
+dedent
 identchars "$"
 initial CODE
 

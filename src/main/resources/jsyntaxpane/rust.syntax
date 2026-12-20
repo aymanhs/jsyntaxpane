@@ -1,6 +1,11 @@
 # Rust. Rules are tried in order; the first that matches at a position wins, so longer
 # forms (raw strings, r#ident, macros, suffixed numbers) come before what they start with.
 language "Rust"
+type text/rust
+comment "//"
+autoclose "()" "[]" "\"\""
+dedent
+semicolon
 initial CODE
 
 state CODE:

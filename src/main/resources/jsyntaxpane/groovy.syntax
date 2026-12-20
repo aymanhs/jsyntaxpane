@@ -1,6 +1,11 @@
 # Groovy. GString expressions (${ }) are highlighted as code. A slashy string is only
 # possible where a value cannot end the previous token (see kind "value").
 language "Groovy"
+extends java
+type text/groovy
+config:
+  Style.COMMENT = 0x666666, 2
+  Style.COMMENT2 = 0x666666, 3
 identchars "$"
 kind "value" = 1
 kind "cont" = 2

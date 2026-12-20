@@ -1,5 +1,8 @@
 # Go.
 language "Go"
+type text/go
+comment "//"
+dedent
 initial CODE
 
 state CODE:

@@ -2,6 +2,10 @@
 # (<<EOF, <<-EOF, <<'EOF') are highlighted as strings until the delimiter line, which the former
 # JFlex lexer did not do.
 language "Bash"
+type text/bash
+comment "#"
+action toggle-comments:
+  key control NUMBER_SIGN
 initial CODE
 
 state CODE:

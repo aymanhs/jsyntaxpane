@@ -1,5 +1,8 @@
 # Clojure. ; comments, #_ discards, #"regex", :keywords, \characters, maps/sets/vectors.
 language "Clojure"
+type text/clojure
+comment ";"
+autoclose "()" "[]" "\"\""
 initial CODE
 
 state CODE:

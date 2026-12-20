@@ -35,8 +35,18 @@ public class KeywordCompletionProvider implements CompletionProvider {
         setItems(words);
     }
 
+    /** A class path resource (see {@link JarServiceProvider#readLines}) or a URL such as {@code https://...}. */
     public void setItemsURL(String url) {
-        setItems(JarServiceProvider.readLines(url));
+        if (url.matches("[A-Za-z][A-Za-z0-9+.-]*://.*")) {
+            try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    java.net.URI.create(url).toURL().openStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+                setItems(reader.lines().map(String::trim).toList());
+            } catch (java.io.IOException ex) {
+                throw new java.io.UncheckedIOException("Cannot read completions from " + url, ex);
+            }
+        } else {
+            setItems(JarServiceProvider.readLines(url));
+        }
     }
 
     public void setItems(List<String> words) {

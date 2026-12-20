@@ -18,9 +18,9 @@ frame.add(new JScrollPane(editor));              // line numbers need the scroll
 ```
 
 - `DefaultSyntaxKit.getContentTypes()` lists the supported types.
-- Everything is configured per content type by `META-INF/services/jsyntaxpane/syntaxkits/<name>syntaxkit/config.properties`,
-  which inherits `defaultsyntaxkit/config.properties`. Put a file with the same path first on your class path to override a
-  kit; see [Configuration](#configuration-reference).
+- A language declares its own settings in the header of its `.syntax` file ([SYNTAX-HEADER.md](SYNTAX-HEADER.md)); they sit on
+  top of `defaultsyntaxkit/config.properties`. A `META-INF/services/jsyntaxpane/syntaxkits/<name>syntaxkit/config.properties`
+  first on your class path is applied above both; see [Configuration](#configuration-reference).
 - Per-editor switches: `DefaultSyntaxKit.setWordWrap(editor, bool)`, `setRainbowBrackets(editor, bool)`;
   `editor.getDocument().putProperty(SyntaxDocument.USE_TABS_PROPERTY, true)` for tabs instead of spaces
   (and `PlainDocument.tabSizeAttribute` for the size).
@@ -224,8 +224,8 @@ CompletionProviders.register("text/java", ctx -> myIndex.symbolsStartingWith(ctx
 
 **Toolbar with hotkey tooltips:** `button.setToolTipText(ActionUtils.tooltipWithKey(editor.getActionMap().get("goto-line")))`.
 
-**Turn something off for one language:** in that kit's `config.properties`, `Action.quotes =` (auto-close),
-`Action.complete.TriggerChars =` (auto popup), remove entries from `PopupMenu`.
+**Turn something off for one language:** in the grammar header, `autoclose none` (auto-close), `action complete:` with
+`set TriggerChars ""` (auto popup), or a `popup:` block without the entries you do not want.
 
 **Add an LSP later:** implement `completeAsync` of a `CompletionProvider` and register it for the content type; the popup,
 snippets and keys are already handled by jsyntaxpane.

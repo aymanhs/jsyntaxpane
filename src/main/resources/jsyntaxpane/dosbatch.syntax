@@ -1,5 +1,10 @@
 # DOS/Windows batch files. Commands are case-insensitive. The text of echo is a string.
 language "DOS Batch"
+type text/dosbatch
+comment "rem"
+action toggle-comments:
+  key control NUMBER_SIGN
+autoclose none
 kind "line" = 1
 initial CODE
 

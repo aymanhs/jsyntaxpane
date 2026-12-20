@@ -102,6 +102,8 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	private final Lexer lexer;
 	/** Grammar name when the kit is configured by grammar rather than by class, else null */
 	private final String syntax;
+	/** The grammar behind {@link #syntax}, for its header; null for kits built from a lexer or a class. */
+	private final RuleLexer.Definition definition;
 	private final String contentType;
 	private static final Logger LOG = Logger.getLogger(DefaultSyntaxKit.class.getName());
 	private final Map<JEditorPane, List<SyntaxComponent>> editorComponents =
@@ -146,6 +148,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		super();
 		this.lexer = lexer;
 		this.syntax = null;
+		this.definition = null;
 		this.contentType = contentTypeOf(getClass());
 	}
 
@@ -160,7 +163,8 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	 */
 	public DefaultSyntaxKit(String syntaxName) {
 		super();
-		this.lexer = RuleLexer.bundled(syntaxName).newLexer();
+		this.definition = RuleLexer.bundled(syntaxName);
+		this.lexer = definition.newLexer();
 		this.syntax = syntaxName;
 		this.contentType = "text/" + syntaxName;
 	}
@@ -177,9 +181,11 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		if (getClass().getClassLoader() instanceof TypeLoader tl) {
 			this.syntax = tl.syntax;
 			this.contentType = tl.type;
-			this.lexer = tl.definition().newLexer();
+			this.definition = tl.definition();
+			this.lexer = definition.newLexer();
 		} else {
 			this.syntax = null;
+			this.definition = null;
 			this.contentType = contentTypeOf(getClass());
 			this.lexer = RuleLexer.bundled(syntaxName(getClass())).newLexer();
 		}
@@ -655,9 +661,15 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 			String type = e.getKey().toString();
 			String value = e.getValue().toString();
 			if (value.indexOf('.') < 0) {
-				registerSyntax(type, value, null);
+				registerGrammar(type, value, null);
 			} else {
 				registerContentType(type, value);
+			}
+		}
+		// the content types the bundled grammars declare with `type`, unless the file above gave one a kit
+		for (String line : JarServiceProvider.readLines("jsyntaxpane/grammars")) {
+			if (!line.isEmpty() && line.charAt(0) != '#') {
+				registerHeaderTypes(line, RuleLexer.bundled(line));
 			}
 		}
 		initialized = true;
@@ -681,9 +693,23 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	 * configuration ({@code META-INF/services/jsyntaxpane/syntaxkits/<name>syntaxkit/config.properties}).
 	 */
 	public static void registerSyntax(String type, String syntaxName, RuleLexer.Definition definition) {
+		registerGrammar(type, syntaxName, definition);
+		registerHeaderTypes(syntaxName, definition != null ? definition : RuleLexer.bundled(syntaxName));
+	}
+
+	private static void registerGrammar(String type, String syntaxName, RuleLexer.Definition definition) {
 		JEditorPane.registerEditorKitForContentType(type, jsyntaxpane.syntaxkits.GrammarKit.class.getName(),
 			new TypeLoader(type, syntaxName, definition));
 		CONTENT_TYPES.add(type);
+	}
+
+	/** Registers the {@code type}s a grammar's header declares, except those that already have a kit. */
+	private static void registerHeaderTypes(String syntaxName, RuleLexer.Definition definition) {
+		for (String type : definition.header().types()) {
+			if (!CONTENT_TYPES.contains(type)) {
+				registerGrammar(type, syntaxName, definition);
+			}
+		}
 	}
 
 	/**
@@ -811,7 +837,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		if (syntax == null) {
 			return getConfig(this.getClass());
 		}
-		Configuration config = getConfig(syntax);
+		Configuration config = getConfig(syntax, definition);
 		synchronized (DefaultSyntaxKit.class) {
 			if (COMPLETIONS_REGISTERED.add(contentType)) {
 				CompletionProviders.registerFromConfig(contentType, config);
@@ -827,17 +853,39 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	 * instead (C++ extends C, Groovy extends Java).
 	 */
 	public static synchronized Configuration getConfig(String syntaxName) {
+		return getConfig(syntaxName, null);
+	}
+
+	/**
+	 * Like {@link #getConfig(String)}, for a grammar that may not be a bundled one. Layers, lowest first:
+	 * the parent ({@code extends} in the grammar header, else {@code Extends} in the legacy file, else the
+	 * default configuration), the grammar header's directives, then the legacy {@code config.properties}.
+	 */
+	private static synchronized Configuration getConfig(String syntaxName, RuleLexer.Definition definition) {
 		Configuration config = SYNTAX_CONFIGS.get(syntaxName);
 		if (config == null) {
 			String path = "jsyntaxpane/syntaxkits/" + syntaxName.toLowerCase(Locale.ROOT) + "syntaxkit";
 			Properties p = JarServiceProvider.readProperties(path + "/config", Locale.getDefault());
-			String parentName = p.getProperty("Extends");
+			jsyntaxpane.lexers.Header header = headerOf(syntaxName, definition);
+			String parentName = header.extendsName() != null ? header.extendsName() : p.getProperty("Extends");
 			Configuration parent = parentName == null ? getConfig(DefaultSyntaxKit.class) : getConfig(parentName.trim());
 			config = new Configuration(path, syntaxName + "SyntaxKit", parent);
+			config.putAll(GrammarConfig.compile(header, parent, syntaxName, Locale.getDefault()));
 			config.putAll(p);
 			SYNTAX_CONFIGS.put(syntaxName, config);
 		}
 		return config;
+	}
+
+	private static jsyntaxpane.lexers.Header headerOf(String syntaxName, RuleLexer.Definition definition) {
+		if (definition != null) {
+			return definition.header();
+		}
+		try {
+			return RuleLexer.bundled(syntaxName).header();
+		} catch (IllegalArgumentException ex) {
+			return jsyntaxpane.lexers.Header.EMPTY; // not a bundled grammar: only a legacy config file, if any
+		}
 	}
 
 	/**
@@ -879,7 +927,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		String url = kit.getName().replace(".", "/") + "/config";
 		Properties p = JarServiceProvider.readProperties(url, Locale.getDefault());
 		if (p.size() == 0) {
-			// normal for a kit that only inherits its parent's configuration (C++ from C, JFlex from Java)
+			// normal for a kit that only inherits its parent's configuration (C++ from C)
 			LOG.log(Level.FINE, "no configuration of its own for: {0} (looked for {1}.properties)",
 				new Object[]{kit, url});
 		} else {

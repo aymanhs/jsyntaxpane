@@ -74,9 +74,10 @@ on changed files, Ctrl+S to save), a clickable status bar per tab, Quick Open (C
 
 **Languages** (content type `text/<name>`): Java, Groovy, Scala, Kotlin, C, C++,
 Go, Rust, JavaScript (`text/javascript`, `text/js`), TypeScript, JSON, Python, Ruby, Lua, Bash, DOS
-batch, SQL, XML, XHTML, XPath, YAML, TOML, Markdown, Properties, Clojure, JFlex, .syntax grammars,
-TAL and plain text. The full list is in
-[`kitsfortypes.properties`](src/main/resources/META-INF/services/jsyntaxpane/kitsfortypes.properties).
+batch, SQL, XML, XHTML, XPath, YAML, TOML, Markdown, Properties, Clojure, .syntax grammars,
+TAL and plain text. Each grammar names its content types on a `type` line in its own
+[`.syntax` file](src/main/resources/jsyntaxpane); the grammars are indexed in
+[`grammars`](src/main/resources/META-INF/services/jsyntaxpane/grammars).
 The highlighters cover common syntax, not every construct of every language; none
 of them is a parser.
 
@@ -127,8 +128,11 @@ Sort lines, trim trailing whitespace, tabs/spaces conversion and final newline a
 
 ## Configuration
 
-Each kit reads `META-INF/services/jsyntaxpane/.../config.properties`. Change
-settings in code before the editors are created:
+Per-language settings (comment syntax, auto-close pairs, actions, popup menu, completions, translations)
+are declared in the header of the language's `.syntax` file, see
+[docs/SYNTAX-HEADER.md](docs/SYNTAX-HEADER.md). Everything else, and the defaults, is in
+`META-INF/services/jsyntaxpane/defaultsyntaxkit/config.properties`. Change settings in code before the
+editors are created:
 
 ```java
 DefaultSyntaxKit.initKit();
@@ -234,15 +238,17 @@ lines an edit can affect (`IncrementalLexingTest` is where to check the conditio
 Most languages need no Java at all, see *Rule-based lexers* below. To make a kit a content type,
 register it in `kitsfortypes.properties` (or the same file of your own JAR).
 
-There is no class per language. `kitsfortypes.properties` maps a content type to a grammar name
-(`text/java=java`; a value with dots is a class name of your own). `new DefaultSyntaxKit("python")`
+There is no class per language. A grammar names its content types with a `type text/java` line in its
+header, and `kitsfortypes.properties` can still map a content type to a grammar name (`text/java=java`; a
+value with dots is a class name of your own) and wins over the grammar. `new DefaultSyntaxKit("python")`
 is a kit for the bundled `python.syntax`. To add a content type:
 `DefaultSyntaxKit.registerSyntax("text/mine", "mine", RuleLexer.read(reader))`, then
 `editor.setContentType("text/mine")`. (`JEditorPane` creates kits from a class name and tells them
 nothing else, so each type gets its own copy of the tiny `GrammarKit` class from its own class loader,
-which carries the grammar.) Per-language settings are in
-`META-INF/services/jsyntaxpane/syntaxkits/<name>syntaxkit/config.properties`;
-`Extends = java` there makes another language's settings the parent (C++ extends C).
+which carries the grammar.) Per-language settings are in the grammar's header
+([docs/SYNTAX-HEADER.md](docs/SYNTAX-HEADER.md)); `extends java` there makes another language's settings the
+parent (C++ extends C). A `META-INF/services/jsyntaxpane/syntaxkits/<name>syntaxkit/config.properties` of your own
+still works and is applied on top of the header.
 hints. Existing constructors set both to zero. A lexer can combine the
 `Token.SYMBOL_DEFINITION`, `SYMBOL_REFERENCE`, `SYMBOL_FUNCTION`, and
 `SYMBOL_CLASS` flags; the remaining four bits are available to applications.
@@ -301,8 +307,9 @@ try (Reader reader = Files.newBufferedReader(Path.of("example.syntax"), Standard
 editor.setContentType("text/example");
 ```
 
-To ship it in your own JAR instead, put the file at `jsyntaxpane/<name>.syntax` and add
-`text/example=example` to `META-INF/services/jsyntaxpane/kitsfortypes.properties`.
+To ship it in your own JAR instead, put the file at `jsyntaxpane/<name>.syntax` with a `type text/example`
+line in its header and add `text/example=example` to `META-INF/services/jsyntaxpane/kitsfortypes.properties`
+(the `grammars` index is only for the grammars bundled with this library).
 
 To see changes live, run the `SyntaxTester` demo and press **Grammar**: it opens the grammar of the
 current language (or a template) in an editor, re-highlights the main editor as you type, and shows

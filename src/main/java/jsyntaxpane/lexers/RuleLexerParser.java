@@ -22,12 +22,13 @@ final class RuleLexerParser {
     private record Line(int number, String text) {}
     /** A parsed file: its lines after the header, kinds, initial state and imports (alias to grammar name). */
     private record Grammar(String initial, Map<String, Short> kinds, List<Line> lines, Map<String, String> imports,
-            String identChars) {}
+            String identChars, Header header) {}
 
     static RuleLexer.Definition read(Reader reader, RuleLexer.Imports imports) throws IOException {
         Grammar main = parse(reader);
         RuleLexer.Builder builder = RuleLexer.builder(main.initial());
         builder.identChars(main.identChars());
+        builder.header(main.header());
         emit(main, "", builder, imports, new ArrayList<>());
         return builder.build();
     }
@@ -40,6 +41,7 @@ final class RuleLexerParser {
         Map<String, Short> kinds = new LinkedHashMap<>();
         Map<String, String> imports = new LinkedHashMap<>();
         String identChars = "";
+        HeaderBuilder header = new HeaderBuilder();
         String initial = null;
         String firstState = null;
         String line;
@@ -51,7 +53,18 @@ final class RuleLexerParser {
                 continue;
             }
             Line source = new Line(number, text);
+            int indent = 0;
+            while (Character.isWhitespace(line.charAt(indent))) {
+                indent++;
+            }
             try {
+                if (header.inBlock()) {
+                    if (indent > 0) {
+                        header.blockLine(indent, text);
+                        continue;
+                    }
+                    header.endBlock();
+                }
                 Cursor c = new Cursor(text);
                 if (c.take("initial")) {
                     if (initial != null) {
@@ -78,9 +91,8 @@ final class RuleLexerParser {
                     if (imports.putIfAbsent(alias, grammar) != null) {
                         throw new IllegalArgumentException("Duplicate import alias: " + alias);
                     }
-                } else if (c.take("language")) {
-                    c.quoted();
-                    c.end();
+                } else if (indent == 0 && header.directive(c, firstState != null)) {
+                    // a header directive, handled by the builder
                 } else {
                     if (c.take("state")) {
                         String state = c.identifier();
@@ -96,13 +108,16 @@ final class RuleLexerParser {
                 throw error(source, ex);
             }
         }
+        if (header.inBlock()) {
+            header.endBlock();
+        }
         if (initial == null) {
             initial = firstState;
         }
         if (initial == null) {
             throw new IllegalArgumentException("Lexer definition has no initial state");
         }
-        return new Grammar(initial, kinds, lines, imports, identChars);
+        return new Grammar(initial, kinds, lines, imports, identChars, header.build());
     }
 
     /**
@@ -309,7 +324,7 @@ final class RuleLexerParser {
         return new IllegalArgumentException("Line " + line.number() + ": " + cause.getMessage(), cause);
     }
 
-    private static final class Cursor {
+    static final class Cursor {
         private final String text;
         private int at;
 
@@ -356,6 +371,30 @@ final class RuleLexerParser {
             if (!take(value)) {
                 throw new IllegalArgumentException("Expected " + value);
             }
+        }
+
+        /** The rest of the line, trimmed, comments not stripped. */
+        String rest() {
+            space();
+            String value = text.substring(at).trim();
+            at = text.length();
+            if (value.isEmpty()) {
+                throw new IllegalArgumentException("Expected a value");
+            }
+            return value;
+        }
+
+        /** A run of non-blank characters, such as a grammar name or a content type. */
+        String word() {
+            space();
+            int start = at;
+            while (at < text.length() && !Character.isWhitespace(text.charAt(at)) && text.charAt(at) != '#') {
+                at++;
+            }
+            if (at == start) {
+                throw new IllegalArgumentException("Expected a word");
+            }
+            return text.substring(start, at);
         }
 
         String identifier() {

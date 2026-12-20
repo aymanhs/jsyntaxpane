@@ -28,7 +28,6 @@ public class LocalizationTest {
     private static final String[] IGNORE_CASE = {"Ignorovat velikost písmen", "Ignorer la casse",
         "Ignorar mayúsculas", "Ignorar maiúsculas", "Без учёта регистра"};
     private static final String DEFAULT_CONFIG = "jsyntaxpane/defaultsyntaxkit/config";
-    private static final String JAVA_CONFIG = "jsyntaxpane/syntaxkits/javasyntaxkit/config";
 
     @Test
     public void translationsCoverBundleAndPreserveFormatArguments() throws Exception {
@@ -61,21 +60,25 @@ public class LocalizationTest {
     @Test
     public void localizedConfigurationsOverrideLabelsAndRetainDefaults() throws Exception {
         Properties defaultKeys = readConfig("defaultsyntaxkit/config_de.properties");
-        Properties javaKeys = readConfig("syntaxkits/javasyntaxkit/config_de.properties");
+        Properties javaKeys = readBundle("java_de.properties");
         Properties english = JarServiceProvider.readProperties(DEFAULT_CONFIG, Locale.ENGLISH);
         for (int i = 0; i < LANGUAGES.length; i++) {
             String language = LANGUAGES[i];
             assertEquals(defaultKeys.stringPropertyNames(),
                     readConfig("defaultsyntaxkit/config_" + language + ".properties").stringPropertyNames(), language);
             assertEquals(javaKeys.stringPropertyNames(),
-                    readConfig("syntaxkits/javasyntaxkit/config_" + language + ".properties").stringPropertyNames(), language);
+                    readBundle("java_" + language + ".properties").stringPropertyNames(), language);
 
             Locale locale = Locale.of(language, "ZZ");
             Properties config = JarServiceProvider.readProperties(DEFAULT_CONFIG, locale);
             assertEquals(FIND[i], config.getProperty("Action.find.MenuText"));
             assertEquals(english.getProperty("Action.find"), config.getProperty("Action.find"));
-            assertEquals(SURROUND[i],
-                    JarServiceProvider.readProperties(JAVA_CONFIG, locale).getProperty("SURROUND_WITH"));
+            java.util.Map<String, String> java = GrammarConfig.compile(
+                    jsyntaxpane.lexers.RuleLexer.bundled("java").header(),
+                    DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class), "java", locale);
+            assertEquals(SURROUND[i], java.get("Submenu_surround"));
+            assertEquals(readUtf8("java_" + language + ".properties").getProperty("action.surround-try.text"),
+                    java.get("Action.surround-try.MenuText"));
         }
     }
 
@@ -109,6 +112,16 @@ public class LocalizationTest {
                     .invoke(null, "test/config");
             assertEquals("value", result.getProperty("key"));
             assertTrue(closed.get(), "Configuration stream must be closed");
+        }
+    }
+
+    /** Grammar translation files are UTF-8. */
+    private Properties readUtf8(String name) throws Exception {
+        try (InputStream input = getClass().getResourceAsStream("/jsyntaxpane/" + name)) {
+            assertNotNull(input, name);
+            Properties properties = new Properties();
+            properties.load(new InputStreamReader(input, StandardCharsets.UTF_8));
+            return properties;
         }
     }
 

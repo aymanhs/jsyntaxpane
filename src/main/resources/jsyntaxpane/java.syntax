@@ -1,6 +1,75 @@
 # Java. Restricted words (record, var, sealed, module directives) are only keywords where
 # a declaration follows. Javadoc tags are COMMENT2.
 language "Java"
+type text/java
+dedent
+semicolon
+mark IDENTIFIER TYPE TYPE2 TYPE3
+action indent:
+  set WordRegex "\\w+|\\/(\\*)+"
+action complete:
+  set TriggerChars "."
+action toggle-word-wrap:
+  class jsyntaxpane.actions.ToggleWordWrapAction
+  key alt Z
+  text "Toggle Word Wrap"
+action surround-try:
+  class jsyntaxpane.actions.TemplateAction
+  key control T
+  text "try catch block"
+  tooltip "Surround selection with a try catch block"
+  set Template "try {\n    #{selection}\n} catch (#{p:Exception} ex) {\n} finally {\n}"
+  set WholeLines true
+action surround-while:
+  class jsyntaxpane.actions.TemplateAction
+  key control W
+  text "while loop"
+  tooltip "Surround selection in while loop"
+  set Template "while(#{p:condition}) {\n    #{selection}\n}"
+  set WholeLines true
+action surround-debug:
+  class jsyntaxpane.actions.TemplateAction
+  key control D
+  text "Debug Expression"
+  tooltip "Output expression to System.out"
+  set Template "System.out.println(\"The value of #{selection} = \" + (#{selection}));"
+  set WholeLines false
+  set MustHaveSelection true
+action surround-if:
+  class jsyntaxpane.actions.TemplateAction
+  key control I
+  text "Surround with If"
+  tooltip "Surround expression with If condition"
+  set Template "if(#{p:condition}) {\n    #{selection}\n}\n"
+  set WholeLines true
+  set MustHaveSelection true
+action surround-comment:
+  class jsyntaxpane.actions.TemplateAction
+  text "Block comment"
+  tooltip "Surround lines with block comments"
+  set Template "/*\n#{selection}\n*/"
+  set WholeLines true
+  set MustHaveSelection true
+popup:
+  @default-edit
+  -
+  indent
+  unindent
+  -
+  toggle-comments
+  -
+  submenu surround "Surround with":
+    surround-try
+    surround-while
+    surround-debug
+    surround-if
+    surround-comment
+  toggle-lines
+  toggle-token-marker
+  -
+  @edit-tools
+config:
+  SingleColorSelect = true
 identchars "$"
 initial CODE
 

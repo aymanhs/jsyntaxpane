@@ -1,5 +1,8 @@
 # TAL (Tandem Application Language). Keywords are case-insensitive; ! ... ! and -- start comments.
 language "TAL"
+type text/tal
+comment "--"
+autoclose none
 initial CODE
 
 state CODE:

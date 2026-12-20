@@ -1,5 +1,10 @@
 # Markdown. Fenced code blocks last until a fence of the same character and at least the same length.
 language "Markdown"
+type text/markdown
+comment "<!--" "-->"
+autoclose none
+action jindent:
+  off
 initial CODE
 
 state CODE:

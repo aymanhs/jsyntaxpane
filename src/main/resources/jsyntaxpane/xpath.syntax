@@ -1,6 +1,11 @@
 # XPath / XQuery expressions. Operator words (and, or, div, eq...) are keywords only after a
 # value, so elements with those names still work as path steps.
 language "XPath"
+type text/xpath
+popup:
+  @default-edit
+  -
+  toggle-lines
 kind "value" = 1
 initial CODE
 

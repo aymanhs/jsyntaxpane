@@ -157,6 +157,7 @@ public final class RuleLexer extends LineLexer {
 
     /** A validated, shareable lexer definition. */
     public static final class Definition {
+        private final Header header;
         private final String initial;
         private final Map<String, Dispatch> states;
         private final Map<String, Short> kinds;
@@ -165,7 +166,8 @@ public final class RuleLexer extends LineLexer {
         private final IdChars ids;
 
         private Definition(String initial, Map<String, Dispatch> states, Map<String, Short> kinds, int ruleCount,
-                boolean tracksPrev, IdChars ids) {
+                boolean tracksPrev, IdChars ids, Header header) {
+            this.header = header;
             this.ids = ids;
             this.initial = initial;
             this.states = states;
@@ -176,6 +178,11 @@ public final class RuleLexer extends LineLexer {
 
         public RuleLexer newLexer() {
             return new RuleLexer(this);
+        }
+
+        /** The language facts declared in the grammar's header; never null. */
+        public Header header() {
+            return header;
         }
 
         /** Returns the numeric subtype assigned to a name in this definition. */
@@ -194,6 +201,13 @@ public final class RuleLexer extends LineLexer {
         private final Map<String, List<RuleBuilder>> states = new LinkedHashMap<>();
         private final Map<String, Short> kinds = new LinkedHashMap<>();
         private IdChars ids = IdChars.DEFAULT;
+        private Header header = Header.EMPTY;
+
+        /** Sets the language facts of the definition (see {@link Header}). */
+        public Builder header(Header header) {
+            this.header = Objects.requireNonNull(header, "header");
+            return this;
+        }
 
         /**
          * Adds characters (beyond Unicode letters, digits and {@code _}) that count as part of an
@@ -260,7 +274,7 @@ public final class RuleLexer extends LineLexer {
                 }
                 compiled.put(entry.getKey(), dispatch(rules, eolRules));
             }
-            return new Definition(initial, Map.copyOf(compiled), Map.copyOf(kinds), index, tracksPrev, ids);
+            return new Definition(initial, Map.copyOf(compiled), Map.copyOf(kinds), index, tracksPrev, ids, header);
         }
 
         /** The rules of a state with each {@code include} replaced, in place, by the included state's rules. */

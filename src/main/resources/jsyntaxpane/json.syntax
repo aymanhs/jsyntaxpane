@@ -1,5 +1,17 @@
 # JSON. An object key (a string followed by a colon) is a TYPE, other strings are STRING.
 language "JSON"
+type text/json
+autoclose "[]" "\"\""
+dedent
+action toggle-comments:
+  off
+popup:
+  @default-edit
+  -
+  indent
+  unindent
+  -
+  @edit-tools
 initial CODE
 
 state CODE:

@@ -1,6 +1,25 @@
 # Python. Rules are tried in order. Strings, with their r/u/b/f prefixes, end at the end of the
 # line unless it is continued with a backslash, except triple-quoted ones.
 language "Python"
+type text/python
+comment "#"
+action toggle-comments:
+  key control NUMBER_SIGN
+action indent:
+  set WordRegex "\\w+|\\/(\\*)+"
+action jindent:
+  class jsyntaxpane.actions.PythonIndentAction
+  key ENTER
+action unindent:
+  text "Un-Indent"
+  tooltip "Un-Indent block"
+popup:
+  @default-edit
+  -
+  indent
+  unindent
+  -
+  @edit-tools
 initial CODE
 kind "cont" = 1
 

@@ -1,4 +1,23 @@
 language "Plain text"
+type text/plain
+autoclose none
+popup:
+  cut-to-clipboard
+  copy-to-clipboard
+  paste-from-clipboard
+  -
+  select-all
+  -
+  undo
+  redo
+  -
+  find
+  find-next
+  goto-line
+  -
+  complete-word
+config:
+  Components = jsyntaxpane.components.CurrentLineMarker, jsyntaxpane.components.LineNumbersRuler
 initial CODE
 
 state CODE:

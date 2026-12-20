@@ -36,7 +36,7 @@ public final class ContentTypes {
 
     private static final Map<String, String> NAMES = Map.ofEntries(
             Map.entry("c", "C"), Map.entry("cpp", "C++"), Map.entry("dosbatch", "DOS Batch"),
-            Map.entry("xhtml", "HTML"), Map.entry("jflex", "JFlex"), Map.entry("tal", "TAL"),
+            Map.entry("xhtml", "HTML"), Map.entry("tal", "TAL"),
             Map.entry("sql", "SQL"), Map.entry("xml", "XML"), Map.entry("json", "JSON"), Map.entry("yaml", "YAML"),
             Map.entry("toml", "TOML"), Map.entry("javascript", "JavaScript"), Map.entry("js", "JavaScript"),
             Map.entry("typescript", "TypeScript"), Map.entry("plain", "Plain Text"), Map.entry("xpath", "XPath"));

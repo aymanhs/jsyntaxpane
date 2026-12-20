@@ -1,6 +1,13 @@
 # YAML. A block scalar (| or >) lasts while its lines are indented deeper than the line that
 # opened it, so each indented line runs in LINE with its indentation as argument.
 language "YAML"
+type text/yaml
+comment "#"
+action toggle-comments:
+  key control NUMBER_SIGN
+action jindent:
+  class jsyntaxpane.actions.PythonIndentAction
+  key ENTER
 initial CODE
 
 state CODE:
