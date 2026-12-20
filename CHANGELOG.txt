@@ -1,4 +1,5 @@
 Version 3.1.1
+    * Grammar headers now support readable triple-quoted multiline abbreviations, inline completion lists and file associations; bundled keyword files and workspace extensions.properties move into the grammars (breaking for direct resource references). Grammar playground error line numbers are clickable.
     * Abbreviations are declared in an "abbreviations:" block in each .syntax header, with templates shared by Tab, F8 and completion. Existing snippets move into the grammars, with new snippets for Lua, XML, XHTML, Markdown, YAML, TOML, JSON, Properties, XPath and .syntax. Custom AbbreviationProvider and AbbreviationCompletionProvider registrations still work.
     * Remove JavaAbbreviationProvider and the bundled *.abbreviations.properties files (breaking for applications that referenced them directly); Java and Groovy snippets now come from their grammars.
     * WorkspaceDemo uses the tester's icons and adds shortcut help, Keys, outline, breadcrumbs and minimap controls. Toggles track the active tab; toolbar wrap, rainbow and tabs changes apply to all open files and new files.

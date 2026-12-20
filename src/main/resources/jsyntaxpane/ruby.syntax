@@ -3,15 +3,59 @@
 # a space-then-no-space form (puts /x/) still counts.
 language "Ruby"
 type text/ruby
+files rb
+completions:
+  BEGIN END alias and begin break case
+  class def defined? do else elsif end
+  ensure false for if in module next
+  nil not or redo rescue retry return
+  self super then true undef unless until
+  when while yield require require_relative include extend
+  attr_accessor attr_reader attr_writer puts print p pp
+  raise lambda proc each map select reject
+  reduce inject collect detect each_with_index times upto
+  downto nil? empty? to_s to_i to_a to_sym
+  Array Hash String Integer Float Symbol Struct
+  Comparable Enumerable
 abbreviations:
-  def "def #{p:name}(#{p:args})\n  #{p:}\nend"
-  cl "class #{p:Name}\n  def initialize(#{p:})\n    #{p:}\n  end\nend"
-  mod "module #{p:Name}\n  #{p:}\nend"
+  def """
+    def #{p:name}(#{p:args})
+      #{p:}
+    end
+  """
+  cl """
+    class #{p:Name}
+      def initialize(#{p:})
+        #{p:}
+      end
+    end
+  """
+  mod """
+    module #{p:Name}
+      #{p:}
+    end
+  """
   ife "if #{p:condition}\n  #{p:}\nelse\n  \nend"
-  each "#{p:items}.each do |#{p:item}|\n  #{p:}\nend"
+  each """
+    #{p:items}.each do |#{p:item}|
+      #{p:}
+    end
+  """
   map "#{p:items}.map { |#{p:x}| #{p:} }"
-  case "case #{p:expr}\nwhen #{p:value}\n  #{p:}\nelse\nend"
-  beg "begin\n  #{p:}\nrescue #{p:StandardError} => e\n  raise\nend"
+  case """
+    case #{p:expr}
+    when #{p:value}
+      #{p:}
+    else
+    end
+  """
+  beg """
+    begin
+      #{p:}
+    rescue #{p:StandardError} => e
+      raise
+    end
+  """
   attr "attr_accessor :#{p:name}"
 comment "#"
 action toggle-comments:

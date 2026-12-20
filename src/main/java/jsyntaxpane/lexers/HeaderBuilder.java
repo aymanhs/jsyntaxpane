@@ -42,6 +42,12 @@ final class HeaderBuilder {
     private final Map<String, String> config = new LinkedHashMap<>();
     private final Map<String, String> abbreviations = new LinkedHashMap<>();
     private boolean hasAbbreviations;
+    private final List<String> files = new ArrayList<>();
+    private final List<String> completionItems = new ArrayList<>();
+    private boolean hasCompletionItems;
+    private String multilineName;
+    private int multilineIndent;
+    private final List<String> multilineLines = new ArrayList<>();
 
     /** The open block, or null. */
     private Block block;
@@ -60,6 +66,36 @@ final class HeaderBuilder {
         block.line(indent, new Cursor(text), text);
     }
 
+    boolean inMultilineAbbreviation() {
+        return multilineName != null;
+    }
+
+    void multilineLine(String line) {
+        int indent = 0;
+        while (indent < line.length() && Character.isWhitespace(line.charAt(indent))) {
+            indent++;
+        }
+        if (indent == multilineIndent && line.substring(indent).equals("\"\"\"")) {
+            int margin = multilineLines.stream().filter(s -> !s.isBlank())
+                    .mapToInt(s -> {
+                        int n = 0;
+                        while (n < s.length() && Character.isWhitespace(s.charAt(n))) n++;
+                        return n;
+                    }).min().orElse(0);
+            String template = multilineLines.stream()
+                    .map(s -> s.isBlank() ? "" : s.substring(margin))
+                    .collect(java.util.stream.Collectors.joining("\n"));
+            abbreviations.put(multilineName, template);
+            multilineName = null;
+            multilineLines.clear();
+        } else {
+            if (!line.isBlank() && indent <= multilineIndent) {
+                throw new IllegalArgumentException("Expected an indented abbreviation line or closing \"\"\"");
+            }
+            multilineLines.add(line);
+        }
+    }
+
     void endBlock() {
         block.end();
         block = null;
@@ -71,7 +107,7 @@ final class HeaderBuilder {
      */
     boolean directive(Cursor c, boolean inStates) {
         String keyword = null;
-        for (String candidate : List.of("language", "extends", "type", "comment", "autoclose", "dedent", "semicolon",
+        for (String candidate : List.of("language", "extends", "type", "files", "comment", "autoclose", "dedent", "semicolon",
                 "mark", "completions", "abbreviations", "outline", "blocks", "fold", "action", "popup", "config")) {
             if (c.take(candidate)) {
                 keyword = candidate;
@@ -104,6 +140,15 @@ final class HeaderBuilder {
                     if (!types.contains(type)) {
                         types.add(type);
                     }
+                } while (!c.atEnd());
+            }
+            case "files" -> {
+                do {
+                    String file = c.word();
+                    if (file.contains("/") || file.contains("\\")) {
+                        throw new IllegalArgumentException("Expected an extension or a file name: " + file);
+                    }
+                    files.add(file);
                 } while (!c.atEnd());
             }
             case "comment" -> {
@@ -149,14 +194,27 @@ final class HeaderBuilder {
                 } while (!c.atEnd());
             }
             case "completions" -> {
-                once(completions, keyword);
-                String first = c.word();
-                if (first.equals("class")) {
-                    completions = new Header.Completions(true, c.word());
-                } else {
-                    completions = new Header.Completions(false, first);
+                if (hasCompletionItems) {
+                    throw new IllegalArgumentException("Duplicate completions");
                 }
-                c.end();
+                once(completions, keyword);
+                if (c.take(":")) {
+                    c.end();
+                    hasCompletionItems = true;
+                    block = (indent, entry, raw) -> {
+                        do {
+                            completionItems.add(entry.peek('"') ? entry.quoted() : entry.word());
+                        } while (!entry.atEnd());
+                    };
+                } else {
+                    String first = c.word();
+                    if (first.equals("class")) {
+                        completions = new Header.Completions(true, c.word());
+                    } else {
+                        completions = new Header.Completions(false, first);
+                    }
+                    c.end();
+                }
             }
             case "abbreviations" -> {
                 if (hasAbbreviations) {
@@ -167,10 +225,17 @@ final class HeaderBuilder {
                 hasAbbreviations = true;
                 block = (indent, entry, raw) -> {
                     String name = entry.word();
-                    String template = entry.quoted();
-                    entry.end();
-                    if (abbreviations.putIfAbsent(name, template) != null) {
+                    if (abbreviations.containsKey(name)) {
                         throw new IllegalArgumentException("Duplicate abbreviation: " + name);
+                    }
+                    if (entry.take("\"\"\"")) {
+                        entry.end();
+                        multilineName = name;
+                        multilineIndent = indent;
+                    } else {
+                        String template = entry.quoted();
+                        entry.end();
+                        abbreviations.put(name, template);
                     }
                 };
             }
@@ -254,7 +319,7 @@ final class HeaderBuilder {
 
     Header build() {
         return new Header(language, extendsName, types, comment, autoclose, dedent, semicolon, mark, completions,
-                actions, popup, outline, blocks, fold, config, abbreviations);
+                actions, popup, outline, blocks, fold, config, abbreviations, files, completionItems);
     }
 
     /** The lines of a {@code fold} block: braces, brackets, comments, outline, indent, imports words... */

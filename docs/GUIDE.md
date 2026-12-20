@@ -83,13 +83,13 @@ Open the popup automatically after typing certain characters: `Action.complete.T
 
 | Class | What |
 | --- | --- |
-| `KeywordCompletionProvider` | words from `jsyntaxpane/completion/<lang>.keywords.txt` (one per line); quiet after `.` |
+| `KeywordCompletionProvider` | words from a grammar's `completions:` block or a configured resource; quiet after `.` |
 | `JavaReflectionCompletionProvider` | after `Foo.` or `var.`: members found by reflection; methods insert `name(#{p:Type arg0}, ...)` |
 | Grammar abbreviations | snippets from each language's `.syntax` header (`psvm`, `sout`, `fori`, ...) |
 | `AbbreviationCompletionProvider` (core) | programmatically supplied snippets or snippets from a properties file |
 
-Keywords and reflection examples are registered by `initKit()` through `ExampleCompletions`; Lua's keyword list
-comes from its grammar. Snippets are declared in the `.syntax` files, including Lua, XML, XHTML, Markdown, YAML,
+Completion words and snippets are declared in `.syntax` files; `ExampleCompletions` registers Java and Groovy
+reflection completion. Snippets include Lua, XML, XHTML, Markdown, YAML,
 TOML and JSON. To replace registered providers: `CompletionProviders.clear(type)`.
 
 ## Snippets and abbreviations
@@ -111,7 +111,10 @@ selected one, and in the completion popup). Any registered provider that also im
 ```
 abbreviations:
   pr "print(#{p:})"
-  def "def #{p:name}(#{p:args}):\n    #{p:pass}"
+  def """
+    def #{p:name}(#{p:args}):
+        #{p:pass}
+  """
 ```
 
 Or register your own provider:

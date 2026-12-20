@@ -1,18 +1,73 @@
 # Kotlin. String templates are part of the STRING token, nested comments are supported.
 language "Kotlin"
 type text/kotlin
+files kt kts
+completions:
+  abstract actual annotation as break by catch
+  class companion const constructor continue crossinline data
+  delegate do dynamic else enum expect external
+  false final finally for fun get if
+  import in infix init inline inner interface
+  internal is it lateinit lazy noinline null
+  object open operator out override package private
+  protected public reified return sealed set super
+  suspend tailrec this throw true try typealias
+  val var vararg when where while Int
+  Long Double Float Boolean Char String Byte
+  Short Any Unit Nothing Array List MutableList
+  Map MutableMap Set MutableSet println print listOf
+  mutableListOf mapOf mutableMapOf setOf arrayOf require check
+  error
 abbreviations:
-  main "fun main() {\n    #{p:}\n}"
-  fn "fun #{p:name}(#{p:args}): #{p:Unit} {\n    #{p:}\n}"
+  main """
+    fun main() {
+        #{p:}
+    }
+  """
+  fn """
+    fun #{p:name}(#{p:args}): #{p:Unit} {
+        #{p:}
+    }
+  """
   pl "println(#{p:})"
-  cl "class #{p:Name}(#{p:}) {\n}"
+  cl """
+    class #{p:Name}(#{p:}) {
+    }
+  """
   dcl "data class #{p:Name}(#{p:val x: Int})"
-  ob "object #{p:Name} {\n    #{p:}\n}"
-  ife "if (#{p:condition}) {\n    #{p:}\n} else {\n}"
-  fori "for (#{p:i} in 0 until #{p:n}) {\n    #{p:}\n}"
-  fore "for (#{p:item} in #{p:items}) {\n    #{p:}\n}"
-  whn "when (#{p:expr}) {\n    #{p:value} -> #{p:}\n    else -> {}\n}"
-  tr "try {\n    #{p:}\n} catch (e: #{p:Exception}) {\n}"
+  ob """
+    object #{p:Name} {
+        #{p:}
+    }
+  """
+  ife """
+    if (#{p:condition}) {
+        #{p:}
+    } else {
+    }
+  """
+  fori """
+    for (#{p:i} in 0 until #{p:n}) {
+        #{p:}
+    }
+  """
+  fore """
+    for (#{p:item} in #{p:items}) {
+        #{p:}
+    }
+  """
+  whn """
+    when (#{p:expr}) {
+        #{p:value} -> #{p:}
+        else -> {}
+    }
+  """
+  tr """
+    try {
+        #{p:}
+    } catch (e: #{p:Exception}) {
+    }
+  """
 comment "//"
 dedent
 semicolon

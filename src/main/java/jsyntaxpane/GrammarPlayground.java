@@ -8,6 +8,8 @@ import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.swing.JButton;
 import javax.swing.JEditorPane;
 import javax.swing.JFileChooser;
@@ -30,6 +32,7 @@ import jsyntaxpane.lexers.RuleLexer;
  */
 final class GrammarPlayground extends JFrame {
 
+    private static final Pattern ERROR_LINE = Pattern.compile("^Line (\\d+):\\s*(.*)", Pattern.DOTALL);
     static final String TEMPLATE = """
             language "Example"
             initial CODE
@@ -59,6 +62,7 @@ final class GrammarPlayground extends JFrame {
     private final JEditorPane target;
     private final JEditorPane source = new JEditorPane();
     private final JLabel status = new JLabel(" ");
+    private final JButton errorLink = new JButton();
     private final Timer debounce;
     /** Names the kits made from the edited grammar; the language being edited when the window opened. */
     private final String name;
@@ -86,18 +90,39 @@ final class GrammarPlayground extends JFrame {
         setLayout(new BorderLayout());
         add(buttons, BorderLayout.NORTH);
         add(new JScrollPane(source), BorderLayout.CENTER);
-        add(status, BorderLayout.SOUTH);
+        JPanel message = new JPanel(new BorderLayout());
+        errorLink.setName("grammarErrorLine");
+        errorLink.setToolTipText("Jump to the error in the grammar");
+        errorLink.setVisible(false);
+        errorLink.addActionListener(e -> {
+            int line = Integer.parseInt(errorLink.getActionCommand()) - 1;
+            var root = source.getDocument().getDefaultRootElement();
+            if (line >= 0 && line < root.getElementCount()) {
+                source.setCaretPosition(root.getElement(line).getStartOffset());
+                source.requestFocusInWindow();
+            }
+        });
+        message.add(errorLink, BorderLayout.WEST);
+        message.add(status, BorderLayout.CENTER);
+        add(message, BorderLayout.SOUTH);
         setSize(640, 700);
         setLocationRelativeTo(target);
 
         debounce = new Timer(300, e -> apply());
         debounce.setRepeats(false);
         source.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { debounce.restart(); }
-            public void removeUpdate(DocumentEvent e) { debounce.restart(); }
-            public void changedUpdate(DocumentEvent e) { }
+            private void changed() { errorLink.setVisible(false); debounce.restart(); }
+            public void insertUpdate(DocumentEvent e) { changed(); }
+            public void removeUpdate(DocumentEvent e) { changed(); }
+            public void changedUpdate(DocumentEvent e) { changed(); }
         });
         apply();
+    }
+
+    @Override
+    public void dispose() {
+        debounce.stop();
+        super.dispose();
     }
 
     private String initialText() {
@@ -114,15 +139,32 @@ final class GrammarPlayground extends JFrame {
     }
 
     /** Compiles the grammar and, when it is valid, shows the target's text with it. */
-    private void apply() {
+    void apply() {
         RuleLexer.Definition definition;
         try {
             definition = RuleLexer.read(new StringReader(source.getText()));
         } catch (IOException | RuntimeException ex) {
             status.setForeground(new Color(0xB00020));
-            status.setText(String.valueOf(ex.getMessage()));
+            String message = String.valueOf(ex.getMessage());
+            Matcher match = ERROR_LINE.matcher(message);
+            errorLink.setVisible(false);
+            if (match.matches()) {
+                try {
+                    int line = Integer.parseInt(match.group(1));
+                    if (line > 0 && line <= source.getDocument().getDefaultRootElement().getElementCount()) {
+                        errorLink.setText("Line " + line + ":");
+                        errorLink.setActionCommand(Integer.toString(line));
+                        errorLink.setVisible(true);
+                        message = match.group(2);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // The error is still shown even if its line number is too large to navigate.
+                }
+            }
+            status.setText(message);
             return;
         }
+        errorLink.setVisible(false);
         status.setForeground(Color.GRAY);
         status.setText("OK - applied to the editor in the main window");
         try {

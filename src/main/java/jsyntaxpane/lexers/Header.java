@@ -23,6 +23,8 @@ import java.util.Map;
  * @param mark token kinds the token marker highlights, empty for none
  * @param completions how completions are provided, or null
  * @param abbreviations abbreviation-to-template mappings
+ * @param files extensions or whole file names associated with this grammar
+ * @param completionItems inline completion suggestions
  * @param actions actions defined or adjusted by the header, by name
  * @param popup explicit popup menu, or null to derive it
  * @param outline how declarations are found and nested, or null if the language has no outline
@@ -34,10 +36,20 @@ public record Header(String language, String extendsName, List<String> types, Li
         List<String> autoclose, boolean dedent, boolean semicolon, List<String> mark, Completions completions,
         Map<String, ActionSpec> actions, List<Item> popup, jsyntaxpane.outline.OutlineSpec outline,
         List<String> blocks, jsyntaxpane.fold.FoldSpec fold, Map<String, String> config,
-        Map<String, String> abbreviations) {
+        Map<String, String> abbreviations, List<String> files, List<String> completionItems) {
 
     public static final Header EMPTY = new Header(null, null, List.of(), null, null, false, false, List.of(), null,
-            Map.of(), null, null, null, null, Map.of(), Map.of());
+            Map.of(), null, null, null, null, Map.of(), Map.of(), List.of(), List.of());
+
+    /** Creates a header without file associations or inline completion suggestions. */
+    public Header(String language, String extendsName, List<String> types, List<String> comment,
+            List<String> autoclose, boolean dedent, boolean semicolon, List<String> mark, Completions completions,
+            Map<String, ActionSpec> actions, List<Item> popup, jsyntaxpane.outline.OutlineSpec outline,
+            List<String> blocks, jsyntaxpane.fold.FoldSpec fold, Map<String, String> config,
+            Map<String, String> abbreviations) {
+        this(language, extendsName, types, comment, autoclose, dedent, semicolon, mark, completions,
+                actions, popup, outline, blocks, fold, config, abbreviations, List.of(), List.of());
+    }
 
     /** Creates a header without abbreviation definitions. */
     public Header(String language, String extendsName, List<String> types, List<String> comment,
@@ -54,6 +66,8 @@ public record Header(String language, String extendsName, List<String> types, Li
         actions = Map.copyOf(actions);
         config = Map.copyOf(config);
         abbreviations = Map.copyOf(abbreviations);
+        files = List.copyOf(files);
+        completionItems = List.copyOf(completionItems);
     }
 
     /** {@code completions res:path}, {@code completions https://...} (an items file) or {@code completions class X}. */

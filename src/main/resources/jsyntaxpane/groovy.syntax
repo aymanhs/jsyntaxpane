@@ -3,11 +3,27 @@
 language "Groovy"
 extends java
 type text/groovy
+files groovy gradle
+completions:
+  abstract as assert boolean break byte case
+  catch char class continue def default do
+  double else enum extends false final finally
+  float for goto if implements import in
+  instanceof int interface long new null package
+  private protected public return short static super
+  switch synchronized this threadsafe throw throws trait
+  transient true try var void volatile while
+  println print String Object Integer List Map
+  Set Closure each collect find findAll inject
+  any every sort unique
 abbreviations:
   pu "public "
   pr "private "
   st "static "
-  cl "class #{p:TheClass} {\n}"
+  cl """
+    class #{p:TheClass} {
+    }
+  """
   St "String"
   In "Integer"
   Bo "Boolean "
@@ -18,23 +34,61 @@ abbreviations:
   ex "extends"
   im "implements"
   Ex "Exception "
-  en "enum #{p:TheEnum} {\n}"
+  en """
+    enum #{p:TheEnum} {
+    }
+  """
   re "return"
   df "default:"
-  cs "case #{p:value}:\n    break;"
-  sw "switch(#{p:expr}){\n    case 1:\n        break;\n}"
+  cs """
+    case #{p:value}:
+        break;
+  """
+  sw """
+    switch(#{p:expr}){
+        case 1:
+            break;
+    }
+  """
   iof "instanceof"
-  trc "try {\n    #{p:statements;}\n} catch (Exception e) {\n}"
+  trc """
+    try {
+        #{p:statements;}
+    } catch (Exception e) {
+    }
+  """
   th "throw"
   thn "throw new"
   ths "throws "
-  fori "for (int #{p:i} = #{p:0}; #{p:i} < #{p:n}; #{p:i} += #{p:1}) {\n    #{p:}\n}"
-  fore "for (#{p:Object} #{p:item} : #{p:items}) {\n    #{p:}\n}"
-  ife "if(#{p:condition}) {\n    // When true\n} else {\n    // when false\n}"
-  iff "if(#{p:condition}) {\n    // When true\n}"
+  fori """
+    for (int #{p:i} = #{p:0}; #{p:i} < #{p:n}; #{p:i} += #{p:1}) {
+        #{p:}
+    }
+  """
+  fore """
+    for (#{p:Object} #{p:item} : #{p:items}) {
+        #{p:}
+    }
+  """
+  ife """
+    if(#{p:condition}) {
+        // When true
+    } else {
+        // when false
+    }
+  """
+  iff """
+    if(#{p:condition}) {
+        // When true
+    }
+  """
   sout "System.out.println(\"#{p:text}\");"
   serr "System.err.println(\"#{p:Error text}\");"
-  psvm "public static void main(String[] args) {\n    #{p:}\n}"
+  psvm """
+    public static void main(String[] args) {
+        #{p:}
+    }
+  """
   psfs "public static final String #{p:CONST} = \"\";"
   psfi "public static final int #{p:CONST} = 0;"
   psfb "public static final boolean #{p:CONST} = true;"
@@ -42,7 +96,11 @@ abbreviations:
   Psfi "private static final int #{p:CONST} = 0;"
   IAE "IllegalArgumentException"
   /* "/* #{p:} */"
-  /** "/**\n * #{p:}\n */"
+  /** """
+    /**
+     * #{p:}
+     */
+  """
 config:
   Style.COMMENT = 0x666666, 2
   Style.COMMENT2 = 0x666666, 3

@@ -1,6 +1,7 @@
 package jsyntaxpane;
 
 import java.io.IOException;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,6 +50,23 @@ public class WorkspaceTest {
         assertEquals("text/xml", ContentTypes.forFile(Path.of("pom.xml")));
         ContentTypes.register("Makefile", "text/bash");
         assertEquals("text/bash", ContentTypes.forFile(Path.of("/a/makefile")));
+    }
+
+    @Test
+    public void registeredGrammarAddsAssociationsWithoutOverridingExplicitMappings() throws Exception {
+        var first = jsyntaxpane.lexers.RuleLexer.read(new StringReader(
+                "files exampleabc special.exampleabc .example-config\nstate CODE:\n  otherwise -> skip\n"));
+        var second = jsyntaxpane.lexers.RuleLexer.read(new StringReader(
+                "files newexampleabc\nstate CODE:\n  otherwise -> skip\n"));
+        ContentTypes.register("special.exampleabc", "text/override");
+        DefaultSyntaxKit.registerSyntax("text/exampleabc", "exampleabc", first);
+        assertEquals("text/exampleabc", ContentTypes.forFile(Path.of("x.EXAMPLEABC")));
+        assertEquals("text/exampleabc", ContentTypes.forFile(Path.of(".example-config")));
+        assertEquals("text/override", ContentTypes.forFile(Path.of("special.exampleabc")));
+        DefaultSyntaxKit.registerSyntax("text/exampleabc", "exampleabc", second);
+        assertEquals("text/plain", ContentTypes.forFile(Path.of("x.exampleabc")));
+        assertEquals("text/exampleabc", ContentTypes.forFile(Path.of("x.newexampleabc")));
+        assertEquals("text/override", ContentTypes.forFile(Path.of("special.exampleabc")));
     }
 
     @Test

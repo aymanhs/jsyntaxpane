@@ -2,16 +2,58 @@
 # block comments nest. given/using/extension... are keywords only where a name follows.
 language "Scala"
 type text/scala
+files scala sc
+completions:
+  abstract case catch class def do else
+  enum export extends false final finally for
+  forSome given if implicit import lazy match
+  new null object override package private protected
+  return sealed super then this throw trait
+  true try type val var while with
+  yield using Int Long Double Float Boolean
+  Char String Byte Short Any AnyRef AnyVal
+  Unit Nothing Null Option Some None Either
+  Left Right List Map Set Seq Vector
+  Array Future println print map flatMap filter
+  foldLeft foldRight getOrElse
 abbreviations:
-  main "def main(args: Array[String]): Unit = {\n  #{p:}\n}"
-  def "def #{p:name}(#{p:args}): #{p:Unit} = {\n  #{p:}\n}"
+  main """
+    def main(args: Array[String]): Unit = {
+      #{p:}
+    }
+  """
+  def """
+    def #{p:name}(#{p:args}): #{p:Unit} = {
+      #{p:}
+    }
+  """
   pl "println(#{p:})"
-  cl "class #{p:Name}(#{p:}) {\n}"
+  cl """
+    class #{p:Name}(#{p:}) {
+    }
+  """
   ccl "case class #{p:Name}(#{p:x: Int})"
-  ob "object #{p:Name} {\n  #{p:}\n}"
-  tr "trait #{p:Name} {\n  #{p:}\n}"
-  mat "#{p:expr} match {\n  case #{p:pattern} => #{p:}\n  case _ =>\n}"
-  fore "for (#{p:item} <- #{p:items}) {\n  #{p:}\n}"
+  ob """
+    object #{p:Name} {
+      #{p:}
+    }
+  """
+  tr """
+    trait #{p:Name} {
+      #{p:}
+    }
+  """
+  mat """
+    #{p:expr} match {
+      case #{p:pattern} => #{p:}
+      case _ =>
+    }
+  """
+  fore """
+    for (#{p:item} <- #{p:items}) {
+      #{p:}
+    }
+  """
 comment "//"
 dedent
 identchars "$"

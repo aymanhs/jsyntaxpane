@@ -3,6 +3,7 @@ package jsyntaxpane;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.geom.Rectangle2D;
 import java.util.Iterator;
 import javax.swing.JEditorPane;
@@ -11,6 +12,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.text.BadLocationException;
+import javax.swing.text.Element;
 import javax.swing.text.Highlighter;
 import jsyntaxpane.components.Markers;
 import jsyntaxpane.components.TokenMarker;
@@ -32,6 +34,7 @@ public class TokenMarkerTest {
         String text = line.repeat(250);
         int lineStart = line.length() * 100;
         int rightOccurrence = lineStart + line.lastIndexOf("needle");
+        int[] newlyVisible = new int[1];
         try {
             SwingUtilities.invokeAndWait(() -> {
                 DefaultSyntaxKit.initKit();
@@ -86,12 +89,18 @@ public class TokenMarkerTest {
             flushEdt();
             SwingUtilities.invokeAndWait(() -> {
                 assertTrue(isMarked(editor[0], 0));
-                assertFalse(isMarked(editor[0], line.length() * 8));
+                Rectangle visible = editor[0].getVisibleRect();
+                int lastVisible = editor[0].viewToModel2D(new Point(visible.x, visible.y + visible.height - 1));
+                Element lines = editor[0].getDocument().getDefaultRootElement();
+                int nextLine = lines.getElementIndex(lastVisible) + 1;
+                assertTrue(nextLine < lines.getElementCount());
+                newlyVisible[0] = lines.getElement(nextLine).getStartOffset();
+                assertFalse(isMarked(editor[0], newlyVisible[0]));
                 frame[0].setSize(320, 360);
                 frame[0].validate();
             });
             // the frame resize reaches the viewport through asynchronous component events
-            awaitOnEdt(() -> isMarked(editor[0], line.length() * 8),
+            awaitOnEdt(() -> isMarked(editor[0], newlyVisible[0]),
                     "The enlarged viewport must mark the newly visible occurrence");
             SwingUtilities.invokeAndWait(() -> {
                 JScrollPane replacement = new JScrollPane(editor[0]);

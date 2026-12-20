@@ -13,15 +13,11 @@
  */
 package jsyntaxpane.completion;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import jsyntaxpane.CompletionProviders;
 
 /**
  * The completions jsyntaxpane ships as examples, registered by {@code DefaultSyntaxKit.initKit()}:
  * <ul>
- *   <li>keywords (and common library names) for the bundled languages, from
- *       {@code jsyntaxpane/completion/<lang>.keywords.txt}</li>
  *   <li>member completion by reflection for Java and Groovy</li>
  * </ul>
  * They are ordinary providers in the {@link CompletionProviders} registry: an application can add its own, or
@@ -30,7 +26,6 @@ import jsyntaxpane.CompletionProviders;
  */
 public final class ExampleCompletions {
 
-    private static final String RESOURCES = "jsyntaxpane/completion/";
     private static boolean registered;
 
     private ExampleCompletions() {
@@ -45,25 +40,6 @@ public final class ExampleCompletions {
 
         for (String type : new String[] {"text/java", "text/groovy"}) {
             CompletionProviders.register(type, new JavaReflectionCompletionProvider());
-            addKeywords(type, type.substring(5));
-        }
-
-        // content type -> resource name (lua registers itself through its kit config)
-        Map<String, String> others = new LinkedHashMap<>();
-        for (String lang : new String[] {"python", "typescript", "go", "rust", "kotlin", "scala", "c", "cpp", "bash",
-                "ruby", "sql", "clojure", "dosbatch"}) {
-            others.put("text/" + lang, lang);
-        }
-        others.put("text/javascript", "javascript");
-        others.put("text/js", "javascript");
-        others.forEach(ExampleCompletions::addKeywords);
-    }
-
-    private static void addKeywords(String type, String lang) {
-        KeywordCompletionProvider keywords = new KeywordCompletionProvider();
-        keywords.setItemsURL(RESOURCES + lang + ".keywords.txt");
-        if (!keywords.isEmpty()) {
-            CompletionProviders.register(type, keywords);
         }
     }
 }

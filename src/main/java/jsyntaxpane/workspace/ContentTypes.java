@@ -14,24 +14,36 @@
 package jsyntaxpane.workspace;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import jsyntaxpane.util.JarServiceProvider;
+import jsyntaxpane.lexers.RuleLexer;
 
 /**
- * Maps file names to jsyntaxpane content types (the {@code text/java} of {@code editor.setContentType}), from
- * {@code jsyntaxpane/workspace/extensions.properties}. Applications can add their own with {@link #register}.
+ * Maps file names to jsyntaxpane content types using grammar headers. Applications can override mappings
+ * with {@link #register}.
  */
 public final class ContentTypes {
 
     /** Used when nothing matches. */
     public static final String DEFAULT = "text/plain";
-    private static final Map<String, String> TYPES = new ConcurrentHashMap<>();
+    private static final Map<String, String> BUNDLED = new ConcurrentHashMap<>();
+    private static final Map<String, String> GRAMMARS = new ConcurrentHashMap<>();
+    private static final Map<String, String> OVERRIDES = new ConcurrentHashMap<>();
 
     static {
-        JarServiceProvider.readProperties("jsyntaxpane/workspace/extensions")
-                .forEach((k, v) -> TYPES.put(k.toString().toLowerCase(Locale.ROOT), v.toString().strip()));
+        for (String name : JarServiceProvider.readLines("jsyntaxpane/grammars")) {
+            if (!name.isEmpty() && !name.startsWith("#")) {
+                var header = RuleLexer.bundled(name).header();
+                if (!header.types().isEmpty()) {
+                    for (String file : header.files()) {
+                        BUNDLED.put(file.toLowerCase(Locale.ROOT), header.types().get(0));
+                    }
+                }
+            }
+        }
     }
 
     private static final Map<String, String> NAMES = Map.ofEntries(
@@ -46,19 +58,32 @@ public final class ContentTypes {
 
     /** Maps an extension (no dot) or a whole file name, e.g. {@code register("jsonc", "text/json")}. */
     public static void register(String extensionOrName, String contentType) {
-        TYPES.put(extensionOrName.toLowerCase(Locale.ROOT), contentType);
+        OVERRIDES.put(extensionOrName.toLowerCase(Locale.ROOT), contentType);
+    }
+
+    /** Updates file associations when a grammar is registered; explicit overrides take precedence. */
+    public static synchronized void registerGrammar(String contentType, List<String> files) {
+        GRAMMARS.entrySet().removeIf(entry -> entry.getValue().equals(contentType));
+        files.forEach(file -> GRAMMARS.put(file.toLowerCase(Locale.ROOT), contentType));
     }
 
     /** The content type for the file, by its whole name first and then by its extension. */
     public static String forFile(Path file) {
         Path fn = file.getFileName();
         String name = (fn == null ? file.toString() : fn.toString()).toLowerCase(Locale.ROOT);
-        String type = TYPES.get(name);
+        String type = lookup(name);
         if (type == null) {
             int dot = name.lastIndexOf('.');
-            type = dot >= 0 ? TYPES.get(name.substring(dot + 1)) : null;
+            type = dot >= 0 ? lookup(name.substring(dot + 1)) : null;
         }
+
         return type == null ? DEFAULT : type;
+    }
+
+    private static String lookup(String name) {
+        String type = OVERRIDES.get(name);
+        if (type == null) type = GRAMMARS.get(name);
+        return type == null ? BUNDLED.get(name) : type;
     }
 
     /** A readable language name for a content type: {@code text/cpp} is "C++", {@code text/java} is "Java". */

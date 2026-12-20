@@ -1,15 +1,57 @@
 # SQL (keywords are case-insensitive). Reserved words come from the former JFlex lexer.
 language "SQL"
 type text/sql
+files sql
+completions:
+  SELECT FROM WHERE AND OR NOT IN
+  IS NULL LIKE BETWEEN EXISTS DISTINCT AS
+  ON JOIN INNER LEFT RIGHT FULL OUTER
+  CROSS GROUP BY HAVING ORDER ASC DESC
+  LIMIT OFFSET UNION ALL INSERT INTO VALUES
+  UPDATE SET DELETE CREATE TABLE ALTER DROP
+  INDEX VIEW TRUNCATE PRIMARY KEY FOREIGN REFERENCES
+  UNIQUE DEFAULT CHECK CONSTRAINT CASE WHEN THEN
+  ELSE END WITH RECURSIVE BEGIN COMMIT ROLLBACK
+  TRANSACTION COUNT SUM AVG MIN MAX COALESCE
+  CAST CONCAT UPPER LOWER TRIM SUBSTRING LENGTH
+  NOW INT INTEGER BIGINT VARCHAR CHAR TEXT
+  BOOLEAN DATE TIMESTAMP DECIMAL NUMERIC FLOAT
 abbreviations:
-  sel "SELECT #{p:*}\nFROM #{p:table}\nWHERE #{p:condition};"
-  ins "INSERT INTO #{p:table} (#{p:columns})\nVALUES (#{p:values});"
-  upd "UPDATE #{p:table}\nSET #{p:column} = #{p:value}\nWHERE #{p:condition};"
-  del "DELETE FROM #{p:table}\nWHERE #{p:condition};"
-  crt "CREATE TABLE #{p:name} (\n    id INTEGER PRIMARY KEY,\n    #{p:}\n);"
+  sel """
+    SELECT #{p:*}
+    FROM #{p:table}
+    WHERE #{p:condition};
+  """
+  ins """
+    INSERT INTO #{p:table} (#{p:columns})
+    VALUES (#{p:values});
+  """
+  upd """
+    UPDATE #{p:table}
+    SET #{p:column} = #{p:value}
+    WHERE #{p:condition};
+  """
+  del """
+    DELETE FROM #{p:table}
+    WHERE #{p:condition};
+  """
+  crt """
+    CREATE TABLE #{p:name} (
+        id INTEGER PRIMARY KEY,
+        #{p:}
+    );
+  """
   jn "JOIN #{p:table} ON #{p:a.id} = #{p:b.id}"
-  cte "WITH #{p:name} AS (\n    #{p:}\n)\nSELECT * FROM #{p:name};"
-  gb "GROUP BY #{p:column}\nHAVING #{p:COUNT(*) > 1}"
+  cte """
+    WITH #{p:name} AS (
+        #{p:}
+    )
+    SELECT * FROM #{p:name};
+  """
+  gb """
+    GROUP BY #{p:column}
+    HAVING #{p:COUNT(*) > 1}
+  """
 comment "--"
 identchars "$"
 outline flat ignorecase:

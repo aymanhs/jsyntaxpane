@@ -49,6 +49,14 @@ final class RuleLexerParser {
         while ((line = input.readLine()) != null) {
             number++;
             String text = line.trim();
+            if (header.inMultilineAbbreviation()) {
+                try {
+                    header.multilineLine(line);
+                } catch (IllegalArgumentException ex) {
+                    throw error(new Line(number, text), ex);
+                }
+                continue;
+            }
             if (text.isEmpty() || text.startsWith("#")) {
                 continue;
             }
@@ -107,6 +115,9 @@ final class RuleLexerParser {
             } catch (IllegalArgumentException ex) {
                 throw error(source, ex);
             }
+        }
+        if (header.inMultilineAbbreviation()) {
+            throw new IllegalArgumentException("Line " + number + ": Unterminated multiline abbreviation");
         }
         if (header.inBlock()) {
             header.endBlock();

@@ -2,18 +2,71 @@
 # the end of its line.
 language "C"
 type text/c
+files c h
+completions:
+  auto break case char const continue default
+  do double else enum extern float for
+  goto if inline int long register restrict
+  return short signed sizeof static struct switch
+  typedef union unsigned void volatile while _Bool
+  bool true false NULL size_t int8_t int16_t
+  int32_t int64_t uint8_t uint16_t uint32_t uint64_t printf
+  scanf fprintf sprintf snprintf malloc calloc realloc
+  free memcpy memset strlen strcpy strcmp fopen
+  fclose fgets fputs exit stdin stdout stderr
+  "#include" "#define" "#ifdef" "#ifndef" "#endif" "#pragma"
 abbreviations:
-  main "int main(int argc, char *argv[]) {\n    #{p:}\n    return 0;\n}"
+  main """
+    int main(int argc, char *argv[]) {
+        #{p:}
+        return 0;
+    }
+  """
   inc "#include <#{p:stdio.h}>"
   incl "#include \"#{p:file.h}\""
-  fori "for (int #{p:i} = 0; #{p:i} < #{p:n}; #{p:i}++) {\n    #{p:}\n}"
-  ife "if (#{p:condition}) {\n    #{p:}\n} else {\n}"
-  wh "while (#{p:condition}) {\n    #{p:}\n}"
-  sw "switch (#{p:expr}) {\n    case #{p:value}:\n        break;\n    default:\n        break;\n}"
-  st "struct #{p:name} {\n    #{p:}\n};"
-  td "typedef struct {\n    #{p:}\n} #{p:Name};"
+  fori """
+    for (int #{p:i} = 0; #{p:i} < #{p:n}; #{p:i}++) {
+        #{p:}
+    }
+  """
+  ife """
+    if (#{p:condition}) {
+        #{p:}
+    } else {
+    }
+  """
+  wh """
+    while (#{p:condition}) {
+        #{p:}
+    }
+  """
+  sw """
+    switch (#{p:expr}) {
+        case #{p:value}:
+            break;
+        default:
+            break;
+    }
+  """
+  st """
+    struct #{p:name} {
+        #{p:}
+    };
+  """
+  td """
+    typedef struct {
+        #{p:}
+    } #{p:Name};
+  """
   pf "printf(\"#{p:%d}\\n\", #{p:});"
-  once "#ifndef #{p:HEADER_H}\n#define #{p:HEADER_H}\n\n#{p:}\n\n#endif"
+  once """
+    #ifndef #{p:HEADER_H}
+    #define #{p:HEADER_H}
+
+    #{p:}
+
+    #endif
+  """
 dedent
 semicolon
 identchars "$"

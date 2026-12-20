@@ -2,6 +2,7 @@
 # text and in attribute values; DOCTYPE internal subsets are understood.
 language "XML"
 type text/xml
+files xml xsd xsl xslt svg fxml
 abbreviations:
   decl "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
   tag "<#{p:tag}>#{p:}</#{p:tag}>"

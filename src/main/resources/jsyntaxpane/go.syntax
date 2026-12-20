@@ -1,19 +1,76 @@
 # Go.
 language "Go"
 type text/go
+files go
+completions:
+  break case chan const continue default defer
+  else fallthrough for func go goto if
+  import interface map package range return select
+  struct switch type var bool byte complex64
+  complex128 error float32 float64 int int8 int16
+  int32 int64 rune string uint uint8 uint16
+  uint32 uint64 uintptr true false nil iota
+  append cap close copy delete len make
+  new panic print println recover fmt Println
+  Printf Sprintf Errorf Fprintf os io log
+  time sync errors strings strconv context http
+  json
 abbreviations:
-  main "func main() {\n    #{p:}\n}"
-  fn "func #{p:name}(#{p:args}) #{p:error} {\n    #{p:}\n}"
-  iferr "if err != nil {\n    return #{p:err}\n}"
-  fori "for #{p:i} := 0; #{p:i} < #{p:n}; #{p:i}++ {\n    #{p:}\n}"
-  forr "for #{p:_}, #{p:v} := range #{p:items} {\n    #{p:}\n}"
-  ife "if #{p:condition} {\n    #{p:}\n} else {\n}"
-  sw "switch #{p:expr} {\ncase #{p:value}:\n    #{p:}\ndefault:\n}"
-  st "type #{p:Name} struct {\n    #{p:}\n}"
-  intf "type #{p:Name} interface {\n    #{p:}\n}"
+  main """
+    func main() {
+        #{p:}
+    }
+  """
+  fn """
+    func #{p:name}(#{p:args}) #{p:error} {
+        #{p:}
+    }
+  """
+  iferr """
+    if err != nil {
+        return #{p:err}
+    }
+  """
+  fori """
+    for #{p:i} := 0; #{p:i} < #{p:n}; #{p:i}++ {
+        #{p:}
+    }
+  """
+  forr """
+    for #{p:_}, #{p:v} := range #{p:items} {
+        #{p:}
+    }
+  """
+  ife """
+    if #{p:condition} {
+        #{p:}
+    } else {
+    }
+  """
+  sw """
+    switch #{p:expr} {
+    case #{p:value}:
+        #{p:}
+    default:
+    }
+  """
+  st """
+    type #{p:Name} struct {
+        #{p:}
+    }
+  """
+  intf """
+    type #{p:Name} interface {
+        #{p:}
+    }
+  """
   pl "fmt.Println(#{p:})"
   pf "fmt.Printf(\"#{p:%v}\\n\", #{p:})"
-  go "go func() {\n    #{p:}\n}()"
+  go """
+    go func() {
+        #{p:}
+    }()
+  """
   df "defer #{p:}"
 comment "//"
 dedent

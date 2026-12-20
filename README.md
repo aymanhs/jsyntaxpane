@@ -321,11 +321,12 @@ editor.setContentType("text/example");
 To ship it in your own JAR instead, put the file at `jsyntaxpane/<name>.syntax` with a `type text/example`
 line in its header, and call `DefaultSyntaxKit.registerSyntax("text/example", "example")` once at startup: it
 reads `jsyntaxpane/example.syntax` from the class path and registers every `type` the header names. (The
-`grammars` index is only for the grammars bundled with this library.)
+`grammars` index is only for the grammars bundled with this library.) Add `files ex example.conf` to the
+header to associate extensions or whole file names with the registered type in Workspace.
 
 To see changes live, run the `SyntaxTester` demo and press **Grammar**: it opens the grammar of the
 current language (or a template) in an editor, re-highlights the main editor as you type, and shows
-syntax errors under the text. **Open...** and **Save...** load and store `.syntax` files.
+syntax errors under the text; click a line number to jump to it. **Open...** and **Save...** load and store `.syntax` files.
 
 ### Rule-based lexers
 

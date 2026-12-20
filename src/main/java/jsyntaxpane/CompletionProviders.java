@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
+import jsyntaxpane.completion.KeywordCompletionProvider;
 import jsyntaxpane.util.Configuration;
 import jsyntaxpane.util.ReflectUtils;
 
@@ -31,6 +32,7 @@ public final class CompletionProviders {
 
     private static final Map<String, List<CompletionProvider>> BY_TYPE = new ConcurrentHashMap<>();
     private static final Map<String, AbbreviationCompletionProvider> GRAMMAR_ABBREVIATIONS = new HashMap<>();
+    private static final Map<String, KeywordCompletionProvider> GRAMMAR_COMPLETIONS = new HashMap<>();
 
     private CompletionProviders() {
     }
@@ -72,20 +74,33 @@ public final class CompletionProviders {
         return all;
     }
 
-    static synchronized List<CompletionProvider> withoutGrammarAbbreviations(String contentType) {
-        AbbreviationCompletionProvider grammar = GRAMMAR_ABBREVIATIONS.get(key(contentType));
-        return forContentType(contentType).stream().filter(provider -> provider != grammar).toList();
+    static synchronized List<CompletionProvider> withoutGrammarProviders(String contentType) {
+        String type = key(contentType);
+        CompletionProvider abbs = GRAMMAR_ABBREVIATIONS.get(type);
+        CompletionProvider words = GRAMMAR_COMPLETIONS.get(type);
+        return forContentType(contentType).stream().filter(provider -> provider != abbs && provider != words).toList();
     }
 
-    static synchronized void registerGrammarAbbreviations(String contentType, Map<String, String> abbreviations) {
+    static synchronized void registerGrammarProviders(String contentType, Map<String, String> abbreviations,
+            List<String> completionItems) {
         String type = key(contentType);
-        AbbreviationCompletionProvider previous = GRAMMAR_ABBREVIATIONS.remove(type);
+        AbbreviationCompletionProvider abbs = null;
+        if (!abbreviations.isEmpty()) {
+            abbs = new AbbreviationCompletionProvider();
+            abbreviations.forEach(abbs::add);
+        }
+        replaceGrammarProvider(type, GRAMMAR_ABBREVIATIONS, abbs);
+        KeywordCompletionProvider words = completionItems.isEmpty() ? null : new KeywordCompletionProvider(completionItems);
+        replaceGrammarProvider(type, GRAMMAR_COMPLETIONS, words);
+    }
+
+    private static <T extends CompletionProvider> void replaceGrammarProvider(String type, Map<String, T> registered,
+            T provider) {
+        T previous = registered.remove(type);
         List<CompletionProvider> providers = BY_TYPE.get(type);
         int index = previous == null || providers == null ? -1 : providers.indexOf(previous);
-        if (!abbreviations.isEmpty()) {
-            AbbreviationCompletionProvider provider = new AbbreviationCompletionProvider();
-            abbreviations.forEach(provider::add);
-            GRAMMAR_ABBREVIATIONS.put(type, provider);
+        if (provider != null) {
+            registered.put(type, provider);
             if (index >= 0) {
                 providers.set(index, provider);
             } else {

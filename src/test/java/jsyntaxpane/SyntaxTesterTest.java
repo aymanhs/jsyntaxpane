@@ -27,6 +27,31 @@ import static org.junit.jupiter.api.Assertions.*;
 public class SyntaxTesterTest {
 
     @Test
+    public void grammarErrorsNavigateToTheirLineAndClearWhenEdited() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            GrammarPlayground playground = new GrammarPlayground(new JEditorPane());
+            try {
+                JEditorPane source = findComponent(playground, JEditorPane.class);
+                JButton error = findNamedButton(playground, "grammarErrorLine");
+                source.setText("state CODE:\n  /[/ -> KEYWORD\n");
+                playground.apply();
+                assertTrue(error.isVisible());
+                assertEquals("Line 2:", error.getText());
+                source.setCaretPosition(0);
+                error.doClick();
+                assertEquals("state CODE:\n".length(), source.getCaretPosition());
+                source.setText("state CODE:\n  otherwise -> skip\n");
+                assertFalse(error.isVisible());
+                playground.apply();
+                assertFalse(error.isVisible());
+            } finally {
+                playground.dispose();
+            }
+        });
+    }
+    @Test
     public void caretMonitorStopsUpdatingAfterClose() throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         SwingUtilities.invokeAndWait(() -> {

@@ -1,10 +1,32 @@
 # DOS/Windows batch files. Commands are case-insensitive. The text of echo is a string.
 language "DOS Batch"
 type text/dosbatch
+files bat cmd
+completions:
+  @echo echo off on set setlocal endlocal
+  enabledelayedexpansion if else not exist defined errorlevel
+  for in do goto call exit rem
+  pause cd chdir dir copy xcopy move
+  del erase ren md mkdir rd rmdir
+  type find findstr sort more start title
+  cls path
 abbreviations:
-  hdr "@echo off\nsetlocal enabledelayedexpansion\n#{p:}"
-  ife "if #{p:condition} (\n    #{p:}\n) else (\n)"
-  fore "for %%#{p:i} in (#{p:items}) do (\n    #{p:}\n)"
+  hdr """
+    @echo off
+    setlocal enabledelayedexpansion
+    #{p:}
+  """
+  ife """
+    if #{p:condition} (
+        #{p:}
+    ) else (
+    )
+  """
+  fore """
+    for %%#{p:i} in (#{p:items}) do (
+        #{p:}
+    )
+  """
 comment "rem"
 action toggle-comments:
   key control NUMBER_SIGN

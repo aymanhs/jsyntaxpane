@@ -3,16 +3,66 @@
 language "Cpp"
 extends c
 type text/cpp
+files cpp cc cxx hpp hh hxx
+completions:
+  alignas alignof and asm auto bool break
+  case catch char class concept const consteval
+  constexpr constinit const_cast continue co_await co_return co_yield
+  decltype default delete do double dynamic_cast else
+  enum explicit export extern false float for
+  friend goto if inline int long mutable
+  namespace new noexcept not nullptr operator or
+  override private protected public register reinterpret_cast requires
+  return short signed sizeof static static_assert static_cast
+  struct switch template this thread_local throw true
+  try typedef typeid typename union unsigned using
+  virtual void volatile while std string vector
+  map unordered_map set unordered_set array pair tuple
+  optional variant unique_ptr shared_ptr make_unique make_shared cout
+  cin cerr endl size_t nullptr_t "#include" "#define"
+  "#ifdef" "#ifndef" "#endif" "#pragma"
 abbreviations:
-  main "int main(int argc, char *argv[]) {\n    #{p:}\n    return 0;\n}"
+  main """
+    int main(int argc, char *argv[]) {
+        #{p:}
+        return 0;
+    }
+  """
   inc "#include <#{p:iostream}>"
   incl "#include \"#{p:file.h}\""
-  fori "for (int #{p:i} = 0; #{p:i} < #{p:n}; ++#{p:i}) {\n    #{p:}\n}"
-  fore "for (const auto& #{p:item} : #{p:items}) {\n    #{p:}\n}"
-  ife "if (#{p:condition}) {\n    #{p:}\n} else {\n}"
-  cl "class #{p:Name} {\npublic:\n    #{p:}\nprivate:\n};"
-  st "struct #{p:Name} {\n    #{p:}\n};"
-  ns "namespace #{p:name} {\n#{p:}\n}"
+  fori """
+    for (int #{p:i} = 0; #{p:i} < #{p:n}; ++#{p:i}) {
+        #{p:}
+    }
+  """
+  fore """
+    for (const auto& #{p:item} : #{p:items}) {
+        #{p:}
+    }
+  """
+  ife """
+    if (#{p:condition}) {
+        #{p:}
+    } else {
+    }
+  """
+  cl """
+    class #{p:Name} {
+    public:
+        #{p:}
+    private:
+    };
+  """
+  st """
+    struct #{p:Name} {
+        #{p:}
+    };
+  """
+  ns """
+    namespace #{p:name} {
+    #{p:}
+    }
+  """
   tpl "template <typename #{p:T}>"
   cout "std::cout << #{p:} << std::endl;"
   once "#pragma once"

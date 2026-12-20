@@ -1,17 +1,49 @@
 # Lua 5.x. Long brackets ([[ ]], [==[ ]==]) work for strings and comments; the level is remembered.
 language "Lua"
 type text/lua
+files lua
 abbreviations:
-  fn "local function #{p:name}(#{p:args})\n    #{p:}\nend"
-  iff "if #{p:condition} then\n    #{p:}\nend"
-  ife "if #{p:condition} then\n    #{p:}\nelse\n    #{p:}\nend"
-  fori "for #{p:i} = 1, #{p:n} do\n    #{p:}\nend"
-  fore "for #{p:key}, #{p:value} in pairs(#{p:items}) do\n    #{p:}\nend"
-  wh "while #{p:condition} do\n    #{p:}\nend"
+  fn """
+    local function #{p:name}(#{p:args})
+        #{p:}
+    end
+  """
+  iff """
+    if #{p:condition} then
+        #{p:}
+    end
+  """
+  ife """
+    if #{p:condition} then
+        #{p:}
+    else
+        #{p:}
+    end
+  """
+  fori """
+    for #{p:i} = 1, #{p:n} do
+        #{p:}
+    end
+  """
+  fore """
+    for #{p:key}, #{p:value} in pairs(#{p:items}) do
+        #{p:}
+    end
+  """
+  wh """
+    while #{p:condition} do
+        #{p:}
+    end
+  """
   pr "print(#{p:})"
 comment "--"
 dedent
-completions res:jsyntaxpane/lua-completions.txt
+completions:
+  and break do else "else \n\t#{p:block}" elseif "elseif (#{p:exp}) then \n\t#{p:block}"
+  end false for "for #{p:var}=#{p:num},#{p:max} do \n\t|block \nend" "for #{p:namelist} in #{p:explist} do \n\t#{p:block} \nend" function "function #{p:name} () \n\nend"
+  if "if (#{p:exp}) then \n\t#{p:block} \nend" in local "local function #{p:name} () \n\nend" nil not
+  or repeat "repeat \n\t#{p:block} \nuntil #{p:exp}" return then true until
+  while "while (#{p:exp}) do \n\t#{p:block} \nend"
 config:
   Style.OPERATOR = 0x000000, 0
   Style.KEYWORD = 0x3333ee, 0

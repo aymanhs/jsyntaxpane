@@ -1,9 +1,13 @@
 # TOML.
 language "TOML"
 type text/toml
+files toml
 abbreviations:
   kv "#{p:key} = \"#{p:value}\""
-  table "[#{p:section}]\n#{p:key} = \"#{p:value}\""
+  table """
+    [#{p:section}]
+    #{p:key} = "#{p:value}"
+  """
   array "#{p:key} = [#{p:}]"
 comment "#"
 outline flat:

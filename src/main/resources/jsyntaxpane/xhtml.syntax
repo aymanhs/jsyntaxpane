@@ -2,12 +2,28 @@
 # Everything is case-insensitive. Tags and attributes must fit on one line.
 language "XHTML"
 type text/xhtml
+files html htm xhtml
 abbreviations:
-  html "<!DOCTYPE html>\n<html lang=\"#{p:en}\">\n<head>\n    <meta charset=\"UTF-8\" />\n    <title>#{p:Title}</title>\n</head>\n<body>\n    #{p:}\n</body>\n</html>"
+  html """
+    <!DOCTYPE html>
+    <html lang="#{p:en}">
+    <head>
+        <meta charset="UTF-8" />
+        <title>#{p:Title}</title>
+    </head>
+    <body>
+        #{p:}
+    </body>
+    </html>
+  """
   div "<div>#{p:}</div>"
   link "<a href=\"#{p:url}\">#{p:text}</a>"
   img "<img src=\"#{p:url}\" alt=\"#{p:description}\" />"
-  ul "<ul>\n    <li>#{p:}</li>\n</ul>"
+  ul """
+    <ul>
+        <li>#{p:}</li>
+    </ul>
+  """
 comment "<!--" "-->"
 autoclose none
 action html-preview:

@@ -1,11 +1,20 @@
 # Markdown. Fenced code blocks last until a fence of the same character and at least the same length.
 language "Markdown"
 type text/markdown
+files md markdown
 abbreviations:
   link "[#{p:text}](#{p:url})"
   img "![#{p:alt}](#{p:url})"
-  code "```#{p:language}\n#{p:}\n```"
-  table "| #{p:Header} | #{p:Header} |\n| --- | --- |\n| #{p:} | #{p:} |"
+  code """
+    ```#{p:language}
+    #{p:}
+    ```
+  """
+  table """
+    | #{p:Header} | #{p:Header} |
+    | --- | --- |
+    | #{p:} | #{p:} |
+  """
 comment "<!--" "-->"
 autoclose none
 action jindent:

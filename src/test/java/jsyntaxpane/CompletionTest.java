@@ -79,7 +79,7 @@ public class CompletionTest {
     }
 
     @Test
-    public void kitConfigRegistersProvidersForTheContentType() throws Exception {
+    public void grammarRegistersProvidersForTheContentType() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();
             JEditorPane lua = new JEditorPane();
@@ -87,9 +87,26 @@ public class CompletionTest {
             List<CompletionProvider> providers = CompletionProviders.forContentType("text/lua");
             KeywordCompletionProvider kw = providers.stream().filter(KeywordCompletionProvider.class::isInstance)
                     .map(KeywordCompletionProvider.class::cast).findFirst().orElseThrow();
-            assertFalse(kw.isEmpty(), "ItemsURL applied from Completion.Provider.* config");
+            assertFalse(kw.isEmpty(), "Grammar completion items are registered");
             assertTrue(CompletionProviders.abbreviations("text/lua").containsKey("fn"));
             assertTrue(CompletionProviders.forContentType("text/plain").isEmpty());
+        });
+    }
+
+    @Test
+    public void legacyCompletionResourceConfigurationStillWorks() throws Exception {
+        RuleLexer.Definition grammar = RuleLexer.read(new StringReader(
+                "completions res:jsyntaxpane/demo.syntax\nstate CODE:\n  otherwise -> skip\n"));
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.registerSyntax("text/legacy-completion-test", "legacy-completion-test", grammar);
+            try {
+                JEditorPane editor = new JEditorPane();
+                editor.setContentType("text/legacy-completion-test");
+                assertTrue(CompletionProviders.forContentType("text/legacy-completion-test").stream()
+                        .anyMatch(p -> p instanceof KeywordCompletionProvider kw && !kw.isEmpty()));
+            } finally {
+                CompletionProviders.clear("text/legacy-completion-test");
+            }
         });
     }
 
@@ -186,6 +203,8 @@ public class CompletionTest {
         RuleLexer.Definition first = RuleLexer.read(new StringReader("""
                 language "Abbreviation Test"
                 type text/abb-alias
+                completions:
+                  zzgrammarword
                 abbreviations:
                   zq "hello #{p:name}\\nnext"
                 state CODE:
@@ -204,6 +223,8 @@ public class CompletionTest {
                 assertEquals("hello #{p:name}\nnext", CompletionProviders.abbreviations("text/abb-alias").get("zq"));
                 JEditorPane editor = new JEditorPane();
                 editor.setContentType("text/abb-test");
+                assertTrue(CompletionProviders.forContentType("text/abb-alias").stream()
+                        .anyMatch(p -> p instanceof KeywordCompletionProvider));
                 editor.setText("zq");
                 editor.setCaretPosition(2);
                 editor.getActionMap().get("indent").actionPerformed(new java.awt.event.ActionEvent(editor, 0, ""));
@@ -218,6 +239,8 @@ public class CompletionTest {
                 try {
                     DefaultSyntaxKit.registerSyntax("text/abb-test", "abb-test", second);
                     assertFalse(CompletionProviders.abbreviations("text/abb-test").containsKey("zq"));
+                    assertFalse(CompletionProviders.forContentType("text/abb-test").stream()
+                            .anyMatch(p -> p instanceof KeywordCompletionProvider));
                     assertEquals("override", CompletionProviders.abbreviations("text/abb-test").get("other"));
                 } finally {
                     CompletionProviders.unregister("text/abb-test", custom);
@@ -235,6 +258,8 @@ public class CompletionTest {
     @Test
     public void inMemoryGrammarUsesItsOwnAbbreviationsWithoutReplacingTheRegistry() throws Exception {
         RuleLexer.Definition definition = RuleLexer.read(new StringReader("""
+                completions:
+                  zzlocalword
                 abbreviations:
                   zq "local"
                 state CODE:
@@ -247,6 +272,9 @@ public class CompletionTest {
             assertTrue(CompletionProviders.abbreviations("text/java").containsKey("psvm"));
             JEditorPane editor = new JEditorPane();
             editor.setEditorKit(kit);
+            assertTrue(kit.getCompletionProviders().stream()
+                    .filter(KeywordCompletionProvider.class::isInstance)
+                    .map(p -> labels(p, editor)).anyMatch(items -> items.contains("zzlocalword")));
             editor.setText("zq");
             editor.setCaretPosition(2);
             new CompletionAction().actionPerformed(editor, (SyntaxDocument) editor.getDocument(), 2, null);

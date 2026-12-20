@@ -1,5 +1,6 @@
 language "Plain text"
 type text/plain
+files txt
 autoclose none
 popup:
   cut-to-clipboard

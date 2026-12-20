@@ -2,15 +2,62 @@
 # line unless it is continued with a backslash, except triple-quoted ones.
 language "Python"
 type text/python
+files py
+completions:
+  False None True and as assert async
+  await break class continue def del elif
+  else except finally for from global if
+  import in is lambda nonlocal not or
+  pass raise return try while with yield
+  self cls print len range enumerate zip
+  map filter sorted reversed sum min max
+  abs any all isinstance issubclass hasattr getattr
+  setattr open input int str float bool
+  list dict set tuple frozenset bytes type
+  super object property staticmethod classmethod iter next
+  repr format id hash dir vars callable
+  Exception ValueError TypeError KeyError IndexError AttributeError RuntimeError
+  StopIteration NotImplementedError ImportError OSError FileNotFoundError __init__ __name__
+  __main__ __str__ __repr__ __len__ __iter__ __next__ __enter__
+  __exit__ __call__ __eq__ __hash__ __dict__ __class__ __doc__
 abbreviations:
-  main "if __name__ == \"__main__\":\n    #{p:main()}"
-  def "def #{p:name}(#{p:args}):\n    #{p:pass}"
-  cl "class #{p:Name}:\n    def __init__(self#{p:}):\n        #{p:pass}"
-  ife "if #{p:condition}:\n    #{p:pass}\nelse:\n    pass"
-  fori "for #{p:i} in range(#{p:n}):\n    #{p:pass}"
-  fore "for #{p:item} in #{p:items}:\n    #{p:pass}"
-  tr "try:\n    #{p:pass}\nexcept #{p:Exception} as e:\n    raise"
-  wi "with #{p:open(path)} as #{p:f}:\n    #{p:pass}"
+  main """
+    if __name__ == "__main__":
+        #{p:main()}
+  """
+  def """
+    def #{p:name}(#{p:args}):
+        #{p:pass}
+  """
+  cl """
+    class #{p:Name}:
+        def __init__(self#{p:}):
+            #{p:pass}
+  """
+  ife """
+    if #{p:condition}:
+        #{p:pass}
+    else:
+        pass
+  """
+  fori """
+    for #{p:i} in range(#{p:n}):
+        #{p:pass}
+  """
+  fore """
+    for #{p:item} in #{p:items}:
+        #{p:pass}
+  """
+  tr """
+    try:
+        #{p:pass}
+    except #{p:Exception} as e:
+        raise
+  """
+  wi """
+    with #{p:open(path)} as #{p:f}:
+        #{p:pass}
+  """
   lc "[#{p:x} for #{p:x} in #{p:items}]"
   imp "import #{p:module}"
   fro "from #{p:module} import #{p:name}"

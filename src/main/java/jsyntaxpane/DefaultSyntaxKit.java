@@ -725,8 +725,10 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	 * configuration ({@code META-INF/services/jsyntaxpane/syntaxkits/<name>syntaxkit/config.properties}).
 	 */
 	public static void registerSyntax(String type, String syntaxName, RuleLexer.Definition definition) {
+		RuleLexer.Definition grammar = definition != null ? definition : RuleLexer.bundled(syntaxName);
 		registerGrammar(type, syntaxName, definition);
-		registerHeaderTypes(syntaxName, definition != null ? definition : RuleLexer.bundled(syntaxName));
+		registerHeaderTypes(syntaxName, grammar);
+		jsyntaxpane.workspace.ContentTypes.registerGrammar(type, grammar.header().files());
 	}
 
 	private static void registerGrammar(String type, String syntaxName, RuleLexer.Definition definition) {
@@ -734,7 +736,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 			new TypeLoader(type, syntaxName, definition));
 		CONTENT_TYPES.add(type);
 		RuleLexer.Definition grammar = definition != null ? definition : RuleLexer.bundled(syntaxName);
-		CompletionProviders.registerGrammarAbbreviations(type, grammar.header().abbreviations());
+		CompletionProviders.registerGrammarProviders(type, grammar.header().abbreviations(), grammar.header().completionItems());
 	}
 
 	/** Registers the {@code type}s a grammar's header declares, except those that already have a kit. */
@@ -960,7 +962,10 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 			definition.header().abbreviations().forEach(local::add);
 			providers.add(local);
 		}
-		providers.addAll(CompletionProviders.withoutGrammarAbbreviations(getContentType()));
+		if (!definition.header().completionItems().isEmpty()) {
+			providers.add(new jsyntaxpane.completion.KeywordCompletionProvider(definition.header().completionItems()));
+		}
+		providers.addAll(CompletionProviders.withoutGrammarProviders(getContentType()));
 		return providers;
 	}
 

@@ -3,16 +3,71 @@
 # JFlex lexer did not do.
 language "Bash"
 type text/bash
+files sh bash
+completions:
+  if then else elif fi for while
+  until do done case esac in function
+  select time return exit break continue local
+  export readonly declare unset shift source alias
+  echo printf read test cd pwd ls
+  cat grep sed awk find xargs sort
+  uniq cut tr head tail wc tee
+  mkdir rm cp mv ln chmod chown
+  curl set trap eval exec true false
+  $HOME $PATH $PWD $USER $? "$#" $@
+  $* $0 $1 $2
 abbreviations:
-  sb "#!/usr/bin/env bash\nset -euo pipefail\n\n#{p:}"
-  ife "if [[ #{p:condition} ]]; then\n    #{p:}\nelse\n    :\nfi"
-  iff "if [[ #{p:condition} ]]; then\n    #{p:}\nfi"
-  fore "for #{p:item} in #{p:items}; do\n    #{p:}\ndone"
-  whl "while #{p:condition}; do\n    #{p:}\ndone"
-  rl "while IFS= read -r #{p:line}; do\n    #{p:}\ndone < #{p:file}"
-  fn "#{p:name}() {\n    #{p:}\n}"
-  cs "case #{p:$var} in\n    #{p:pattern})\n        #{p:}\n        ;;\n    *)\n        ;;\nesac"
-  die "echo \"#{p:error}\" >&2\nexit 1"
+  sb """
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    #{p:}
+  """
+  ife """
+    if [[ #{p:condition} ]]; then
+        #{p:}
+    else
+        :
+    fi
+  """
+  iff """
+    if [[ #{p:condition} ]]; then
+        #{p:}
+    fi
+  """
+  fore """
+    for #{p:item} in #{p:items}; do
+        #{p:}
+    done
+  """
+  whl """
+    while #{p:condition}; do
+        #{p:}
+    done
+  """
+  rl """
+    while IFS= read -r #{p:line}; do
+        #{p:}
+    done < #{p:file}
+  """
+  fn """
+    #{p:name}() {
+        #{p:}
+    }
+  """
+  cs """
+    case #{p:$var} in
+        #{p:pattern})
+            #{p:}
+            ;;
+        *)
+            ;;
+    esac
+  """
+  die """
+    echo "#{p:error}" >&2
+    exit 1
+  """
 comment "#"
 action toggle-comments:
   key control NUMBER_SIGN

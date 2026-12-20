@@ -1,11 +1,38 @@
 # Clojure. ; comments, #_ discards, #"regex", :keywords, \characters, maps/sets/vectors.
 language "Clojure"
 type text/clojure
+files clj cljs cljc edn
+completions:
+  def defn defn- defmacro defmulti defmethod defprotocol
+  defrecord deftype ns require use import let
+  letfn fn if if-not if-let when when-not
+  when-let cond condp case do loop recur
+  for doseq dotimes while try catch finally
+  throw quote map filter reduce apply partial
+  comp juxt first rest next cons conj
+  assoc dissoc get get-in update update-in merge
+  select-keys keys vals count nth take drop
+  range seq into str println print pr-str
+  atom deref swap! reset! ref dosync alter
+  agent future promise nil true false
 abbreviations:
-  defn "(defn #{p:name} [#{p:args}]\n  #{p:})"
-  let "(let [#{p:x} #{p:value}]\n  #{p:})"
-  ns "(ns #{p:name}\n  (:require [#{p:lib} :as #{p:l}]))"
-  cond "(cond\n  #{p:test} #{p:expr}\n  :else #{p:default})"
+  defn """
+    (defn #{p:name} [#{p:args}]
+      #{p:})
+  """
+  let """
+    (let [#{p:x} #{p:value}]
+      #{p:})
+  """
+  ns """
+    (ns #{p:name}
+      (:require [#{p:lib} :as #{p:l}]))
+  """
+  cond """
+    (cond
+      #{p:test} #{p:expr}
+      :else #{p:default})
+  """
 comment ";"
 autoclose "()" "[]" "\"\""
 initial CODE

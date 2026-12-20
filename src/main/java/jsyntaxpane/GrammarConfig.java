@@ -150,6 +150,9 @@ final class GrammarConfig {
     }
 
     private static void completions(Header h, String grammar, Map<String, String> p) {
+        if (!h.completionItems().isEmpty()) {
+            return;
+        }
         Header.Completions c = h.completions();
         if (c == null) {
             String detected = detectProvider(h.language() != null ? h.language() : grammar, grammar);

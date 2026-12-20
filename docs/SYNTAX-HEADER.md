@@ -7,7 +7,7 @@ header. Status: implemented. All bundled grammars use it; the per-language `conf
 
 ## Rules
 
-- One directive per line, `keyword args`, before the first `state`. Blocks (`abbreviations`, `action`, `popup`, `config`) are
+- One directive per line, `keyword args`, before the first `state`. Blocks (`abbreviations`, `completions`, `action`, `popup`, `config`) are
   `keyword ...:` followed by indented lines, like `state`.
 - Only the main grammar's header applies. Headers of `import`ed grammars are ignored (as `identchars` is today
   for kit purposes).
@@ -32,6 +32,7 @@ one more `Configuration` layer. No action or kit machinery changes. Layer order,
 | `language "Rust"` | display name; also the language submenu title | (parsed and dropped today) |
 | `extends c` | inherit the parent's header layer (cpp→c, groovy→java). Kit config only; `import` stays lexer composition | `Extends` |
 | `type text/rust text/x-rust` | content types served by this grammar; several per line, several lines allowed | `kitsfortypes.properties` (removed) |
+| `files rs` | file extensions (without a dot) or complete names, used by Workspace | `extensions.properties` |
 | `comment "//"` | line comment for toggle-comments | `Action.toggle-comments.LineComments` |
 | `comment "<!--" "-->"` | block comment; selection required | `TemplateAction` + `Template` + `MustHaveSelection` |
 | `autoclose "()" "[]" "\"\""` | the pairs auto-closed on typing. Candidates: `()` `[]` `''` `""`. Omitted = all four; `autoclose none` = none | `Action.parenthesis/brackets/quotes/double-quotes =` (empty) |
@@ -43,6 +44,7 @@ one more `Configuration` layer. No action or kit machinery changes. Layer order,
 | `mark IDENTIFIER TYPE TYPE2` | highlight other occurrences of the caret token, for these kinds | `Components` + `TokenMarker.TokenTypes` (java) |
 | `completions res:path` or `completions https://...` | keyword list for `KeywordCompletionProvider` | `Completion.Providers` + `ItemsURL` (lua) |
 | `completions class com.x.Provider` | explicit provider class, overrides autodetect | `Completion.Providers` |
+| `completions:` block | inline completion words and quoted phrases | bundled keyword files |
 | `abbreviations:` block | abbreviations and snippet templates offered by Tab, F8 and completion | separate abbreviation files |
 
 Examples with lines like `comment "//"` expand as the table says. `comment` and `semicolon` are shorthand for
@@ -50,9 +52,20 @@ Examples with lines like `comment "//"` expand as the table says. `comment` and 
 
 ### Completion provider autodetect
 
-If `completions` is absent, the kit looks for a provider by name: `jsyntaxpane.completion.<Language>CompletionProvider`
-(`language` with spaces removed), then a provider already registered in `CompletionProviders` for one of the
-`type`s. First hit wins. The `completions` directive overrides both.
+If `completions` is absent, the kit looks for a provider named
+`jsyntaxpane.completion.<Language>CompletionProvider`. Explicitly registered providers remain available.
+Inline completion entries are separated by whitespace; quote phrases and entries starting with `#`.
+
+## files directive
+
+```
+type text/example text/x-example
+files ex example.conf
+```
+
+Workspace maps extensions and complete file names to the first content type. Names are case-insensitive;
+a complete name takes precedence over an extension. A custom grammar's associations are registered with
+`DefaultSyntaxKit.registerSyntax`, using its explicit content type. `ContentTypes.register` overrides them.
 
 ## abbreviations block
 
@@ -60,10 +73,18 @@ If `completions` is absent, the kit looks for a provider by name: `jsyntaxpane.c
 abbreviations:
   pr "print(#{p:})"
   def "def #{p:name}(#{p:args}):\n    #{p:pass}"
+  main """
+    if __name__ == "__main__":
+        #{p:main()}
+  """
 ```
 
 Each line has an abbreviation followed by a quoted template. Use `\n`, `\t`, `\"` and `\\` for newlines,
 tabs, quotes and backslashes; `#{p:default}` marks an editable tab stop. Duplicate names are errors.
+For multiline templates, put `"""` after the abbreviation and on a closing line at the same indentation.
+The common indentation of nonblank content lines is removed; blank lines are preserved. Quotes and
+backslashes in the body are literal, and no newline is added after the last content line. Use the quoted
+one-line form if a template needs a line consisting solely of `"""` or spaces on a blank line.
 The grammar's content types and aliases use these snippets automatically. `extends` inherits kit configuration,
 not abbreviations; declare the abbreviations each grammar needs. Imported grammar headers are ignored.
 Registered `AbbreviationProvider`s remain supported and can override a grammar abbreviation.

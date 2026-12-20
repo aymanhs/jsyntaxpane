@@ -82,6 +82,27 @@ public class GrammarHeaderTest {
         assertThrows(UnsupportedOperationException.class, () -> h.abbreviations().put("x", "y"));
     }
 
+    @Test
+    public void multilineAbbreviationsPreserveTextAndIndentation() throws IOException {
+        Header h = header("abbreviations:\n  block \"\"\"\n    # comment\n\n    \"quoted\" \\\\path\n"
+                + "      nested\n  \"\"\"\n  old \"one\\ntwo\"\n");
+        assertEquals("# comment\n\n\"quoted\" \\\\path\n  nested", h.abbreviations().get("block"));
+        assertEquals("one\ntwo", h.abbreviations().get("old"));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> RuleLexer.read(new StringReader("abbreviations:\n  x \"\"\"\n    body\n")));
+        assertTrue(ex.getMessage().contains("Unterminated multiline abbreviation"), ex.getMessage());
+        assertError("Line 3: Expected an indented abbreviation line", "abbreviations:\n  x \"\"\"\nwrong\n");
+    }
+
+    @Test
+    public void fileNamesAndInlineCompletionItemsAreRead() throws IOException {
+        Header h = header("type text/mine\nfiles abc .mine Makefile\n"
+                + "completions:\n  alpha beta \"#include\" \"two words\"\n");
+        assertEquals(List.of("abc", ".mine", "Makefile"), h.files());
+        assertEquals(List.of("alpha", "beta", "#include", "two words"), h.completionItems());
+        assertError("Line 2: Duplicate completions", "completions:\ncompletions res:items\n");
+    }
+
     private static void assertError(String message, String text) {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> RuleLexer.read(new StringReader(text.contains("state ") ? text : text + STATES)));
@@ -161,7 +182,7 @@ public class GrammarHeaderTest {
             dedent
             semicolon
             mark IDENTIFIER TYPE
-            completions res:jsyntaxpane/lua-completions.txt
+            completions res:jsyntaxpane/demo.syntax
             action hello:
               class jsyntaxpane.actions.TemplateAction
               key control H
@@ -301,6 +322,8 @@ public class GrammarHeaderTest {
         assertNull(compile("language \"No Such Thing\"\n").get("Completion.Providers"));
         // an explicit line wins over autodetection
         assertEquals("a.b.Mine", compile("language \"AutoDetectDemo\"\ncompletions class a.b.Mine\n")
+                .get("Completion.Providers"));
+        assertNull(compile("language \"Auto Detect Demo\"\ncompletions:\n  localword\n")
                 .get("Completion.Providers"));
     }
 

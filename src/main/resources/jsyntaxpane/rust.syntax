@@ -2,20 +2,87 @@
 # forms (raw strings, r#ident, macros, suffixed numbers) come before what they start with.
 language "Rust"
 type text/rust
+files rs
+completions:
+  as async await break const continue crate
+  dyn else enum extern false fn for
+  if impl in let loop match mod
+  move mut pub ref return self Self
+  static struct super trait true type unsafe
+  use where while i8 i16 i32 i64
+  i128 isize u8 u16 u32 u64 u128
+  usize f32 f64 bool char str String
+  Vec Option Result Some None Ok Err
+  Box Rc Arc RefCell Mutex HashMap HashSet
+  BTreeMap println! print! eprintln! format! vec! panic!
+  assert! assert_eq! todo! unimplemented! unwrap expect clone
+  iter collect into from derive Debug Clone
+  Copy Default PartialEq Eq Hash
 abbreviations:
-  main "fn main() {\n    #{p:}\n}"
-  fn "fn #{p:name}(#{p:args}) -> #{p:()} {\n    #{p:}\n}"
+  main """
+    fn main() {
+        #{p:}
+    }
+  """
+  fn """
+    fn #{p:name}(#{p:args}) -> #{p:()} {
+        #{p:}
+    }
+  """
   pl "println!(\"#{p:{}}\", #{p:});"
-  ife "if #{p:condition} {\n    #{p:}\n} else {\n}"
-  iflet "if let Some(#{p:x}) = #{p:opt} {\n    #{p:}\n}"
-  fori "for #{p:i} in 0..#{p:n} {\n    #{p:}\n}"
-  fore "for #{p:item} in #{p:items} {\n    #{p:}\n}"
-  mat "match #{p:expr} {\n    #{p:pattern} => #{p:},\n    _ => {}\n}"
-  st "struct #{p:Name} {\n    #{p:}\n}"
-  im "impl #{p:Name} {\n    #{p:}\n}"
-  en "enum #{p:Name} {\n    #{p:}\n}"
-  tr "trait #{p:Name} {\n    #{p:}\n}"
-  tst "#[test]\nfn #{p:name}() {\n    #{p:}\n}"
+  ife """
+    if #{p:condition} {
+        #{p:}
+    } else {
+    }
+  """
+  iflet """
+    if let Some(#{p:x}) = #{p:opt} {
+        #{p:}
+    }
+  """
+  fori """
+    for #{p:i} in 0..#{p:n} {
+        #{p:}
+    }
+  """
+  fore """
+    for #{p:item} in #{p:items} {
+        #{p:}
+    }
+  """
+  mat """
+    match #{p:expr} {
+        #{p:pattern} => #{p:},
+        _ => {}
+    }
+  """
+  st """
+    struct #{p:Name} {
+        #{p:}
+    }
+  """
+  im """
+    impl #{p:Name} {
+        #{p:}
+    }
+  """
+  en """
+    enum #{p:Name} {
+        #{p:}
+    }
+  """
+  tr """
+    trait #{p:Name} {
+        #{p:}
+    }
+  """
+  tst """
+    #[test]
+    fn #{p:name}() {
+        #{p:}
+    }
+  """
   der "#[derive(Debug, Clone)]"
 comment "//"
 autoclose "()" "[]" "\"\""
