@@ -6,19 +6,12 @@
 package jsyntaxpane.actions;
 
 import java.awt.Dimension;
-import java.awt.Point;
-import java.awt.Window;
 import java.awt.event.ActionEvent;
-import java.awt.event.KeyEvent;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
-import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.text.JTextComponent;
-import javax.swing.KeyStroke;
-import javax.swing.SwingUtilities;
 import jsyntaxpane.SyntaxDocument;
 import jsyntaxpane.components.OutlinePanel;
+import jsyntaxpane.components.Popups;
 
 /**
  * Shows the outline of the document in a small popup: type to filter, Up/Down to choose, Enter (or a double
@@ -34,33 +27,11 @@ public class ShowOutlineAction extends DefaultSyntaxAction {
         if (!(target instanceof javax.swing.JEditorPane editor)) {
             return;
         }
-        Window owner = SwingUtilities.getWindowAncestor(editor);
-        JDialog dialog = new JDialog(owner);
-        dialog.setUndecorated(true);
-        dialog.setModalityType(java.awt.Dialog.ModalityType.MODELESS);
         OutlinePanel panel = new OutlinePanel(editor);
         panel.setNavigateOnSelect(false);
-        panel.setOnNavigate(dialog::dispose);
-        panel.setBorder(javax.swing.BorderFactory.createLineBorder(java.awt.Color.GRAY));
-        dialog.setContentPane(panel);
-        JComponent root = dialog.getRootPane();
-        root.registerKeyboardAction(ev -> dialog.dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
-                JComponent.WHEN_IN_FOCUSED_WINDOW);
-        dialog.addWindowListener(new WindowAdapter() {
-            @Override
-            public void windowDeactivated(WindowEvent ev) {
-                dialog.dispose();
-            }
-
-            @Override
-            public void windowClosed(WindowEvent ev) {
-                panel.dispose();
-            }
-        });
-        dialog.setSize(new Dimension(380, 440));
-        Point at = editor.isShowing() ? editor.getLocationOnScreen() : new Point(100, 100);
-        dialog.setLocation(at.x + 40, at.y + 20);
-        dialog.setVisible(true);
+        JDialog[] popup = new JDialog[1];
+        panel.setOnNavigate(() -> popup[0].dispose());
+        popup[0] = Popups.open(editor, panel, new Dimension(380, 440), panel::dispose);
         panel.getFilterField().requestFocusInWindow();
     }
 }

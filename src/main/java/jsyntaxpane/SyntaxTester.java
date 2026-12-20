@@ -60,43 +60,27 @@ public class SyntaxTester extends javax.swing.JFrame {
 	private CaretMonitor caretMonitor;
 	private JButton grammarButton;
 	private GrammarPlayground playground;
-	private JButton outlineButton;
-	private JButton breadcrumbsButton;
+	private javax.swing.JToggleButton outlineButton;
+	private javax.swing.JToggleButton breadcrumbsButton;
+	private javax.swing.JToggleButton minimapButton;
 
-	/** The button that opens the (preliminary) outline window of the current document. */
-	private JButton outlineButton() {
-		if (outlineButton == null) {
-			outlineButton = new JButton("Outline");
-			outlineButton.setFocusable(false);
-			outlineButton.setToolTipText("Dock the declarations of this document as a tree next to the editor");
-			outlineButton.addActionListener(e -> {
-				if (jEdtTest.getEditorKit() instanceof DefaultSyntaxKit kit) {
-					kit.toggleComponent(jEdtTest, "jsyntaxpane.components.OutlineComponent");
-				}
-			});
-		}
-		return outlineButton;
-	}
-
-	/** The button that shows or hides the breadcrumbs (where the caret is: class > method) above the editor. */
-	private JButton breadcrumbsButton() {
-		if (breadcrumbsButton == null) {
-			breadcrumbsButton = new JButton("Breadcrumbs");
-			breadcrumbsButton.setFocusable(false);
-			breadcrumbsButton.setToolTipText("Show where the caret is as a clickable line above the editor");
-			breadcrumbsButton.addActionListener(e -> {
-				if (jEdtTest.getEditorKit() instanceof DefaultSyntaxKit kit) {
-					kit.toggleComponent(jEdtTest, "jsyntaxpane.components.BreadcrumbComponent");
-				}
-			});
-		}
-		return breadcrumbsButton;
+	/** A toolbar toggle that docks or removes one of the editor's components. */
+	private javax.swing.JToggleButton componentToggle(javax.swing.Icon icon, String component) {
+		javax.swing.JToggleButton b = new javax.swing.JToggleButton(icon);
+		b.setFocusable(false);
+		b.putClientProperty("component", component);
+		b.addActionListener(e -> {
+			if (jEdtTest.getEditorKit() instanceof DefaultSyntaxKit kit) {
+				b.setSelected(kit.toggleComponent(jEdtTest, component));
+			}
+		});
+		return b;
 	}
 
 	/** The button that opens the live grammar editor for the current language. */
 	private JButton grammarButton() {
 		if (grammarButton == null) {
-			grammarButton = new JButton("Grammar");
+			grammarButton = new JButton(ToolIcons.grammar());
 			grammarButton.setFocusable(false);
 			grammarButton.setToolTipText("Edit the grammar of this language, or write a new one, and see changes live");
 			grammarButton.addActionListener(e -> {
@@ -116,7 +100,9 @@ public class SyntaxTester extends javax.swing.JFrame {
 		// JavaRegex.properties is found in the classpath
 		// DefaultSyntaxKit.registerContentType("text/aa_regex", "jsyntaxpane.JavaRegexKit");
 		initComponents();
-		darkToggle = new javax.swing.JToggleButton("Dark");
+		jButtonLoadFile.setText(null);
+		jButtonLoadFile.setIcon(ToolIcons.folder());
+		darkToggle = new javax.swing.JToggleButton(ToolIcons.dark());
 		darkToggle.setFocusable(false);
 		darkToggle.setToolTipText("Toggle a dark editor background");
 		darkToggle.addActionListener(new java.awt.event.ActionListener() {
@@ -124,7 +110,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 				setDarkMode(darkToggle.isSelected());
 			}
 		});
-		keysButton = new JButton("Keys");
+		keysButton = new JButton(ToolIcons.keys());
 		keysButton.setFocusable(false);
 		keysButton.addActionListener(e -> {
 			javax.swing.Action keys = jEdtTest.getActionMap().get("show-keys");
@@ -132,7 +118,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 				keys.actionPerformed(new java.awt.event.ActionEvent(jEdtTest, 0, "show-keys"));
 			}
 		});
-		wrapToggle = new javax.swing.JToggleButton("Wrap");
+		wrapToggle = new javax.swing.JToggleButton(ToolIcons.wrap());
 		wrapToggle.setFocusable(false);
 		wrapToggle.setToolTipText("Toggle word wrap");
 		wrapToggle.addActionListener(e -> DefaultSyntaxKit.setWordWrap(jEdtTest, wrapToggle.isSelected()));
@@ -142,7 +128,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 				SwingUtilities.invokeLater(() -> DefaultSyntaxKit.setWordWrap(jEdtTest, true));
 			}
 		});
-		rainbowToggle = new javax.swing.JToggleButton("Rainbow");
+		rainbowToggle = new javax.swing.JToggleButton(ToolIcons.rainbow());
 		rainbowToggle.setFocusable(false);
 		rainbowToggle.setSelected(true);
 		rainbowToggle.setToolTipText("Color brackets by nesting depth");
@@ -152,8 +138,8 @@ public class SyntaxTester extends javax.swing.JFrame {
 				SwingUtilities.invokeLater(() -> DefaultSyntaxKit.setRainbowBrackets(jEdtTest, true));
 			}
 		});
-		useTabsToggle = new javax.swing.JToggleButton(
-			ResourceBundle.getBundle("jsyntaxpane/Bundle").getString("SyntaxTester.UseTabs"));
+		useTabsToggle = new javax.swing.JToggleButton(ToolIcons.tab());
+		useTabsToggle.setToolTipText(ResourceBundle.getBundle("jsyntaxpane/Bundle").getString("SyntaxTester.UseTabs"));
 		useTabsToggle.setName("useTabs");
 		useTabsToggle.setFocusable(false);
 		useTabsToggle.addActionListener(e -> applyIndentPreference(jEdtTest.getDocument()));
@@ -248,11 +234,17 @@ public class SyntaxTester extends javax.swing.JFrame {
 	private void updateHotkeyHints() {
 		hint(keysButton, "show-keys", "List all key bindings");
 		hint(wrapToggle, "toggle-word-wrap", "Toggle word wrap");
+		hint(darkToggle, null, "Dark editor background");
+		hint(rainbowToggle, null, "Color brackets by nesting depth");
+		hint(grammarButton(), null, "Edit the grammar of this language and see changes live");
+		hint(outlineButton, "toggle-outline", "Dock the outline beside the editor");
+		hint(breadcrumbsButton, "toggle-breadcrumbs", "Show where the caret is (class > method)");
+		hint(minimapButton, "toggle-minimap", "Show a minimap of the document");
 		jButtonLoadFile.setToolTipText("Load a file (Alt+" + (char) jButtonLoadFile.getMnemonic() + ")");
 	}
 
 	private void hint(javax.swing.AbstractButton button, String actionName, String text) {
-		javax.swing.Action action = jEdtTest.getActionMap().get(actionName);
+		javax.swing.Action action = actionName == null ? null : jEdtTest.getActionMap().get(actionName);
 		String key = action != null && action.getValue(javax.swing.Action.ACCELERATOR_KEY) instanceof javax.swing.KeyStroke ks
 			? " (" + jsyntaxpane.actions.ActionUtils.keyStrokeText(ks) + ")" : "";
 		button.setToolTipText(text + key);
@@ -445,8 +437,12 @@ public class SyntaxTester extends javax.swing.JFrame {
 			jToolBar1.add(rainbowToggle);
 			jToolBar1.add(keysButton);
 			jToolBar1.add(grammarButton());
-			jToolBar1.add(outlineButton());
-			jToolBar1.add(breadcrumbsButton());
+			outlineButton = componentToggle(ToolIcons.outline(), "jsyntaxpane.components.OutlineComponent");
+			breadcrumbsButton = componentToggle(ToolIcons.breadcrumbs(), "jsyntaxpane.components.BreadcrumbComponent");
+			minimapButton = componentToggle(ToolIcons.minimap(), "jsyntaxpane.components.MinimapComponent");
+			jToolBar1.add(outlineButton);
+			jToolBar1.add(breadcrumbsButton);
+			jToolBar1.add(minimapButton);
 			updateHotkeyHints();
 			jToolBar1.validate();
 			try {

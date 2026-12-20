@@ -54,10 +54,23 @@ final class GrammarConfig {
             p.put("Action.toggle-outline", "jsyntaxpane.actions.ToggleComponentAction, control shift F12");
             p.put("Action.toggle-outline.MenuText", "Toggle Outline Panel");
             p.put("Action.toggle-outline.Component", "jsyntaxpane.components.OutlineComponent");
+            p.put("Action.goto-definition", "jsyntaxpane.actions.GoToDefinitionAction, F12");
+            p.put("Action.goto-definition.MenuText", "Go to Definition");
+            p.put("Action.goto-definition.ToolTip", "Go to where the name under the caret is declared (Ctrl+click)");
+            p.put("Action.find-usages", "jsyntaxpane.actions.FindUsagesAction, shift F12");
+            p.put("Action.find-usages.MenuText", "Find Usages");
+            p.put("Action.find-usages.ToolTip", "List where the name under the caret is used in this document");
+            p.put("Action.navigate-back", "jsyntaxpane.actions.NavigateBackAction, alt LEFT");
+            p.put("Action.navigate-back.MenuText", "Navigate Back");
+            p.put("Action.navigate-back.ToolTip", "Return to where the caret was before the last jump");
+            addComponent(parent, p, "jsyntaxpane.components.DefinitionLinks");
             p.put("Action.toggle-breadcrumbs", "jsyntaxpane.actions.ToggleComponentAction, control alt B");
             p.put("Action.toggle-breadcrumbs.MenuText", "Toggle Breadcrumbs");
             p.put("Action.toggle-breadcrumbs.Component", "jsyntaxpane.components.BreadcrumbComponent");
         }
+        p.put("Action.toggle-minimap", "jsyntaxpane.actions.ToggleComponentAction, control alt M");
+        p.put("Action.toggle-minimap.MenuText", "Toggle Minimap");
+        p.put("Action.toggle-minimap.Component", "jsyntaxpane.components.MinimapComponent");
         List<String> languageActions = new ArrayList<>();
         if (h.semicolon()) {
             p.put("Action.semicolon", "jsyntaxpane.actions.SemicolonAction, control SEMICOLON");
@@ -100,12 +113,21 @@ final class GrammarConfig {
         });
     }
 
+    /** Adds a component class to the {@code Components} list of the kit. */
+    private static void addComponent(Configuration parent, Map<String, String> p, String className) {
+        String components = p.getOrDefault("Components", parent.getString("Components", ""));
+        if (!components.contains(className)) {
+            components = components.isBlank() ? className : components + ", " + className;
+        }
+        p.put("Components", components);
+    }
+
     private static void mark(Header h, Configuration parent, Map<String, String> p, List<String> languageActions) {
         if (h.mark().isEmpty()) {
             return;
         }
         String token = "jsyntaxpane.components.TokenMarker";
-        String components = parent.getString("Components", "");
+        String components = p.getOrDefault("Components", parent.getString("Components", ""));
         if (!components.contains(token)) {
             components = components.isBlank() ? token : components + ", " + token;
         }
