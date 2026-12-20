@@ -2,8 +2,8 @@
 
 Goal: a language is one `.syntax` file. Everything a kit needs besides the lexer states (comment syntax,
 typing helpers, actions, popup menu, content types, completions, translations) is declared in the file's
-header. Status: implemented. All bundled grammars use it and the bundled `config.properties` files are gone (a
-`config.properties` of your own still works and is applied on top).
+header. Status: implemented. All bundled grammars use it; the per-language `config.properties` files, their loader and
+`kitsfortypes.properties` are gone.
 
 ## Rules
 
@@ -23,7 +23,7 @@ one more `Configuration` layer. No action or kit machinery changes. Layer order,
 2. the `extends` parent's header layer
 3. this file's directives
 4. this file's `config:` block
-5. legacy `syntaxkits/<name>syntaxkit/config.properties` (until all are migrated, then removed)
+5. translations (`jsyntaxpane/<name>_<locale>.properties`)
 
 ## Directives
 
@@ -31,7 +31,7 @@ one more `Configuration` layer. No action or kit machinery changes. Layer order,
 |---|---|---|
 | `language "Rust"` | display name; also the language submenu title | (parsed and dropped today) |
 | `extends c` | inherit the parent's header layer (cpp→c, groovy→java). Kit config only; `import` stays lexer composition | `Extends` |
-| `type text/rust text/x-rust` | content types served by this grammar; several per line, several lines allowed | `kitsfortypes.properties` |
+| `type text/rust text/x-rust` | content types served by this grammar; several per line, several lines allowed | `kitsfortypes.properties` (removed) |
 | `comment "//"` | line comment for toggle-comments | `Action.toggle-comments.LineComments` |
 | `comment "<!--" "-->"` | block comment; selection required | `TemplateAction` + `Template` + `MustHaveSelection` |
 | `autoclose "()" "[]" "\"\""` | the pairs auto-closed on typing. Candidates: `()` `[]` `''` `""`. Omitted = all four; `autoclose none` = none | `Action.parenthesis/brackets/quotes/double-quotes =` (empty) |
@@ -164,5 +164,6 @@ action tag-close:
   UTF-8), so they work for grammars you register yourself as well.
 - `completions https://...` and `res:` feed `KeywordCompletionProvider`; with no `completions` line the kit
   uses `jsyntaxpane.completion.<Language>CompletionProvider` if that class exists.
-- `kitsfortypes.properties` still wins over a grammar's `type`.
-- Not done: `GrammarPlayground` applies only the lexer of the grammar you edit, not its header.
+- `extends` names a bundled grammar. A grammar you register yourself can use it, but cannot be the parent.
+- `new DefaultSyntaxKit(name, definition)` builds an uncached kit from a grammar in memory, header included;
+  `GrammarPlayground` uses it, so header edits show live.

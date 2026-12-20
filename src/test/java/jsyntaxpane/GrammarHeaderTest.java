@@ -15,6 +15,7 @@ import java.io.StringReader;
 import java.util.List;
 import javax.swing.JEditorPane;
 import jsyntaxpane.lexers.Header;
+import jsyntaxpane.util.Configuration;
 import jsyntaxpane.lexers.RuleLexer;
 import org.junit.jupiter.api.Test;
 
@@ -248,5 +249,77 @@ public class GrammarHeaderTest {
         String[] menu = new DefaultSyntaxKit("java").getConfig().getPropertyList("PopupMenu");
         assertTrue(java.util.Arrays.asList(menu).contains(">Surround with"), String.join("|", menu));
         assertTrue(java.util.Arrays.stream(menu).noneMatch(item -> item.contains("${")));
+    }
+
+    @Test
+    public void completionsFromAUrlAndFromAFile(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
+            throws IOException {
+        java.nio.file.Path items = dir.resolve("items.txt");
+        java.nio.file.Files.writeString(items, "alpha\n\nbeta\n");
+        java.util.Map<String, String> p = compile("completions " + items.toUri() + "\n");
+        assertEquals("jsyntaxpane.completion.KeywordCompletionProvider", p.get("Completion.Providers"));
+        String url = p.get("Completion.Provider.KeywordCompletionProvider.ItemsURL");
+        assertEquals(items.toUri().toString(), url);
+        jsyntaxpane.completion.KeywordCompletionProvider provider = new jsyntaxpane.completion.KeywordCompletionProvider();
+        provider.setItemsURL(url);
+        JEditorPane editor = new JEditorPane();
+        editor.setContentType("text/java");
+        editor.setText("x");
+        assertEquals(List.of("alpha", "beta"), provider.complete(
+                CompletionContext.at((SyntaxDocument) editor.getDocument(), 1)).stream().map(Completion::label).toList());
+        assertThrows(java.io.UncheckedIOException.class,
+                () -> new jsyntaxpane.completion.KeywordCompletionProvider()
+                        .setItemsURL(dir.resolve("missing.txt").toUri().toString()));
+    }
+
+    @Test
+    public void explicitProviderClassAndAutodetection() throws IOException {
+        assertEquals("a.b.Mine", compile("completions class a.b.Mine\n").get("Completion.Providers"));
+        // no completions line: jsyntaxpane.completion.<Language>CompletionProvider is used if it exists
+        assertEquals("jsyntaxpane.completion.AutoDetectDemoCompletionProvider",
+                compile("language \"Auto Detect Demo\"\n").get("Completion.Providers"));
+        assertNull(compile("language \"No Such Thing\"\n").get("Completion.Providers"));
+        // an explicit line wins over autodetection
+        assertEquals("a.b.Mine", compile("language \"AutoDetectDemo\"\ncompletions class a.b.Mine\n")
+                .get("Completion.Providers"));
+    }
+
+    @Test
+    public void translationsOfAGrammarOfYourOwn() throws IOException {
+        Header h = header("action hello:\n  class a.B\n  text \"Hello\"\n  tooltip \"Say hello\"\n"
+                + "popup:\n  submenu sub \"Sub\":\n    hello\n");
+        Configuration parent = DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class);
+        java.util.Map<String, String> root = GrammarConfig.compile(h, parent, "hdrtrans", java.util.Locale.ROOT);
+        assertEquals("Hello", root.get("Action.hello.MenuText"));
+        java.util.Map<String, String> de = GrammarConfig.compile(h, parent, "hdrtrans", java.util.Locale.GERMAN);
+        assertEquals("Hallo", de.get("Action.hello.MenuText"));
+        assertEquals("Sag Hallo", de.get("Action.hello.ToolTip"));
+        assertEquals("Unter", de.get("Submenu_sub"));
+        // the country variant overrides only what it names (UTF-8 file)
+        java.util.Map<String, String> ch = GrammarConfig.compile(h, parent, "hdrtrans",
+                java.util.Locale.of("de", "CH"));
+        assertEquals("Gr\u00fcezi", ch.get("Action.hello.MenuText"));
+        assertEquals("Sag Hallo", ch.get("Action.hello.ToolTip"));
+        // another language falls back to the text in the grammar
+        assertEquals("Hello", GrammarConfig.compile(h, parent, "hdrtrans", java.util.Locale.FRENCH)
+                .get("Action.hello.MenuText"));
+    }
+
+    @Test
+    public void aKitFromAGrammarInMemoryHasItsHeaderAndIsNotCached() throws IOException {
+        DefaultSyntaxKit first = new DefaultSyntaxKit("scratch", RuleLexer.read(new StringReader(
+                "comment \"%%\"\n" + STATES)));
+        DefaultSyntaxKit second = new DefaultSyntaxKit("scratch", RuleLexer.read(new StringReader(
+                "comment \"@@\"\n" + STATES)));
+        assertEquals("\"%%\"", first.getProperty("Action.toggle-comments.LineComments"));
+        assertEquals("\"@@\"", second.getProperty("Action.toggle-comments.LineComments"));
+        assertEquals("scratch", second.getSyntaxName());
+    }
+
+    @Test
+    public void legacyConfigurationFilesAreGone() {
+        assertNull(jsyntaxpane.util.JarServiceProvider.findResource("META-INF/services/jsyntaxpane/kitsfortypes.properties"));
+        assertNull(jsyntaxpane.util.JarServiceProvider.findResource(
+                "META-INF/services/jsyntaxpane/syntaxkits/javasyntaxkit/config.properties"));
     }
 }

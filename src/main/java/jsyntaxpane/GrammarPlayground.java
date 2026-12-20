@@ -60,10 +60,14 @@ final class GrammarPlayground extends JFrame {
     private final JEditorPane source = new JEditorPane();
     private final JLabel status = new JLabel(" ");
     private final Timer debounce;
+    /** Names the kits made from the edited grammar; the language being edited when the window opened. */
+    private final String name;
 
     GrammarPlayground(JEditorPane target) {
         super("Grammar playground");
         this.target = target;
+        this.name = target.getEditorKit() instanceof DefaultSyntaxKit kit && kit.getSyntaxName() != null
+                ? kit.getSyntaxName() : "playground";
         source.setContentType("text/syntax");
         source.setText(initialText());
 
@@ -124,7 +128,7 @@ final class GrammarPlayground extends JFrame {
         try {
             String text = target.getText();
             int caret = Math.min(target.getCaretPosition(), text.length());
-            DefaultSyntaxKit kit = new DefaultSyntaxKit(definition.newLexer());
+            DefaultSyntaxKit kit = new DefaultSyntaxKit(name, definition);
             target.setEditorKit(kit);
             Document doc = kit.createDefaultDocument();
             doc.insertString(0, text, null);

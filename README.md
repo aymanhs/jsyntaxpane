@@ -236,19 +236,17 @@ object (a `Boolean`, an enum, a record) for whatever must carry over to the next
 line, for example "inside a block comment". The document then re-lexes only the
 lines an edit can affect (`IncrementalLexingTest` is where to check the conditions).
 Most languages need no Java at all, see *Rule-based lexers* below. To make a kit a content type,
-register it in `kitsfortypes.properties` (or the same file of your own JAR).
+call `DefaultSyntaxKit.registerContentType(type, className)`.
 
 There is no class per language. A grammar names its content types with a `type text/java` line in its
-header, and `kitsfortypes.properties` can still map a content type to a grammar name (`text/java=java`; a
-value with dots is a class name of your own) and wins over the grammar. `new DefaultSyntaxKit("python")`
+header. `new DefaultSyntaxKit("python")`
 is a kit for the bundled `python.syntax`. To add a content type:
 `DefaultSyntaxKit.registerSyntax("text/mine", "mine", RuleLexer.read(reader))`, then
 `editor.setContentType("text/mine")`. (`JEditorPane` creates kits from a class name and tells them
 nothing else, so each type gets its own copy of the tiny `GrammarKit` class from its own class loader,
 which carries the grammar.) Per-language settings are in the grammar's header
 ([docs/SYNTAX-HEADER.md](docs/SYNTAX-HEADER.md)); `extends java` there makes another language's settings the
-parent (C++ extends C). A `META-INF/services/jsyntaxpane/syntaxkits/<name>syntaxkit/config.properties` of your own
-still works and is applied on top of the header.
+parent (C++ extends C).
 hints. Existing constructors set both to zero. A lexer can combine the
 `Token.SYMBOL_DEFINITION`, `SYMBOL_REFERENCE`, `SYMBOL_FUNCTION`, and
 `SYMBOL_CLASS` flags; the remaining four bits are available to applications.
@@ -308,8 +306,9 @@ editor.setContentType("text/example");
 ```
 
 To ship it in your own JAR instead, put the file at `jsyntaxpane/<name>.syntax` with a `type text/example`
-line in its header and add `text/example=example` to `META-INF/services/jsyntaxpane/kitsfortypes.properties`
-(the `grammars` index is only for the grammars bundled with this library).
+line in its header, and call `DefaultSyntaxKit.registerSyntax("text/example", "example")` once at startup: it
+reads `jsyntaxpane/example.syntax` from the class path and registers every `type` the header names. (The
+`grammars` index is only for the grammars bundled with this library.)
 
 To see changes live, run the `SyntaxTester` demo and press **Grammar**: it opens the grammar of the
 current language (or a template) in an editor, re-highlights the main editor as you type, and shows

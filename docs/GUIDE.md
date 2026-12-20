@@ -19,8 +19,7 @@ frame.add(new JScrollPane(editor));              // line numbers need the scroll
 
 - `DefaultSyntaxKit.getContentTypes()` lists the supported types.
 - A language declares its own settings in the header of its `.syntax` file ([SYNTAX-HEADER.md](SYNTAX-HEADER.md)); they sit on
-  top of `defaultsyntaxkit/config.properties`. A `META-INF/services/jsyntaxpane/syntaxkits/<name>syntaxkit/config.properties`
-  first on your class path is applied above both; see [Configuration](#configuration-reference).
+  top of `defaultsyntaxkit/config.properties`; see [Configuration](#configuration-reference).
 - Per-editor switches: `DefaultSyntaxKit.setWordWrap(editor, bool)`, `setRainbowBrackets(editor, bool)`;
   `editor.getDocument().putProperty(SyntaxDocument.USE_TABS_PROPERTY, true)` for tabs instead of spaces
   (and `PlainDocument.tabSizeAttribute` for the size).
