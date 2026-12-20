@@ -118,6 +118,10 @@ public class MinimapComponent implements SyntaxComponent {
         private SyntaxDocument watched;
         private BufferedImage image;
         private boolean imageDark;
+        private SyntaxStyles styles;
+        private boolean stylesDark;
+        /** Tallest image drawn; a longer document is sampled (every n-th line) to stay within it. */
+        private static final int MAX_IMAGE_HEIGHT = 12000;
 
         Minimap(JEditorPane editor, JScrollPane scroll, Configuration config, int cols, int lineHeight) {
             this.editor = editor;
@@ -253,8 +257,13 @@ public class MinimapComponent implements SyntaxComponent {
                     lines++;
                 }
             }
-            int[] pixels = new int[cols * lines * lineHeight];
-            SyntaxStyles styles = SyntaxStyles.read(config, dark);
+            int step = Math.max(1, (lines * lineHeight + MAX_IMAGE_HEIGHT - 1) / MAX_IMAGE_HEIGHT);
+            int rows = (lines + step - 1) / step;
+            int[] pixels = new int[cols * rows * lineHeight];
+            if (styles == null || stylesDark != dark) {
+                styles = SyntaxStyles.read(config, dark);
+                stylesDark = dark;
+            }
             tokens = doc.getTokens(0, doc.getLength());
             int line = 0;
             int col = 0;
@@ -280,8 +289,8 @@ public class MinimapComponent implements SyntaxComponent {
                         line++;
                         col = 0;
                     } else {
-                        if (!Character.isWhitespace(c) && col < cols) {
-                            int base = line * lineHeight * cols + col;
+                        if (line % step == 0 && col < cols && !Character.isWhitespace(c)) {
+                            int base = line / step * lineHeight * cols + col;
                             for (int r = 0; r < Math.max(1, lineHeight - 1); r++) {
                                 pixels[base + r * cols] = rgb;
                             }
@@ -291,8 +300,8 @@ public class MinimapComponent implements SyntaxComponent {
                 }
                 pos = Math.max(pos, end);
             }
-            BufferedImage img = new BufferedImage(cols, lines * lineHeight, BufferedImage.TYPE_INT_ARGB);
-            img.setRGB(0, 0, cols, lines * lineHeight, pixels, 0, cols);
+            BufferedImage img = new BufferedImage(cols, rows * lineHeight, BufferedImage.TYPE_INT_ARGB);
+            img.setRGB(0, 0, cols, rows * lineHeight, pixels, 0, cols);
             return img;
         }
 

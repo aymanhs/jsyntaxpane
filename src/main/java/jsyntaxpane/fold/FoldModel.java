@@ -42,6 +42,9 @@ public final class FoldModel implements DocumentListener {
     /** hiddenBefore[k]: hidden lines in ranges before k. */
     private int[] before;
     private List<Fold> shown = List.of();
+    /** The collapsed folds that exist now, by header line (also those inside collapsed ones). */
+    private java.util.Map<Integer, Fold> live = java.util.Map.of();
+    private java.util.Map<Integer, Fold> drawn = java.util.Map.of();
 
     private FoldModel(SyntaxDocument doc) {
         this.doc = doc;
@@ -111,7 +114,7 @@ public final class FoldModel implements DocumentListener {
     }
 
     private Set<Integer> collapsedHeaders() {
-        Set<Integer> headers = new java.util.TreeSet<>();
+        Set<Integer> headers = new java.util.HashSet<>();
         Element root = doc.getDefaultRootElement();
         for (Position p : collapsed) {
             headers.add(root.getElementIndex(p.getOffset()));
@@ -120,11 +123,22 @@ public final class FoldModel implements DocumentListener {
     }
 
     public boolean isCollapsed(int headerLine) {
-        return collapsedHeaders().contains(headerLine) && foldAt(headerLine) != null;
+        compute();
+        return live.containsKey(headerLine);
     }
 
     private void compute() {
         if (ranges != null) {
+            return;
+        }
+        if (collapsed.isEmpty() && (initialDone || doc.getLength() == 0 || doc.getFoldSpec() == null
+                || doc.getFoldSpec().collapsed().isEmpty())) {
+            initialDone |= doc.getLength() > 0;
+            ranges = new int[0][];
+            before = new int[0];
+            shown = List.of();
+            live = java.util.Map.of();
+            drawn = java.util.Map.of();
             return;
         }
         List<Fold> folds = doc.getFolds();
@@ -138,24 +152,26 @@ public final class FoldModel implements DocumentListener {
             }
         }
         Set<Integer> headers = collapsedHeaders();
-        List<Fold> live = new ArrayList<>();
+        List<Fold> existing = new ArrayList<>();
         for (Fold f : folds) {
             if (headers.contains(f.headerLine())) {
-                live.add(f);
+                existing.add(f);
             }
         }
         // forget collapsed folds that are gone
-        if (live.size() != headers.size()) {
+        if (existing.size() != headers.size()) {
             Set<Integer> exist = new java.util.HashSet<>();
-            live.forEach(f -> exist.add(f.headerLine()));
+            existing.forEach(f -> exist.add(f.headerLine()));
             Element root = doc.getDefaultRootElement();
             collapsed.removeIf(p -> !exist.contains(root.getElementIndex(p.getOffset())));
         }
+        live = new java.util.HashMap<>();
+        existing.forEach(f -> live.put(f.headerLine(), f));
         List<int[]> merged = new ArrayList<>();
         List<Fold> outer = new ArrayList<>();
         int hiddenUntil = -1;
         if (enabled) {
-            for (Fold f : live) {
+            for (Fold f : existing) {
                 if (f.headerLine() > hiddenUntil) {
                     merged.add(new int[] {f.firstHidden(), f.lastHidden()});
                     outer.add(f);
@@ -175,6 +191,8 @@ public final class FoldModel implements DocumentListener {
         }
         ranges = merged.toArray(new int[0][]);
         shown = outer;
+        drawn = new java.util.HashMap<>();
+        outer.forEach(f -> drawn.put(f.headerLine(), f));
     }
 
     private void addPosition(int headerLine) {
@@ -210,7 +228,7 @@ public final class FoldModel implements DocumentListener {
         return true;
     }
 
-    /** Collapses every fold, or only those of the kinds. */
+    /** Collapses every fold, or only those of the kinds ({@code null} for all). */
     public void collapseAll(Set<Fold.Kind> kinds) {
         Set<Integer> have = collapsedHeaders();
         for (Fold f : doc.getFolds()) {
@@ -232,11 +250,6 @@ public final class FoldModel implements DocumentListener {
             ranges = null;
             fire();
         }
-    }
-
-    /** Collapses the folds of one kind (imports, comments...). */
-    public void collapseKind(Fold.Kind kind) {
-        collapseAll(EnumSet.of(kind));
     }
 
     /** Expands whatever hides the offset; true if something was expanded. */
@@ -273,12 +286,6 @@ public final class FoldModel implements DocumentListener {
         return ranges.length > 0;
     }
 
-    /** The outermost collapsed folds, in order. */
-    public List<Fold> collapsedFolds() {
-        compute();
-        return Collections.unmodifiableList(shown);
-    }
-
     /** The index in ranges of the range holding the line, or -1. */
     private int rangeAt(int line) {
         int lo = 0;
@@ -304,12 +311,7 @@ public final class FoldModel implements DocumentListener {
     /** The collapsed fold that is drawn on the line (as its header), or null. */
     public Fold collapsedHeader(int line) {
         compute();
-        for (Fold f : shown) {
-            if (f.headerLine() == line) {
-                return f;
-            }
-        }
-        return null;
+        return drawn.get(line);
     }
 
     /** Number of hidden lines before the line (a hidden line counts the ones before its range). */
@@ -381,6 +383,7 @@ public final class FoldModel implements DocumentListener {
 
     private void changed(DocumentEvent e) {
         boolean wasHidden = false;
+        boolean had = ranges != null ? ranges.length > 0 : !collapsed.isEmpty();
         if (ranges != null && ranges.length > 0) {
             wasHidden = isHidden(doc.getDefaultRootElement().getElementIndex(e.getOffset()));
         }
@@ -403,10 +406,14 @@ public final class FoldModel implements DocumentListener {
             }
         }
         // initial collapse of a fresh document
-        if (!initialDone && doc.getLength() > 0 && doc.getFoldSpec() != null) {
+        boolean fresh = !initialDone && doc.getLength() > 0 && doc.getFoldSpec() != null;
+        if (fresh) {
             compute();
         }
-        fire();
+        // nothing is hidden before or after an ordinary edit: the views have nothing to redo
+        if (had || wasHidden || fresh && !collapsed.isEmpty()) {
+            fire();
+        }
     }
 
     @Override

@@ -29,9 +29,4 @@ public record Fold(int headerLine, int firstHidden, int lastHidden, Kind kind, S
     public String placeholder() {
         return "…" + closer;
     }
-
-    /** True if the other fold lies within this one's hidden lines or header. */
-    public boolean encloses(Fold other) {
-        return other.headerLine > headerLine && other.lastHidden <= lastHidden;
-    }
 }

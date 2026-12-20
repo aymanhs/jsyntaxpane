@@ -119,10 +119,6 @@ public final class FoldBuilder {
         return col;
     }
 
-    private String lineText(int line) {
-        return text.subSequence(lineStarts[line], lineEnd(line)).toString();
-    }
-
     /** Adds a fold, keeping per header line the one that hides most (braces win a tie). */
     private void add(int header, int lastHidden, Fold.Kind kind, String closer) {
         if (lastHidden <= header) {
@@ -149,15 +145,34 @@ public final class FoldBuilder {
      * shown after the placeholder) when it holds nothing but the closer and punctuation, else it stays.
      */
     private void closed(int header, int closeLine, Fold.Kind kind) {
-        String t = lineText(closeLine).strip();
-        String closer = "";
-        if (!t.isEmpty() && "}])".indexOf(t.charAt(0)) >= 0 && t.length() <= 3
-                && t.chars().skip(1).allMatch(ch -> ch == ';' || ch == ',' || ch == '}' || ch == ']' || ch == ')')) {
-            closer = t;
+        String closer = closerOnly(closeLine);
+        if (closer != null) {
             add(header, closeLine, kind, closer);
         } else {
             add(header, closeLine - 1, kind, "");
         }
+    }
+
+    /** The text of a line that is just a closer ({@code }}, {@code ];}, {@code })}...), else null. */
+    private String closerOnly(int line) {
+        int i = lineStarts[line];
+        int end = lineEnd(line);
+        while (i < end && Character.isWhitespace(text.charAt(i))) {
+            i++;
+        }
+        int from = i;
+        while (end > i && Character.isWhitespace(text.charAt(end - 1))) {
+            end--;
+        }
+        if (i == end || end - i > 3 || "}])".indexOf(text.charAt(i)) < 0) {
+            return null;
+        }
+        for (int j = i + 1; j < end; j++) {
+            if (";,})]".indexOf(text.charAt(j)) < 0) {
+                return null;
+            }
+        }
+        return text.subSequence(from, end).toString();
     }
 
     private int trimBlank(int header, int last) {
@@ -204,7 +219,7 @@ public final class FoldBuilder {
             if (to > from && text.charAt(t.end() - 1) == '\n') {
                 to = Math.max(from, to - 1);
             }
-            boolean first = text.subSequence(lineStarts[from], t.start()).toString().isBlank();
+            boolean first = onlyBlank(lineStarts[from], t.start());
             if (groupStart >= 0 && (from <= groupEnd || from == groupEnd + 1 && first)) {
                 groupEnd = Math.max(groupEnd, to);
                 continue;
@@ -224,6 +239,7 @@ public final class FoldBuilder {
 
     private void imports() {
         Set<String> words = new HashSet<>(spec.imports());
+        int longest = spec.imports().stream().mapToInt(String::length).max().orElse(0);
         int groupStart = -1;
         int groupEnd = -1;
         int lastLine = -1;
@@ -232,9 +248,14 @@ public final class FoldBuilder {
             if (t.type() != TokenType.KEYWORD && t.type() != TokenType.KEYWORD2 && t.type() != TokenType.IDENTIFIER) {
                 continue;
             }
+            if (t.length() > longest) {
+                continue;
+            }
+            if (!words.contains(text.subSequence(t.start(), t.end()).toString())) {
+                continue;
+            }
             int line = lineOf(t.start());
-            if (!words.contains(text.subSequence(t.start(), t.end()).toString())
-                    || !lineText(line).substring(0, t.start() - lineStarts[line]).isBlank()) {
+            if (!onlyBlank(lineStarts[line], t.start())) {
                 continue;
             }
             // an import statement whose ( ) group spans lines
@@ -255,7 +276,7 @@ public final class FoldBuilder {
                 }
             }
             // consecutive import statements, blank lines allowed between
-            if (groupStart >= 0 && onlyBlank(lastLine + 1, line - 1)) {
+            if (groupStart >= 0 && blankLines(lastLine + 1, line - 1)) {
                 groupEnd = endLine;
             } else {
                 flush(groupStart, groupEnd);
@@ -267,7 +288,18 @@ public final class FoldBuilder {
         flush(groupStart, groupEnd);
     }
 
+    /** True if the characters from..to (exclusive) are all whitespace. */
     private boolean onlyBlank(int from, int to) {
+        for (int i = from; i < to; i++) {
+            if (!Character.isWhitespace(text.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** True if the lines from..to are all blank. */
+    private boolean blankLines(int from, int to) {
         for (int l = from; l <= to; l++) {
             if (!blank(l)) {
                 return false;
