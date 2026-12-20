@@ -1,0 +1,11 @@
+#!/bin/sh
+# Starts the test JVM (pom.xml: surefire <jvm>). When xvfb-run is installed the tests' windows open on a
+# private virtual display, so they cannot take the keyboard focus from whoever is working while the build
+# runs. Without it (or with JSYNTAXPANE_REAL_DISPLAY=1) the JVM starts on the normal display, as usual.
+# JSYNTAXPANE_JAVA is the java of the JVM that runs Maven (pom.xml sets it); JAVA_HOME is not used because
+# surefire points it at this script's folder.
+java_bin="${JSYNTAXPANE_JAVA:-java}"
+if [ -z "$JSYNTAXPANE_REAL_DISPLAY" ] && command -v xvfb-run >/dev/null 2>&1; then
+  exec xvfb-run -a -s "-screen 0 1600x1000x24" "$java_bin" "$@"
+fi
+exec "$java_bin" "$@"

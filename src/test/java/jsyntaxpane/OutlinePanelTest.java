@@ -144,4 +144,93 @@ public class OutlinePanelTest {
             assertEquals(scroll, host.getComponent(0));
         });
     }
+
+    @Test
+    public void breadcrumbsShowTheCaretPathAndNavigate() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        DefaultSyntaxKit.initKit();
+        SwingUtilities.invokeAndWait(() -> {
+            JEditorPane editor = new JEditorPane();
+            javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(editor);
+            javax.swing.JPanel host = new javax.swing.JPanel(new java.awt.BorderLayout());
+            host.add(scroll, java.awt.BorderLayout.CENTER);
+            editor.setContentType("text/java");
+            editor.setText(TEXT);
+            DefaultSyntaxKit kit = (DefaultSyntaxKit) editor.getEditorKit();
+            assertTrue(kit.toggleComponent(editor, "jsyntaxpane.components.BreadcrumbComponent"));
+            jsyntaxpane.components.BreadcrumbBar bar = null;
+            for (java.awt.Component c : ((java.awt.Container) host.getComponent(0)).getComponents()) {
+                if (c instanceof jsyntaxpane.components.BreadcrumbBar b) {
+                    bar = b;
+                }
+            }
+            assertTrue(bar != null, "the bar is docked above the editor");
+            editor.setCaretPosition(TEXT.indexOf("void m") + 6);
+            bar.update(false);
+            assertEquals(java.util.List.of("A", "m"), bar.getPath().stream().map(OutlineNode::name).toList());
+            editor.setCaretPosition(TEXT.indexOf("class B") + 8);
+            bar.update(false);
+            assertEquals(java.util.List.of("B"), bar.getPath().stream().map(OutlineNode::name).toList());
+            // clicking the first segment selects its name
+            javax.swing.JLabel first = null;
+            for (java.awt.Component c : bar.getComponents()) {
+                if (c instanceof javax.swing.JLabel l && l.getIcon() != null) {
+                    first = l;
+                    break;
+                }
+            }
+            for (java.awt.event.MouseListener l : first.getMouseListeners()) {
+                l.mouseClicked(new java.awt.event.MouseEvent(first, java.awt.event.MouseEvent.MOUSE_CLICKED, 0, 0, 1, 1, 1, false));
+            }
+            assertEquals("B", editor.getSelectedText());
+            assertTrue(!kit.toggleComponent(editor, "jsyntaxpane.components.BreadcrumbComponent"));
+            assertEquals(scroll, host.getComponent(0));
+        });
+    }
+
+    @Test
+    public void outlinePanelAndBreadcrumbsCanBeToggledInAnyOrder() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        DefaultSyntaxKit.initKit();
+        String outline = "jsyntaxpane.components.OutlineComponent";
+        String crumbs = "jsyntaxpane.components.BreadcrumbComponent";
+        for (boolean outlineFirst : new boolean[] {true, false}) {
+            SwingUtilities.invokeAndWait(() -> {
+                JEditorPane editor = new JEditorPane();
+                javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(editor);
+                javax.swing.JPanel host = new javax.swing.JPanel(new java.awt.BorderLayout());
+                host.add(scroll, java.awt.BorderLayout.CENTER);
+                editor.setContentType("text/java");
+                DefaultSyntaxKit kit = (DefaultSyntaxKit) editor.getEditorKit();
+                kit.toggleComponent(editor, outlineFirst ? outline : crumbs);
+                kit.toggleComponent(editor, outlineFirst ? crumbs : outline);
+                kit.toggleComponent(editor, outlineFirst ? outline : crumbs);
+                kit.toggleComponent(editor, outlineFirst ? crumbs : outline);
+                assertEquals(scroll, host.getComponent(0), "the scroll pane is back after both are removed");
+                assertEquals(1, host.getComponentCount());
+            });
+        }
+    }
+
+    @Test
+    public void panelFollowsTheEditorColors() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        DefaultSyntaxKit.initKit();
+        SwingUtilities.invokeAndWait(() -> {
+            JEditorPane editor = new JEditorPane();
+            editor.setContentType("text/java");
+            editor.setText(TEXT);
+            editor.setBackground(new java.awt.Color(0x1e1e1e));
+            editor.setForeground(new java.awt.Color(0xdddddd));
+            jsyntaxpane.components.OutlinePanel panel = new jsyntaxpane.components.OutlinePanel(editor);
+            try {
+                assertEquals(new java.awt.Color(0x1e1e1e), panel.getTree().getBackground());
+                assertEquals(new java.awt.Color(0xdddddd), panel.getTree().getForeground());
+                editor.setBackground(java.awt.Color.WHITE);
+                assertEquals(java.awt.Color.WHITE, panel.getTree().getBackground(), "a theme switch is followed");
+            } finally {
+                panel.dispose();
+            }
+        });
+    }
 }

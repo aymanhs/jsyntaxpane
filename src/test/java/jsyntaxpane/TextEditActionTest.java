@@ -9,12 +9,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class TextEditActionTest {
 
-    private JEditorPane editor(String text) {
+    /** Built on the event thread: a document is not thread safe, and the editor's own work runs there. */
+    private JEditorPane editor(String text) throws Exception {
         DefaultSyntaxKit.initKit();
-        JEditorPane e = new JEditorPane();
-        e.setContentType("text/java");
-        e.setText(text);
-        return e;
+        JEditorPane[] made = new JEditorPane[1];
+        SwingUtilities.invokeAndWait(() -> {
+            made[0] = new JEditorPane();
+            made[0].setContentType("text/java");
+            made[0].setText(text);
+        });
+        return made[0];
     }
 
     private void run(JEditorPane e, String action) throws Exception {

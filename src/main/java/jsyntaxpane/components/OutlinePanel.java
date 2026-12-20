@@ -75,6 +75,11 @@ public class OutlinePanel extends JPanel {
 
     private final JEditorPane target;
     private final JTree tree = new JTree();
+    private final Renderer renderer = new Renderer();
+    private final JPanel top = new JPanel(new BorderLayout());
+    private final JPanel toggles = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+    private final JScrollPane scroll = new JScrollPane(tree);
+    private final java.beans.PropertyChangeListener colorChange;
     private final JLabel status = new JLabel(" ");
     private final JTextField filterField = new JTextField();
     private final Set<Group> shown = EnumSet.noneOf(Group.class);
@@ -95,7 +100,7 @@ public class OutlinePanel extends JPanel {
         this.target = target;
         tree.setRootVisible(false);
         tree.setShowsRootHandles(true);
-        tree.setCellRenderer(new Renderer());
+        tree.setCellRenderer(renderer);
         tree.addTreeSelectionListener(e -> {
             if (navigateOnSelect && !adjusting) {
                 navigate();
@@ -118,8 +123,6 @@ public class OutlinePanel extends JPanel {
             }
         });
 
-        JPanel top = new JPanel(new BorderLayout());
-        JPanel toggles = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         for (Group group : Group.values()) {
             JCheckBox box = new JCheckBox(group.label);
             box.setFocusable(false);
@@ -155,7 +158,7 @@ public class OutlinePanel extends JPanel {
         });
         top.add(filterField, BorderLayout.SOUTH);
         add(top, BorderLayout.NORTH);
-        add(new JScrollPane(tree), BorderLayout.CENTER);
+        add(scroll, BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
 
         rebuild = new Timer(300, e -> refresh());
@@ -176,9 +179,44 @@ public class OutlinePanel extends JPanel {
                 }
             }
         };
+        colorChange = e -> applyColors();
         target.addPropertyChangeListener("document", documentChange);
+        for (String property : new String[] {"background", "foreground", "selectionColor", "selectedTextColor"}) {
+            target.addPropertyChangeListener(property, colorChange);
+        }
         target.addCaretListener(caretListener);
+        applyColors();
         bind();
+    }
+
+    /** Takes the colors of the editor, so the panel follows a dark or light theme. */
+    private void applyColors() {
+        Color back = target.getBackground();
+        Color fore = target.getForeground();
+        Color selectionBack = target.getSelectionColor();
+        Color selectionFore = target.getSelectedTextColor();
+        setBackground(back);
+        top.setBackground(back);
+        toggles.setBackground(back);
+        tree.setBackground(back);
+        tree.setForeground(fore);
+        scroll.getViewport().setBackground(back);
+        scroll.setBorder(javax.swing.BorderFactory.createMatteBorder(1, 0, 1, 0,
+                jsyntaxpane.SyntaxStyles.blend(back, fore, 0.2f)));
+        for (JCheckBox box : boxes.values()) {
+            box.setBackground(back);
+            box.setForeground(fore);
+        }
+        filterField.setBackground(back);
+        filterField.setForeground(fore);
+        filterField.setCaretColor(fore);
+        status.setForeground(jsyntaxpane.SyntaxStyles.blend(fore, back, 0.5f));
+        renderer.setBackgroundNonSelectionColor(back);
+        renderer.setTextNonSelectionColor(fore);
+        renderer.setBackgroundSelectionColor(selectionBack);
+        renderer.setTextSelectionColor(selectionFore);
+        renderer.setBorderSelectionColor(null);
+        tree.repaint();
     }
 
     /** The tree, for applications that want to style it or listen to it. */
@@ -361,13 +399,7 @@ public class OutlinePanel extends JPanel {
     private void goTo(OutlineNode node) {
         adjusting = true;
         try {
-            int length = target.getDocument().getLength();
-            target.setCaretPosition(Math.min(node.nameStart(), length));
-            target.moveCaretPosition(Math.min(node.nameEnd(), length));
-            java.awt.geom.Rectangle2D view = target.modelToView2D(node.nameStart());
-            if (view != null) { // null while the editor is not laid out
-                target.scrollRectToVisible(view.getBounds());
-            }
+            OutlineSupport.goTo(target, node);
             if (navigateOnSelect) {
                 target.requestFocusInWindow();
             }
@@ -385,42 +417,15 @@ public class OutlinePanel extends JPanel {
             bound = null;
         }
         target.removePropertyChangeListener("document", documentChange);
+        for (String property : new String[] {"background", "foreground", "selectionColor", "selectedTextColor"}) {
+            target.removePropertyChangeListener(property, colorChange);
+        }
         target.removeCaretListener(caretListener);
         rebuild.stop();
         follow.stop();
     }
 
-    /** A small round badge with a letter per kind: blue types, green functions, orange data. */
-    private record Badge(String letter, Color color) implements Icon {
-        @Override
-        public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(color);
-            g2.fillOval(x, y, 14, 14);
-            g2.setColor(Color.WHITE);
-            g2.setFont(g2.getFont().deriveFont(Font.BOLD, 10f));
-            int width = g2.getFontMetrics().stringWidth(letter);
-            g2.drawString(letter, x + (14 - width) / 2, y + 11);
-            g2.dispose();
-        }
-
-        @Override
-        public int getIconWidth() {
-            return 16;
-        }
-
-        @Override
-        public int getIconHeight() {
-            return 14;
-        }
-    }
-
     private static final class Renderer extends DefaultTreeCellRenderer {
-        private static final Color TYPE = new Color(0x2674c4);
-        private static final Color FUNCTION = new Color(0x3a9a4f);
-        private static final Color DATA = new Color(0xd57012);
-
         @Override
         public Component getTreeCellRendererComponent(JTree tree, Object value, boolean selected, boolean expanded,
                 boolean leaf, int row, boolean hasFocus) {
@@ -428,38 +433,9 @@ public class OutlinePanel extends JPanel {
             if (value instanceof DefaultMutableTreeNode node && node.getUserObject() instanceof OutlineNode outline) {
                 setText(outline.name());
                 setToolTipText(outline.kind().grammarName());
-                OutlineKind kind = outline.kind();
-                setIcon(new Badge(letter(kind), kind.container() ? TYPE
-                        : kind.ordinal() >= OutlineKind.FUNCTION.ordinal() && kind.ordinal() <= OutlineKind.CONSTRUCTOR.ordinal()
-                        ? FUNCTION : DATA));
+                setIcon(OutlineIcons.icon(outline.kind()));
             }
             return this;
-        }
-
-        private static String letter(OutlineKind kind) {
-            return switch (kind) {
-                case CLASS -> "C";
-                case INTERFACE -> "I";
-                case ENUM -> "E";
-                case STRUCT -> "S";
-                case RECORD -> "R";
-                case TRAIT -> "T";
-                case MODULE -> "M";
-                case ANNOTATION -> "@";
-                case IMPL -> "P";
-                case FUNCTION -> "F";
-                case METHOD -> "m";
-                case CONSTRUCTOR -> "c";
-                case FIELD -> "f";
-                case CONSTANT -> "k";
-                case VARIABLE -> "v";
-                case PROPERTY -> "p";
-                case ENUM_CONSTANT -> "e";
-                case HEADING -> "#";
-                case SECTION -> "s";
-                case KEY -> "y";
-                case ALIAS -> "a";
-            };
         }
     }
 }

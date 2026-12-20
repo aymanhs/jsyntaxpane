@@ -31,13 +31,18 @@ public class NoFocusStealing implements BeforeAllCallback, AfterAllCallback {
     }
 
     @Override
-    public void afterAll(ExtensionContext context) throws Exception {
-        if (installed) {
+    public void afterAll(ExtensionContext context) {
+        if (!installed) {
+            return;
+        }
+        try {
             SwingUtilities.invokeAndWait(() -> {
                 for (Window window : Window.getWindows()) {
                     window.dispose();
                 }
             });
+        } catch (Exception | LinkageError ex) {
+            // tidying up must never fail a test class
         }
     }
 
@@ -50,6 +55,7 @@ public class NoFocusStealing implements BeforeAllCallback, AfterAllCallback {
             if (event instanceof HierarchyEvent h && (h.getChangeFlags() & HierarchyEvent.DISPLAYABILITY_CHANGED) != 0
                     && h.getComponent() instanceof Window window) {
                 window.setAutoRequestFocus(false);
+                window.setFocusableWindowState(false);
             }
         }, AWTEvent.HIERARCHY_EVENT_MASK);
     }

@@ -5,14 +5,10 @@
  */
 package jsyntaxpane.components;
 
-import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.GridLayout;
 import java.util.logging.Logger;
-import javax.swing.BoxLayout;
 import javax.swing.JEditorPane;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
@@ -56,7 +52,7 @@ public class OutlineComponent implements SyntaxComponent {
         split.setResizeWeight(left ? 0 : 1);
         split.setContinuousLayout(true);
         split.setBorder(null);
-        if (!swap(parent, scroll, split)) {
+        if (!OutlineSupport.swap(parent, scroll, split)) {
             LOG.warning("The outline cannot be docked in a " + parent.getLayout().getClass().getSimpleName());
             panel.dispose();
             panel = null;
@@ -84,9 +80,11 @@ public class OutlineComponent implements SyntaxComponent {
             return;
         }
         Container parent = split.getParent();
-        split.removeAll(); // frees the scroll pane for the swap back
-        if (parent != null) {
-            swap(parent, split, scroll);
+        // whatever is beside the panel now (the scroll pane, or something that wraps it)
+        Component content = split.getLeftComponent() == panel ? split.getRightComponent() : split.getLeftComponent();
+        split.removeAll();
+        if (parent != null && content != null) {
+            OutlineSupport.swap(parent, split, content);
         }
         panel.dispose();
         panel = null;
@@ -96,34 +94,5 @@ public class OutlineComponent implements SyntaxComponent {
     /** The outline panel while docked, else null. */
     public OutlinePanel getPanel() {
         return panel;
-    }
-
-    /** Puts {@code with} where {@code old} is in {@code parent}; false if the layout cannot do that. */
-    private static boolean swap(Container parent, Component old, Component with) {
-        java.awt.LayoutManager layout = parent.getLayout();
-        if (parent instanceof JSplitPane pane) {
-            Component[] before = {pane.getLeftComponent(), pane.getRightComponent()};
-            boolean first = before[0] == old;
-            if (first) {
-                pane.setLeftComponent(with);
-            } else {
-                pane.setRightComponent(with);
-            }
-        } else if (layout instanceof javax.swing.GroupLayout group) {
-            group.replace(old, with);
-        } else if (layout instanceof BorderLayout border) {
-            Object constraint = border.getConstraints(old);
-            parent.remove(old);
-            parent.add(with, constraint);
-        } else if (layout instanceof FlowLayout || layout instanceof GridLayout || layout instanceof BoxLayout) {
-            int index = parent.getComponentZOrder(old);
-            parent.remove(old);
-            parent.add(with, index);
-        } else {
-            return false;
-        }
-        parent.revalidate();
-        parent.repaint();
-        return true;
     }
 }

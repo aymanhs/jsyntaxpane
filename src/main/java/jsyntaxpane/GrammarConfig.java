@@ -54,6 +54,9 @@ final class GrammarConfig {
             p.put("Action.toggle-outline", "jsyntaxpane.actions.ToggleComponentAction, control shift F12");
             p.put("Action.toggle-outline.MenuText", "Toggle Outline Panel");
             p.put("Action.toggle-outline.Component", "jsyntaxpane.components.OutlineComponent");
+            p.put("Action.toggle-breadcrumbs", "jsyntaxpane.actions.ToggleComponentAction, control alt B");
+            p.put("Action.toggle-breadcrumbs.MenuText", "Toggle Breadcrumbs");
+            p.put("Action.toggle-breadcrumbs.Component", "jsyntaxpane.components.BreadcrumbComponent");
         }
         List<String> languageActions = new ArrayList<>();
         if (h.semicolon()) {

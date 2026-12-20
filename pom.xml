@@ -87,6 +87,11 @@ The main goal is to make it easy to have nice looking Java Swing Editors with su
                test classes, ResourceBundle.Control, duplicated patched
                resources). ModulePathTest covers the module descriptor itself. -->
           <useModulePath>false</useModulePath>
+          <!-- opens the tests' windows on a virtual display when xvfb-run is installed -->
+          <jvm>${project.basedir}/src/test/scripts/bin/java</jvm>
+          <environmentVariables>
+            <JSYNTAXPANE_JAVA>${java.home}/bin/java</JSYNTAXPANE_JAVA>
+          </environmentVariables>
         </configuration>
       </plugin>
       <plugin>

@@ -61,6 +61,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 	private JButton grammarButton;
 	private GrammarPlayground playground;
 	private JButton outlineButton;
+	private JButton breadcrumbsButton;
 
 	/** The button that opens the (preliminary) outline window of the current document. */
 	private JButton outlineButton() {
@@ -75,6 +76,21 @@ public class SyntaxTester extends javax.swing.JFrame {
 			});
 		}
 		return outlineButton;
+	}
+
+	/** The button that shows or hides the breadcrumbs (where the caret is: class > method) above the editor. */
+	private JButton breadcrumbsButton() {
+		if (breadcrumbsButton == null) {
+			breadcrumbsButton = new JButton("Breadcrumbs");
+			breadcrumbsButton.setFocusable(false);
+			breadcrumbsButton.setToolTipText("Show where the caret is as a clickable line above the editor");
+			breadcrumbsButton.addActionListener(e -> {
+				if (jEdtTest.getEditorKit() instanceof DefaultSyntaxKit kit) {
+					kit.toggleComponent(jEdtTest, "jsyntaxpane.components.BreadcrumbComponent");
+				}
+			});
+		}
+		return breadcrumbsButton;
 	}
 
 	/** The button that opens the live grammar editor for the current language. */
@@ -430,6 +446,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 			jToolBar1.add(keysButton);
 			jToolBar1.add(grammarButton());
 			jToolBar1.add(outlineButton());
+			jToolBar1.add(breadcrumbsButton());
 			updateHotkeyHints();
 			jToolBar1.validate();
 			try {
