@@ -4,7 +4,7 @@
   <groupId>io.github.aymanhs</groupId>
   <artifactId>jsyntaxpane</artifactId>
   <packaging>jar</packaging>
-  <version>3.3.0</version>
+  <version>3.4.0</version>
   <name>jsyntaxpane</name>
   <description>A very simple to use and extend JEditorKit that supports few languages.
 The main goal is to make it easy to have nice looking Java Swing Editors with support for Syntax Highlighting.</description>
