@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -272,6 +274,50 @@ class WorkspaceIndexTest {
                 }
             }
             eventually(() -> index.definitions("B", null).isEmpty(), "removed folder");
+            write("src/sub/Again.java", "class Again {}\n");
+            eventually(() -> index.definitions("Again", null).size() == 1, "recreated folder");
+            write("src/sub/Later.java", "class Later {}\n");
+            eventually(() -> index.symbolsIn(dir.resolve("src/sub/Later.java")).size() == 1,
+                    "file in the recreated folder");
+        }
+    }
+
+    @Test
+    void watcherFindsFilesCreatedBetweenWalkAndWatchRegistration() throws Exception {
+        write("src/A.java", "class A {}\n");
+        Path first = dir.resolve("src/new/D.java");
+        Path later = dir.resolve("src/new/E.java");
+        AtomicBoolean created = new AtomicBoolean();
+        AtomicReference<Exception> error = new AtomicReference<>();
+        Logger log = Logger.getLogger(WorkspaceIndex.class.getName());
+        Level old = log.getLevel();
+        Handler handler = new Handler() {
+            @Override public void publish(LogRecord record) {
+                if (record.getMessage().startsWith("Walked ") && Files.exists(first)
+                        && created.compareAndSet(false, true)) {
+                    try {
+                        Files.writeString(later, "class E {}\n");
+                    } catch (java.io.IOException ex) {
+                        error.set(ex);
+                    }
+                }
+            }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        try (WorkspaceIndex index = new WorkspaceIndex(dir, new WorkspaceIndex.Options(
+                WorkspaceIndex.Options.defaults().ignored(), 64 * 1024, 1000, 2, true))) {
+            index.start();
+            assertTrue(index.awaitIdle(30, TimeUnit.SECONDS));
+            log.addHandler(handler);
+            log.setLevel(Level.FINE);
+            write("src/new/D.java", "class D {}\n");
+            eventually(created::get, "file created after the walk");
+            assertNull(error.get());
+            eventually(() -> index.symbolsIn(later).size() == 1, "file created before watch registration");
+        } finally {
+            log.removeHandler(handler);
+            log.setLevel(old);
         }
     }
 

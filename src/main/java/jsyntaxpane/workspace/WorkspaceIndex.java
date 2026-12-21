@@ -151,9 +151,9 @@ public final class WorkspaceIndex implements AutoCloseable {
     private static final long WATCH_QUIET_MILLIS = 400;
     private final java.util.concurrent.ScheduledExecutorService debounce =
             Executors.newSingleThreadScheduledExecutor(daemon("jsyntaxpane-index-watch-timer"));
-    private final Set<Path> changed = ConcurrentHashMap.newKeySet();
+    private final Set<Path> changed = new HashSet<>();
     private final Map<java.nio.file.WatchKey, Path> watched = new ConcurrentHashMap<>();
-    private volatile boolean overflow;
+    private boolean overflow;
     private java.nio.file.WatchService watcher;
     private java.util.concurrent.ScheduledFuture<?> flushTask;
     private boolean watchWarned;
@@ -293,6 +293,10 @@ public final class WorkspaceIndex implements AutoCloseable {
         long walkNanos = System.nanoTime() - t0;
         LOG.log(Level.FINE, "Walked {0}: {1} files, {2} of them in a language with an outline, in {3} ms",
                 new Object[]{root, walk.seen, walk.found.size(), ms(walkNanos)});
+        if (syncWatches(walk.dirs)) {
+            // Catch changes made after the walk but before the new watches were registered.
+            rescan();
+        }
         if (walk.capped) {
             LOG.log(Level.WARNING, "{0} has more than {1} files: the index stops at the limit", new Object[]{root,
                 options.maxFiles()});
@@ -359,7 +363,6 @@ public final class WorkspaceIndex implements AutoCloseable {
             return;
         }
 
-        syncWatches(walk.dirs);
         long wall = System.nanoTime() - t0;
         int fileCount;
         int symbolCount;
@@ -636,9 +639,9 @@ public final class WorkspaceIndex implements AutoCloseable {
     // ---- watching
 
     /** Watches the folders of the walk that are not watched yet; stops watching what is gone. */
-    private void syncWatches(List<Path> dirs) {
+    private boolean syncWatches(List<Path> dirs) {
         if (!options.watch() || closed) {
-            return;
+            return false;
         }
         try {
             if (watcher == null) {
@@ -647,6 +650,7 @@ public final class WorkspaceIndex implements AutoCloseable {
                 t.setDaemon(true);
                 t.start();
             }
+            watched.entrySet().removeIf(entry -> !entry.getKey().isValid());
             Set<Path> have = new java.util.HashSet<>(watched.values());
             int added = 0;
             for (Path dir : dirs) {
@@ -663,9 +667,11 @@ public final class WorkspaceIndex implements AutoCloseable {
                     break;
                 }
                 try {
-                    watched.put(dir.register(watcher, java.nio.file.StandardWatchEventKinds.ENTRY_CREATE,
-                            java.nio.file.StandardWatchEventKinds.ENTRY_DELETE,
-                            java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY), dir);
+                    synchronized (watched) {
+                        watched.put(dir.register(watcher, java.nio.file.StandardWatchEventKinds.ENTRY_CREATE,
+                                java.nio.file.StandardWatchEventKinds.ENTRY_DELETE,
+                                java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY), dir);
+                    }
                     added++;
                 } catch (IOException | RuntimeException ex) {
                     LOG.log(Level.FINE, "Cannot watch {0}: {1}", new Object[]{dir, ex});
@@ -674,8 +680,10 @@ public final class WorkspaceIndex implements AutoCloseable {
             if (added > 0) {
                 LOG.log(Level.FINE, "Watching {0} folders of {1}", new Object[]{watched.size(), root});
             }
+            return added > 0;
         } catch (IOException | UnsupportedOperationException | java.nio.file.ClosedWatchServiceException ex) {
             LOG.log(Level.WARNING, "Cannot watch " + root + " for changes: " + ex, ex);
+            return false;
         }
     }
 
@@ -688,19 +696,29 @@ public final class WorkspaceIndex implements AutoCloseable {
             } catch (InterruptedException | java.nio.file.ClosedWatchServiceException ex) {
                 return;
             }
-            Path dir = watched.get(key);
+            Path dir;
+            synchronized (watched) {
+                dir = watched.get(key);
+            }
             for (java.nio.file.WatchEvent<?> event : key.pollEvents()) {
                 if (event.kind() == java.nio.file.StandardWatchEventKinds.OVERFLOW) {
-                    overflow = true;
+                    synchronized (changed) {
+                        overflow = true;
+                    }
                 } else if (dir != null && event.context() instanceof Path name) {
                     Path path = dir.resolve(name);
                     if (!ignoredPath(path)) {
-                        changed.add(path);
+                        synchronized (changed) {
+                            changed.add(path);
+                        }
                     }
                 }
             }
             if (!key.reset()) {
                 watched.remove(key);
+                synchronized (changed) {
+                    overflow = true;
+                }
             }
             scheduleFlush();
         }
@@ -734,10 +752,14 @@ public final class WorkspaceIndex implements AutoCloseable {
         if (closed) {
             return;
         }
-        List<Path> paths = new ArrayList<>(changed);
-        changed.removeAll(paths);
-        boolean rescan = overflow;
-        overflow = false;
+        List<Path> paths;
+        boolean rescan;
+        synchronized (changed) {
+            paths = new ArrayList<>(changed);
+            changed.clear();
+            rescan = overflow;
+            overflow = false;
+        }
         long t0 = System.nanoTime();
         int refreshed = 0;
         for (Path p : paths) {

@@ -1,4 +1,5 @@
 Version 3.4.0
+    * Fix a workspace-index watcher race that could miss files created while a new folder was being indexed.
     * DefaultSyntaxKit.initKit(Path) creates the chosen config folder and a commented config.properties template if missing; existing files are left untouched and creation failures are logged without stopping initialization.
     * SyntaxTester and WorkspaceDemo share preferences in ~/.jsyntaxpane/demo-state.properties, including the selected theme, dark mode, toolbar settings, window size and zoom. Workspace editor preferences become defaults for new files; changes to an open file remain local to it. Ctrl+0 still resets zoom to the configured font size.
     * WorkspaceDemo remembers open tabs, the selected file, caret positions and expanded folders per workspace in ~/.jsyntaxpane/workspaces/. Switching folders closes the current tabs, prompting about unsaved changes; unsaved contents are not stored. Missing files are skipped and caret positions are clamped if files have shortened.
