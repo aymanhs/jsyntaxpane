@@ -32,6 +32,7 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.Element;
 import javax.swing.text.PlainDocument;
 import javax.swing.text.Segment;
+import jsyntaxpane.lexers.RuleLexer;
 
 /**
  * A document that supports being highlighted.  The document maintains an
@@ -158,8 +159,15 @@ public class SyntaxDocument extends PlainDocument {
 			return;
 		}
 		try {
-			Segment seg = new Segment();
-			getText(0, len, seg);
+			CharSequence text;
+			if (il instanceof RuleLexer) {
+				// Other incremental lexers still receive the complete Segment their API promises.
+				text = incrementalText(len);
+			} else {
+				Segment seg = new Segment();
+				getText(0, len, seg);
+				text = seg;
+			}
 			// restart a couple of lines above the edit, at a safe point
 			int back = getParagraphElement(offset).getStartOffset();
 			for (int i = 0; i < RESTART_BACKUP_LINES && back > 0; i++) {
@@ -170,10 +178,14 @@ public class SyntaxDocument extends PlainDocument {
 			Object restartState = safePoints.state(restart);
 
 			int delta = inserted - removed;
-			Collector collector = new Collector(seg, new ArrayList<Token>(), restartOffset, restartState);
+			Collector collector = new Collector(text, new ArrayList<Token>(), restartOffset, restartState);
 			collector.resync = new Resync(offset + inserted, delta, safePoints, safePoints.lowerBound(offset + removed));
 			long ts = System.nanoTime();
-			il.lex(seg, restartOffset, restartState, collector);
+			if (text instanceof Segment seg) {
+				il.lex(seg, restartOffset, restartState, collector);
+			} else {
+				((LineLexer) il).lexText(text, restartOffset, restartState, collector);
+			}
 
 			int firstToken = firstTokenFrom(restartOffset);
 			int tailToken;
@@ -212,6 +224,53 @@ public class SyntaxDocument extends PlainDocument {
 		}
 	}
 
+	/** Reads both sides of the document's gap without copying the entire text. */
+	private CharSequence incrementalText(int length) throws BadLocationException {
+		Segment first = new Segment();
+		first.setPartialReturn(true);
+		getText(0, length, first);
+		if (first.count == length) {
+			return first;
+		}
+		Segment second = new Segment();
+		getText(first.count, length - first.count, second);
+		return new SplitText(first, second);
+	}
+
+	private record SplitText(Segment first, Segment second) implements CharSequence {
+		@Override
+		public int length() {
+			return first.count + second.count;
+		}
+
+		@Override
+		public char charAt(int index) {
+			Objects.checkIndex(index, length());
+			return index < first.count ? first.charAt(index) : second.charAt(index - first.count);
+		}
+
+		@Override
+		public CharSequence subSequence(int start, int end) {
+			Objects.checkFromToIndex(start, end, length());
+			if (end <= first.count) {
+				return first.subSequence(start, end);
+			}
+			if (start >= first.count) {
+				return second.subSequence(start - first.count, end - first.count);
+			}
+			char[] chars = new char[end - start];
+			int left = first.count - start;
+			System.arraycopy(first.array, first.offset + start, chars, 0, left);
+			System.arraycopy(second.array, second.offset, chars, left, end - first.count);
+			return new Segment(chars, 0, chars.length);
+		}
+
+		@Override
+		public String toString() {
+			return first.toString() + second.toString();
+		}
+	}
+
 	/** Index of the first token starting at or after the offset. */
 	private int firstTokenFrom(int offset) {
 		int low = 0;
@@ -233,7 +292,7 @@ public class SyntaxDocument extends PlainDocument {
 
 	/** Gathers tokens and a thinned-out set of safe points (the first one on each line). */
 	private static final class Collector implements IncrementalLexer.LexSink {
-		final Segment text;
+		final CharSequence text;
 		final List<Token> tokens;
 		final SafePoints points = new SafePoints();
 		Resync resync;
@@ -241,7 +300,7 @@ public class SyntaxDocument extends PlainDocument {
 		private int scanned;
 		private boolean lineBreakSeen;
 
-		Collector(Segment text, List<Token> tokens, int from, Object state) {
+		Collector(CharSequence text, List<Token> tokens, int from, Object state) {
 			this.text = text;
 			this.tokens = tokens;
 			this.scanned = from;
@@ -267,7 +326,7 @@ public class SyntaxDocument extends PlainDocument {
 				}
 			}
 			for (int i = scanned; i < offset; i++) {
-				if (text.array[text.offset + i] == '\n') {
+				if (text.charAt(i) == '\n') {
 					lineBreakSeen = true;
 					break;
 				}

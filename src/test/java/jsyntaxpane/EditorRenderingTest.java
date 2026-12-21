@@ -13,12 +13,14 @@ import java.awt.Toolkit;
 import java.awt.RenderingHints;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.awt.font.TextAttribute;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.Window;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -81,6 +83,76 @@ public class EditorRenderingTest {
             assertTrue(legacyEnd > 10);
         } finally {
             graphics.dispose();
+        }
+    }
+
+    @Test
+    public void drawingRespectsFontAttributesAndStyleChanges() {
+        BufferedImage image = new BufferedImage(200, 80, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            Font attributed = new Font(Font.SANS_SERIF, Font.PLAIN, 13).deriveFont(Map.of(
+                    TextAttribute.WEIGHT, TextAttribute.WEIGHT_SEMIBOLD,
+                    TextAttribute.TRACKING, 0.1f));
+            Font other = new Font(Font.MONOSPACED, Font.ITALIC, 17);
+            Segment text = new Segment("iWi".toCharArray(), 0, 3);
+            SyntaxStyle style = new SyntaxStyle(Color.BLUE, Font.BOLD);
+            graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,
+                    RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+
+            graphics.setFont(attributed);
+            assertDrawnFont(style, graphics, text);
+            assertDrawnFont(style, graphics, text);
+            graphics.setFont(attributed);
+            style.setBold(false);
+            style.setItalic(true);
+            assertDrawnFont(style, graphics, text);
+            graphics.setFont(other);
+            assertDrawnFont(style, graphics, text);
+            assertDrawnFont(new SyntaxStyle(Color.BLUE, Font.BOLD | 0x18), graphics, text);
+            assertEquals(Color.RED, graphics.getColor());
+        } finally {
+            graphics.dispose();
+        }
+    }
+
+    private static void assertDrawnFont(SyntaxStyle style, Graphics2D graphics, Segment text) {
+        Font expected = graphics.getFont().deriveFont(style.getFontStyle());
+        float width = (float) expected.getStringBounds(text.array, text.offset,
+                text.offset + text.count, graphics.getFontRenderContext()).getWidth();
+        float end = style.drawText2D(text, 10.25f, 30.5f, graphics, null, 0);
+        assertEquals(expected, graphics.getFont());
+        assertEquals(10.25f + width, end, 0.01f);
+    }
+
+    @Test
+    public void drawingHonorsCustomFontDerivation() {
+        BufferedImage image = new BufferedImage(200, 80, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            CountingFont font = new CountingFont();
+            SyntaxStyle style = new SyntaxStyle(Color.BLUE, Font.BOLD);
+            Segment text = new Segment("text".toCharArray(), 0, 4);
+            for (int i = 0; i < 2; i++) {
+                graphics.setFont(font);
+                style.drawText2D(text, 10, 30, graphics, null, 0);
+            }
+            assertEquals(2, font.derivations);
+        } finally {
+            graphics.dispose();
+        }
+    }
+
+    private static final class CountingFont extends Font {
+        int derivations;
+
+        CountingFont() {
+            super(Font.SANS_SERIF, Font.PLAIN, 13);
+        }
+
+        @Override public Font deriveFont(int style) {
+            derivations++;
+            return super.deriveFont(style);
         }
     }
 

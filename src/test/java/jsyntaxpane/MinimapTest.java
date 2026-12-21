@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.image.BufferedImage;
 import javax.swing.JEditorPane;
@@ -21,6 +23,62 @@ import org.junit.jupiter.api.Test;
 
 /** The minimap docks beside the editor, draws the tokens and scrolls on click. */
 public class MinimapTest {
+    @Test
+    public void preservesTokenColorsAndWhitespaceInLargeMinimap() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        DefaultSyntaxKit.initKit();
+        SwingUtilities.invokeAndWait(() -> {
+            assertLargeMinimapColors(false);
+            assertLargeMinimapColors(true);
+        });
+    }
+
+    private static void assertLargeMinimapColors(boolean dark) {
+        JEditorPane editor = new JEditorPane();
+        JScrollPane scroll = new JScrollPane(editor);
+        JPanel host = new JPanel(new BorderLayout());
+        host.add(scroll, BorderLayout.CENTER);
+        editor.setContentType("text/java");
+        Color background = dark ? Color.BLACK : Color.WHITE;
+        editor.setBackground(background);
+        editor.setText("class A {}\n".repeat(5999) + "class A {}");
+        host.setSize(600, 200);
+        host.doLayout();
+        DefaultSyntaxKit kit = (DefaultSyntaxKit) editor.getEditorKit();
+        assertTrue(kit.toggleComponent(editor, "jsyntaxpane.components.MinimapComponent"));
+        try {
+            JPanel wrapper = (JPanel) host.getComponent(0);
+            host.doLayout();
+            wrapper.doLayout();
+            scroll.doLayout();
+            javax.swing.JComponent map = (javax.swing.JComponent)
+                    ((BorderLayout) wrapper.getLayout()).getLayoutComponent(BorderLayout.EAST);
+            BufferedImage output = new BufferedImage(map.getWidth(), map.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            Graphics2D graphics = output.createGraphics();
+            try {
+                map.paint(graphics);
+            } finally {
+                graphics.dispose();
+            }
+            Color keyword = SyntaxStyles.read(kit.getConfig(), dark).getStyle(TokenType.KEYWORD).getColor();
+            BufferedImage expected = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = expected.createGraphics();
+            try {
+                g.setColor(background);
+                g.fillRect(0, 0, 1, 1);
+                g.setColor(new Color(keyword.getRed(), keyword.getGreen(), keyword.getBlue(), 176));
+                g.fillRect(0, 0, 1, 1);
+            } finally {
+                g.dispose();
+            }
+            assertEquals(expected.getRGB(0, 0), output.getRGB(1, 40));
+            assertEquals(background.getRGB(), output.getRGB(5, 40));
+            assertEquals(background.getRGB(), output.getRGB(1, 41));
+        } finally {
+            kit.toggleComponent(editor, "jsyntaxpane.components.MinimapComponent");
+        }
+    }
+
     @Test
     public void docksDrawsAndScrolls() throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());

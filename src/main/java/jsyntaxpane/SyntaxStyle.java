@@ -33,6 +33,10 @@ public final class SyntaxStyle {
 
     private Color color;
     private int fontStyle;
+    private volatile FontCache fontCache;
+
+    private record FontCache(Font source, int style, Font derived) {
+    }
 
     public SyntaxStyle() {
         super();
@@ -144,7 +148,7 @@ public final class SyntaxStyle {
      */
     public float drawText2D(Segment segment, float x, float y,
             Graphics2D graphics, TabExpander e, int startOffset) {
-        graphics.setFont(graphics.getFont().deriveFont(getFontStyle()));
+        graphics.setFont(derivedFont(graphics.getFont()));
         FontMetrics fontMetrics = graphics.getFontMetrics();
         int ascent = fontMetrics.getAscent();
         Rectangle2D rectangle = null;
@@ -167,6 +171,21 @@ public final class SyntaxStyle {
             graphics.draw(rectangle);
         }
         return x;
+    }
+
+    private Font derivedFont(Font font) {
+        int style = getFontStyle();
+        FontCache cached = fontCache;
+        if (cached != null && cached.style() == style
+                && (cached.source() == font || cached.derived() == font)) {
+            return cached.derived();
+        }
+        Font derived = font.deriveFont(style);
+        if (font.getClass() == Font.class && derived.getClass() == Font.class) {
+            // A derived standard Font is already normalized for this style.
+            fontCache = new FontCache(font, style, derived);
+        }
+        return derived;
     }
 
     private static float drawTabbedText(Segment segment, float x, float y,

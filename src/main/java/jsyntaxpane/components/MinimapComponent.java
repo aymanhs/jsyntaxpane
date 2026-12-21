@@ -16,6 +16,7 @@ import java.awt.event.AdjustmentListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
 import java.beans.PropertyChangeListener;
 import java.util.Iterator;
 import java.util.logging.Logger;
@@ -266,7 +267,8 @@ public class MinimapComponent implements SyntaxComponent {
             }
             int step = Math.max(1, (lines * lineHeight + MAX_IMAGE_HEIGHT - 1) / MAX_IMAGE_HEIGHT);
             int rows = (lines + step - 1) / step;
-            int[] pixels = new int[cols * rows * lineHeight];
+            BufferedImage img = new BufferedImage(cols, rows * lineHeight, BufferedImage.TYPE_INT_ARGB);
+            int[] pixels = ((DataBufferInt) img.getRaster().getDataBuffer()).getData();
             if (styles == null || stylesDark != dark) {
                 styles = SyntaxStyles.read(config, dark);
                 stylesDark = dark;
@@ -307,8 +309,6 @@ public class MinimapComponent implements SyntaxComponent {
                 }
                 pos = Math.max(pos, end);
             }
-            BufferedImage img = new BufferedImage(cols, rows * lineHeight, BufferedImage.TYPE_INT_ARGB);
-            img.setRGB(0, 0, cols, rows * lineHeight, pixels, 0, cols);
             return img;
         }
 

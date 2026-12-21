@@ -35,6 +35,38 @@ public class LargeDocumentBenchmark {
     private static final int EDIT_SAMPLES = 7;
 
     @Test
+    public void measurePainting() throws Exception {
+        assertFalse(GraphicsEnvironment.isHeadless(), "The benchmark requires a graphical display");
+        JFrame[] frame = new JFrame[1];
+        JScrollPane[] scroll = new JScrollPane[1];
+        try {
+            onEdt(() -> {
+                JEditorPane editor = new JEditorPane();
+                editor.setEditorKit(new DefaultSyntaxKit(RuleLexer.bundled("java").newLexer()));
+                editor.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+                editor.setText(sampleText(1000));
+                scroll[0] = new JScrollPane(editor);
+                frame[0] = new JFrame("Painting benchmark");
+                frame[0].add(scroll[0]);
+                frame[0].setSize(800, 600);
+                frame[0].setVisible(true);
+            });
+            double[] samples = new double[100];
+            onEdt(() -> {
+                for (int i = -30; i < samples.length; i++) {
+                    long start = System.nanoTime();
+                    paintVisible(scroll[0]);
+                    if (i >= 0) samples[i] = (System.nanoTime() - start) / 1_000_000.0;
+                }
+            });
+            System.out.printf(Locale.ROOT, "Visible repaint, 1000 lines, 800x600, median/max ms: %s%n",
+                    summary(samples));
+        } finally {
+            if (frame[0] != null) onEdt(() -> frame[0].dispose());
+        }
+    }
+
+    @Test
     public void measureRuleEditor() throws Exception {
         assertFalse(GraphicsEnvironment.isHeadless(), "The benchmark requires a graphical display");
         RuleLexer.Definition definition = RuleLexerTest.definition("java-like.syntax");

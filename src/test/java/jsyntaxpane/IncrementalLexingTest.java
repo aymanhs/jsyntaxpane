@@ -151,6 +151,53 @@ public class IncrementalLexingTest {
         assertTokensEqualFullLex(() -> newLexer("Java"), doc);
     }
 
+    @Test
+    public void editsAcrossTheDocumentGapMatchFullLexing() throws Exception {
+        SyntaxDocument doc = new SyntaxDocument(newLexer("Java"));
+        String text = "class Example {\r\n  String value = \"" + "a".repeat(9000)
+                + "\";\r\n  int number = 123;\r\n}\r\n";
+        doc.insertString(0, text, null);
+        int middle = text.indexOf("a".repeat(100)) + 4500;
+        doc.insertString(middle, "\\\"", null);
+        assertTrue(doc.lastParseIncremental);
+        assertTokensEqualFullLex(() -> newLexer("Java"), doc);
+        doc.remove(middle, 2);
+        assertTrue(doc.lastParseIncremental);
+        assertTokensEqualFullLex(() -> newLexer("Java"), doc);
+        int lineBreak = doc.getText(0, doc.getLength()).indexOf("\r\n");
+        doc.insertString(lineBreak + 1, "x", null);
+        assertTrue(doc.lastParseIncremental);
+        assertTokensEqualFullLex(() -> newLexer("Java"), doc);
+    }
+
+    @Test
+    public void customIncrementalLexerStillReceivesAContiguousSegment() throws Exception {
+        IncrementalLexer delegate = (IncrementalLexer) newLexer("Java");
+        int[] incrementalCalls = {0};
+        IncrementalLexer custom = new IncrementalLexer() {
+            @Override
+            public Object initialState() {
+                return delegate.initialState();
+            }
+
+            @Override
+            public void lex(Segment text, int from, Object state, LexSink sink) {
+                if (from > 0) {
+                    incrementalCalls[0]++;
+                    assertEquals(text.charAt(from), text.array[text.offset + from]);
+                    assertEquals(text.charAt(text.count - 1), text.array[text.offset + text.count - 1]);
+                }
+                delegate.lex(text, from, state, sink);
+            }
+        };
+        SyntaxDocument doc = new SyntaxDocument(custom);
+        doc.insertString(0, "class Example {}\n".repeat(300), null);
+        doc.insertString(doc.getLength() / 2, "x", null);
+        assertTrue(doc.lastParseIncremental);
+        assertTrue(incrementalCalls[0] > 0);
+        assertTokensEqualFullLex(() -> newLexer("Java"), doc);
+    }
+
     /** Sample text for lexers whose syntax looks nothing like the Java seed. */
     private static String languageSeed(String name) {
         return switch (name) {

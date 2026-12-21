@@ -70,6 +70,10 @@ public abstract class LineLexer implements IncrementalLexer {
 
     @Override
     public final void lex(Segment text, int from, Object state, LexSink sink) {
+        lexText(text, from, state, sink);
+    }
+
+    final void lexText(CharSequence text, int from, Object state, LexSink sink) {
         try {
             lexLines(text, from, state, sink);
         } finally {
@@ -77,8 +81,8 @@ public abstract class LineLexer implements IncrementalLexer {
         }
     }
 
-    private void lexLines(Segment text, int from, Object state, LexSink sink) {
-        int length = text.count;
+    private void lexLines(CharSequence text, int from, Object state, LexSink sink) {
+        int length = text instanceof Segment segment ? segment.count : text.length();
         boolean[] go = {true};
         Consumer<Token> out = token -> go[0] = go[0] && sink.token(token);
         int start = from;
