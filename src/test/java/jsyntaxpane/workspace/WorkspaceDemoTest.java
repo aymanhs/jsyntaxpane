@@ -172,21 +172,6 @@ class WorkspaceDemoTest {
         return texts;
     }
 
-    private static JMenuItem findMenuItem(Container parent, String text) {
-        for (Component child : parent.getComponents()) {
-            if (child instanceof JMenuItem item && text.equals(item.getText())) {
-                return item;
-            }
-            if (child instanceof Container container) {
-                JMenuItem found = findMenuItem(container, text);
-                if (found != null) {
-                    return found;
-                }
-            }
-        }
-        return null;
-    }
-
     @Test
     void componentButtonsFollowEachTabAndKeyboardActions() throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
