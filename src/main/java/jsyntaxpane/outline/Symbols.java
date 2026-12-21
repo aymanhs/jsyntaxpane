@@ -93,6 +93,21 @@ public final class Symbols {
         return shared;
     }
 
+    /** The entries of the document's outline named {@code name}, in document order; empty if it has no outline. */
+    public static List<OutlineNode> declarations(SyntaxDocument doc, String name) {
+        doc.readLock();
+        try {
+            Outline outline = doc.getOutline();
+            List<OutlineNode> all = new ArrayList<>();
+            if (outline.supported()) {
+                collect(outline.roots(), name, -1, all);
+            }
+            return all;
+        } finally {
+            doc.readUnlock();
+        }
+    }
+
     /** The offsets of the tokens that read {@code name}, in document order. */
     public static List<Integer> usages(SyntaxDocument doc, String name) {
         List<Integer> found = new ArrayList<>();

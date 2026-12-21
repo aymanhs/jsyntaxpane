@@ -1,0 +1,232 @@
+package jsyntaxpane.workspace;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import jsyntaxpane.DefaultSyntaxKit;
+import jsyntaxpane.outline.OutlineKind;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class WorkspaceIndexTest {
+
+    @TempDir Path dir;
+
+    @BeforeAll
+    static void init() {
+        DefaultSyntaxKit.initKit();
+    }
+
+    private Path write(String rel, String text) throws Exception {
+        Path p = dir.resolve(rel);
+        Files.createDirectories(p.getParent());
+        return Files.writeString(p, text);
+    }
+
+    private WorkspaceIndex built() throws Exception {
+        WorkspaceIndex index = new WorkspaceIndex(dir, new WorkspaceIndex.Options(
+                WorkspaceIndex.Options.defaults().ignored(), 64 * 1024, 1000, 2));
+        index.start();
+        assertTrue(index.awaitIdle(30, TimeUnit.SECONDS));
+        return index;
+    }
+
+    private static final String SHAPE = "package a;\npublic class Shape {\n  void area() {}\n}\n";
+    private static final String USER = "package b;\nclass User {\n  void run() { Shape s = null; s.area(); }\n"
+            + "  // Shape in a comment\n  String t = \"Shape in a string\";\n}\n";
+
+    @Test
+    void findsDeclarationsAcrossFiles() throws Exception {
+        write("a/Shape.java", SHAPE);
+        write("b/User.java", USER);
+        write("go/main.go", "package main\n\nfunc Shape() {}\n");
+        write("notes.txt", "Shape\n");
+        try (WorkspaceIndex index = built()) {
+            assertEquals(3, index.indexedFiles().size(), "txt has no outline: " + index.indexedFiles());
+            List<Symbol> shape = index.definitions("Shape", "text/java");
+            assertEquals(1, shape.size(), "only the Java family, not Go: " + shape);
+            assertEquals(OutlineKind.CLASS, shape.get(0).kind());
+            assertEquals(2, shape.get(0).line());
+            assertTrue(shape.get(0).file().endsWith("Shape.java"));
+            assertEquals(2, index.definitions("Shape", null).size());
+            List<Symbol> area = index.definitions("area", "text/java");
+            assertEquals(1, area.size());
+            assertEquals("Shape", area.get(0).container());
+            assertEquals("Shape.area", area.get(0).qualifiedName());
+            assertEquals(3, area.get(0).line());
+            assertTrue(index.stats().symbols() >= 5);
+            assertFalse(index.report().isEmpty());
+        }
+    }
+
+    @Test
+    void offsetsMatchTheTextAnEditorHolds() throws Exception {
+        write("W.java", "\uFEFFpublic class W {\r\n  void go() {}\r\n}\r\n");
+        try (WorkspaceIndex index = built()) {
+            Symbol go = index.definitions("go", null).get(0);
+            String editorText = "public class W {\n  void go() {}\n}\n"; // BOM gone, \n line ends
+            assertEquals("go", editorText.substring(go.nameStart(), go.nameEnd()));
+            assertEquals(2, go.line());
+        }
+    }
+
+    @Test
+    void ignoredBinaryAndLargeFilesAreSkipped() throws Exception {
+        write("node_modules/x/Skip.java", "class Skip {}\n");
+        write("Ok.java", "class Ok {}\n");
+        Files.write(dir.resolve("Bin.java"), new byte[]{'c', 'l', 0, 'a'});
+        write("Big.java", "class Big {}\n" + "// x\n".repeat(20_000));
+        try (WorkspaceIndex index = built()) {
+            assertEquals(1, index.definitions("Ok", null).size());
+            assertTrue(index.definitions("Skip", null).isEmpty());
+            assertTrue(index.definitions("Big", null).isEmpty());
+            assertTrue(index.report().contains("1 too large"), index.report());
+            assertTrue(index.report().contains("1 unreadable or binary"), index.report());
+        }
+    }
+
+    @Test
+    void rescanPicksUpNewChangedAndDeletedFiles() throws Exception {
+        Path a = write("A.java", "class A {}\n");
+        Path b = write("B.java", "class B {}\n");
+        try (WorkspaceIndex index = built()) {
+            write("C.java", "class C {}\n");
+            Files.writeString(a, "class A2 {}\n");
+            Files.setLastModifiedTime(a, FileTime.fromMillis(System.currentTimeMillis() + 5000));
+            Files.delete(b);
+            index.rescan();
+            assertTrue(index.awaitIdle(30, TimeUnit.SECONDS));
+            assertEquals(1, index.definitions("C", null).size());
+            assertEquals(1, index.definitions("A2", null).size());
+            assertTrue(index.definitions("A", null).isEmpty());
+            assertTrue(index.definitions("B", null).isEmpty());
+            assertTrue(index.report().startsWith("Rescanned"), index.report());
+            assertTrue(index.report().contains("2 new or changed, 1 removed"), index.report());
+        }
+    }
+
+    @Test
+    void refreshAndStaleCheckOnQuery() throws Exception {
+        Path a = write("A.java", "class A {}\n");
+        try (WorkspaceIndex index = built()) {
+            Files.writeString(a, "class A {}\nclass Extra {}\n");
+            Files.setLastModifiedTime(a, FileTime.fromMillis(System.currentTimeMillis() + 5000));
+            // a query for a known name notices that the file changed and reindexes it
+            index.definitions("A", null);
+            assertEquals(1, index.definitions("Extra", null).size());
+            Files.delete(a);
+            assertTrue(index.refresh(a));
+            assertTrue(index.definitions("Extra", null).isEmpty());
+        }
+    }
+
+    @Test
+    void searchRanksExactPrefixInitialsSubstring() {
+        assertTrue(WorkspaceIndex.score("shape", "Shape") > WorkspaceIndex.score("sh", "Shape"));
+        assertTrue(WorkspaceIndex.score("sh", "Shape") > WorkspaceIndex.score("sh", "NewShape"));
+        assertTrue(WorkspaceIndex.score("gdt", "getDefaultToolkit") > 0);
+        assertTrue(WorkspaceIndex.score("gdt", "getDefaultToolkit") > WorkspaceIndex.score("gdt", "xgdtx"));
+        assertTrue(WorkspaceIndex.score("ba", "foo_bar") > 0);
+        assertEquals(-1, WorkspaceIndex.score("zz", "Shape"));
+    }
+
+    @Test
+    void searchFindsAcrossFiles() throws Exception {
+        write("a/Shape.java", SHAPE);
+        write("b/User.java", USER);
+        try (WorkspaceIndex index = built()) {
+            List<Symbol> found = index.search("sha", 10);
+            assertEquals("Shape", found.get(0).name());
+            assertEquals(List.of("User", "run"), index.search("u", 10).stream().map(Symbol::name)
+                    .filter(n -> n.equals("User") || n.equals("run")).toList());
+            assertTrue(index.search("", 10).isEmpty());
+            assertEquals(1, index.search("area", 1).size());
+        }
+    }
+
+    @Test
+    void usagesUseTokensNotText() throws Exception {
+        write("a/Shape.java", SHAPE);
+        write("b/User.java", USER);
+        write("go/main.go", "package main\n\nfunc Shape() {}\n");
+        try (WorkspaceIndex index = built()) {
+            List<SearchHit> hits = new ArrayList<>();
+            index.usages("Shape", "text/java", Map.of(), hits::add);
+            // the declaration, and the use in User; not the comment, the string or the Go file
+            assertEquals(2, hits.size(), hits.toString());
+            assertTrue(hits.stream().anyMatch(h -> h.file().endsWith("Shape.java") && h.line() == 2));
+            SearchHit use = hits.stream().filter(h -> h.file().endsWith("User.java")).findFirst().orElseThrow();
+            assertEquals(3, use.line());
+            assertEquals("Shape", use.text().substring(use.column(), use.column() + use.length()));
+            // unsaved text of an open file is used instead of the disk
+            hits.clear();
+            Path user = dir.resolve("b/User.java").toAbsolutePath().normalize();
+            index.usages("Shape", "text/java", Map.of(user, "class User { Shape a; Shape b; }\n"), hits::add);
+            assertEquals(3, hits.size(), hits.toString());
+            // the sink can stop the search
+            hits.clear();
+            index.usages("Shape", "text/java", Map.of(), h -> {
+                hits.add(h);
+                return false;
+            });
+            assertEquals(1, hits.size());
+        }
+    }
+
+    @Test
+    void wordBoundaries() {
+        assertTrue(WorkspaceIndex.containsWord("a Shape b", "Shape"));
+        assertFalse(WorkspaceIndex.containsWord("MyShape ShapeX Shape_", "Shape"));
+        assertTrue(WorkspaceIndex.containsWord("Shape", "Shape"));
+    }
+
+    @Test
+    void groovyAndJavaShareAFamily() throws Exception {
+        write("A.java", "class Dup {}\n");
+        write("B.groovy", "class Dup {}\n");
+        write("c.c", "struct Dup { int x; };\n");
+        try (WorkspaceIndex index = built()) {
+            assertEquals(index.familyOf("text/java"), index.familyOf("text/groovy"));
+            assertEquals(2, index.definitions("Dup", "text/java").size());
+        }
+    }
+
+    @Test
+    void logsTheRunWithTimings() throws Exception {
+        write("A.java", "class A {}\n");
+        List<LogRecord> records = new ArrayList<>();
+        Handler h = new Handler() {
+            @Override public void publish(LogRecord r) { records.add(r); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        Logger log = Logger.getLogger(WorkspaceIndex.class.getName());
+        Level old = log.getLevel();
+        log.addHandler(h);
+        log.setLevel(Level.FINE);
+        try (WorkspaceIndex index = built()) {
+            assertFalse(index.report().isEmpty());
+            String all = records.stream().map(r -> java.text.MessageFormat.format(r.getMessage(),
+                    r.getParameters() == null ? new Object[0] : r.getParameters())).reduce("", (x, y) -> x + "\n" + y);
+            assertTrue(all.contains("Indexing"), all);
+            assertTrue(all.contains("Indexed "), all);
+            assertTrue(all.contains("walk ") && all.contains("read ") && all.contains("lex "), all);
+            assertTrue(all.contains("Slow file"), all);
+        } finally {
+            log.removeHandler(h);
+            log.setLevel(old);
+        }
+    }
+}

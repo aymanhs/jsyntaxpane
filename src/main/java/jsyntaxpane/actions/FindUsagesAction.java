@@ -36,7 +36,10 @@ public class FindUsagesAction extends DefaultSyntaxAction {
             Toolkit.getDefaultToolkit().beep();
             return;
         }
-        show(editor, sdoc, at);
+        jsyntaxpane.outline.SymbolSource source = jsyntaxpane.outline.SymbolSource.of(editor);
+        if (source == null || !source.findUsages(editor, at)) {
+            show(editor, sdoc, at);
+        }
     }
 
     /** Shows the usages of the target's name; false (with a beep) if it is used nowhere else. */

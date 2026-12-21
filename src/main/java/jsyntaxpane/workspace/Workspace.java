@@ -38,6 +38,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
 import javax.swing.Action;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -107,6 +108,11 @@ public class Workspace extends JPanel {
     private boolean dark;
     private final WorkspaceSearch search = new WorkspaceSearch(this);
     private long maxFileSize = 5L * 1024 * 1024;
+    private final WorkspaceSymbols symbols = new WorkspaceSymbols(this);
+    private final JLabel indexStatus = new JLabel(" ");
+    private WorkspaceIndex index;
+    private boolean indexEnabled = true;
+    private long lastRescan;
     private Path root;
     private FileNode rootNode;
 
@@ -142,6 +148,13 @@ public class Workspace extends JPanel {
         @Override
         public void actionPerformed(ActionEvent e) {
             showFindInFiles();
+        }
+    };
+
+    private final Action goToSymbolAction = new AbstractAction("Go to Symbol...") {
+        @Override
+        public void actionPerformed(ActionEvent e) {
+            showGoToSymbol();
         }
     };
 
@@ -221,7 +234,12 @@ public class Workspace extends JPanel {
         JPanel right = new JPanel(new BorderLayout());
         right.add(tabs, BorderLayout.CENTER);
         right.add(search.resultsPanel(), BorderLayout.SOUTH);
-        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(tree), right);
+        indexStatus.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
+        indexStatus.setFont(indexStatus.getFont().deriveFont(indexStatus.getFont().getSize2D() - 1f));
+        JPanel left = new JPanel(new BorderLayout());
+        left.add(new JScrollPane(tree), BorderLayout.CENTER);
+        left.add(indexStatus, BorderLayout.SOUTH);
+        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
         split.setDividerLocation(260);
         split.setContinuousLayout(true);
         add(split, BorderLayout.CENTER);
@@ -240,6 +258,8 @@ public class Workspace extends JPanel {
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_S, mask | KeyEvent.SHIFT_DOWN_MASK), saveAllAction);
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_F4, mask), closeTabAction);
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_P, mask), quickOpenAction);
+        bind(KeyStroke.getKeyStroke(KeyEvent.VK_T, mask), goToSymbolAction);
+        goToSymbolAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_T, mask));
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_F, mask | KeyEvent.SHIFT_DOWN_MASK), findInFilesAction);
         quickOpenAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_P, mask));
         findInFilesAction.putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_F, mask | KeyEvent.SHIFT_DOWN_MASK));
@@ -279,6 +299,7 @@ public class Workspace extends JPanel {
         model.setRoot(rootNode);
         load(rootNode);
         tree.expandPath(new TreePath(rootNode.getPath()));
+        restartIndex();
     }
 
     /** Reads the folders again (after files changed on disk), keeping the expanded folders expanded. */
@@ -296,6 +317,7 @@ public class Workspace extends JPanel {
         rootNode = new FileNode(root, true);
         model.setRoot(rootNode);
         reload(rootNode, expanded);
+        rescanIndex();
     }
 
     private void reload(FileNode node, Set<Path> expanded) {
@@ -313,6 +335,7 @@ public class Workspace extends JPanel {
         ignored.clear();
         ignored.addAll(names);
         refresh();
+        restartIndex();
     }
 
     public Set<String> getIgnored() {
@@ -387,6 +410,7 @@ public class Workspace extends JPanel {
 
     public void setMaxFileSize(long bytes) {
         maxFileSize = bytes;
+        restartIndex();
     }
 
     /**
@@ -400,6 +424,7 @@ public class Workspace extends JPanel {
             tab = new EditorTab(key, ContentTypes.forFile(key), maxFileSize, dark);
             tab.status.setVisible(statusBars);
             EditorTab created = tab;
+            symbols.install(tab.editor);
             tab.documentReplaced = () -> listeners.forEach(l -> l.editorReplaced(this, key, created.editor));
             open.put(key, tab);
             tabs.addTab(null, tab.view);
@@ -502,6 +527,9 @@ public class Workspace extends JPanel {
             return;
         }
         checking = true;
+        if (System.nanoTime() - lastRescan > 3_000_000_000L) {
+            rescanIndex();
+        }
         try {
             for (EditorTab t : List.copyOf(open.values())) {
                 if (!open.containsValue(t) || !t.changedOnDisk()) {
@@ -556,6 +584,83 @@ public class Workspace extends JPanel {
      */
     public void findInFiles(String text, boolean regex, boolean ignoreCase) {
         search.run(text, regex, ignoreCase);
+    }
+
+    /** Ctrl+T: type part of a symbol name from any indexed file, Enter goes there. */
+    public void showGoToSymbol() {
+        if (index != null) {
+            search.symbolPicker(index, symbols);
+        }
+    }
+
+    public Action getGoToSymbolAction() {
+        return goToSymbolAction;
+    }
+
+    /**
+     * The index of the declarations in the files under the root, or null when there is no root or indexing is off
+     * ({@link #setIndexEnabled}). It builds in the background after {@link #setRoot}; its timings are logged
+     * by the {@code jsyntaxpane.workspace.WorkspaceIndex} logger.
+     */
+    public WorkspaceIndex getIndex() {
+        return index;
+    }
+
+    /**
+     * Turns the index on (the default) or off. Without it F12 finds declarations of the current file only and
+     * Ctrl+T does nothing; for a huge folder you may prefer that.
+     */
+    public void setIndexEnabled(boolean enabled) {
+        indexEnabled = enabled;
+        restartIndex();
+    }
+
+    private void restartIndex() {
+        if (index != null) {
+            index.close();
+            index = null;
+        }
+        if (indexEnabled && root != null) {
+            WorkspaceIndex.Options defaults = WorkspaceIndex.Options.defaults();
+            index = new WorkspaceIndex(root, new WorkspaceIndex.Options(ignored, maxFileSize, defaults.maxFiles(),
+                    defaults.threads()));
+            WorkspaceIndex mine = index;
+            index.addListener(stats -> SwingUtilities.invokeLater(() -> showIndexStatus(mine, stats)));
+            index.start();
+        }
+        indexStatus.setText(index == null ? " " : "Indexing ...");
+    }
+
+    private void rescanIndex() {
+        lastRescan = System.nanoTime();
+        if (index != null) {
+            index.rescan();
+        }
+    }
+
+    private void showIndexStatus(WorkspaceIndex source, WorkspaceIndex.Stats stats) {
+        if (source != index) {
+            return;
+        }
+        indexStatus.setText(stats.running() && stats.total() > 0
+                ? String.format("Indexing %,d / %,d files ...", stats.done(), stats.total())
+                : stats.running() ? "Indexing ..."
+                : String.format("%,d files, %,d symbols", stats.files(), stats.symbols()));
+        indexStatus.setToolTipText(source.report().isEmpty() ? null : "<html>" + source.report()
+                .replace("&", "&amp;").replace("<", "&lt;").replace("; ", ";<br>") + "</html>");
+    }
+
+    /** Lists the usages of a name in the results panel; the text of open files is given, the rest read from disk. */
+    void findUsages(String name, String contentType, Map<Path, String> unsaved) {
+        if (index != null) {
+            search.usages(index, name, contentType, unsaved);
+        }
+    }
+
+    /** Stops the background indexing. Call it when the workspace is discarded; it is also fine not to. */
+    public void dispose() {
+        indexEnabled = false;
+        restartIndex();
     }
 
     public Action getQuickOpenAction() {
@@ -616,6 +721,9 @@ public class Workspace extends JPanel {
             JOptionPane.showMessageDialog(this, "Cannot save " + t.name() + ": " + ex.getMessage(), "Save failed",
                     JOptionPane.ERROR_MESSAGE);
             return false;
+        }
+        if (index != null) {
+            index.refresh(t.path);
         }
         for (WorkspaceListener l : listeners) {
             l.fileSaved(this, t.path);

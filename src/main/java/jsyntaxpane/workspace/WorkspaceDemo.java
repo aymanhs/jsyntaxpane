@@ -198,6 +198,7 @@ public final class WorkspaceDemo {
         tools.add(button("Save All", null, ws.getSaveAllAction(), null));
         tools.addSeparator();
         tools.add(button("Quick Open", null, ws.getQuickOpenAction(), null));
+        tools.add(button("Go to Symbol", null, ws.getGoToSymbolAction(), null));
         tools.add(button("Find in Files", null, ws.getFindInFilesAction(), null));
         tools.addSeparator();
         tools.add(dark);
@@ -236,6 +237,7 @@ public final class WorkspaceDemo {
         file.add(newline);
         file.addSeparator();
         file.add(ws.getQuickOpenAction());
+        file.add(ws.getGoToSymbolAction());
         file.add(ws.getFindInFilesAction());
         file.addSeparator();
         file.add(quit);
@@ -259,6 +261,8 @@ public final class WorkspaceDemo {
                 + shortcut(ws.getSaveAllAction()) + "\n"
                 + shortcut(ws.getCloseTabAction()) + "\n"
                 + shortcut(ws.getQuickOpenAction()) + "\n"
+                + shortcut(ws.getGoToSymbolAction()) + "\n"
+                + "F12  Go to definition (across files), Shift+F12  Find usages, Alt+Left  Back\n"
                 + shortcut(ws.getFindInFilesAction()) + "\n"
                 + "F5  Refresh folder tree\n"
                 + "Enter  Open selected file in the tree\n\n"

@@ -252,6 +252,45 @@ final class WorkspaceSearch {
         worker.execute();
     }
 
+    /** Lists where the index finds the name used, in the results panel, searching in the background. */
+    void usages(WorkspaceIndex index, String name, String contentType, Map<Path, String> unsaved) {
+        cancel();
+        hits.clear();
+        summary.setText("Finding usages of \"" + name + "\" ...");
+        results.setVisible(true);
+        ws.revalidate();
+        boolean indexing = index.stats().running();
+        SwingWorker<Void, SearchHit> worker = new SwingWorker<>() {
+            int count;
+
+            @Override
+            protected Void doInBackground() {
+                index.usages(name, contentType, unsaved, h -> {
+                    publish(h);
+                    return ++count < MAX_HITS && !isCancelled();
+                });
+                return null;
+            }
+
+            @Override
+            protected void process(List<SearchHit> chunk) {
+                chunk.forEach(hits::addElement);
+                summary.setText(hits.size() + " usages so far ...");
+            }
+
+            @Override
+            protected void done() {
+                int n = hits.size();
+                long files = java.util.stream.IntStream.range(0, n).mapToObj(i -> hits.get(i).file()).distinct().count();
+                summary.setText(isCancelled() ? "Cancelled" : n + (n == 1 ? " usage" : " usages") + " of \"" + name
+                        + "\" in " + files + (files == 1 ? " file" : " files")
+                        + (indexing ? " (the index is still being built: more may follow)" : ""));
+            }
+        };
+        running = worker;
+        worker.execute();
+    }
+
     /** The hits found so far. */
     List<SearchHit> hits() {
         List<SearchHit> out = new ArrayList<>();
@@ -271,6 +310,10 @@ final class WorkspaceSearch {
             return;
         }
         try {
+            JEditorPane from = ws.getSelectedEditor();
+            if (from != null) {
+                jsyntaxpane.components.Navigation.remember(from);
+            }
             JEditorPane ed = ws.openFile(h.file());
             jumpTo(ed, h);
         } catch (IOException ex) {
@@ -370,25 +413,62 @@ final class WorkspaceSearch {
     }
 
     void quickOpen() {
-        if (ws.getRoot() == null || overlay != null || ws.getRootPane() == null) {
+        if (ws.getRoot() == null) {
             return;
         }
         List<Path> files = listFiles();
+        picker(query -> rank(files, ws.getRoot(), query),
+                p -> p.getFileName() + "    " + relative(p.getParent() == null ? p : p.getParent()),
+                p -> {
+                    try {
+                        ws.openFile(p);
+                    } catch (IOException ex) {
+                        JOptionPane.showMessageDialog(ws, ex.getMessage(), "Cannot open file",
+                                JOptionPane.WARNING_MESSAGE);
+                    }
+                });
+    }
+
+    /** Ctrl+T: type part of a symbol name; the current file's symbols are listed until you type. */
+    void symbolPicker(WorkspaceIndex index, WorkspaceSymbols symbols) {
+        Path current = ws.getSelectedFile();
+        picker(query -> {
+            if (!query.isEmpty()) {
+                return index.search(query, MAX_LISTED);
+            }
+            return current == null ? List.<Symbol>of() : index.symbolsIn(current);
+        }, s -> {
+            String where = relative(s.file()) + ":" + s.line();
+            return (s.container().isEmpty() ? s.name() : s.container() + "." + s.name()) + "    "
+                    + s.kind().grammarName() + "    " + where;
+        }, s -> {
+            int[] at = symbols.locate(s);
+            symbols.open(ws.getSelectedEditor(), s.file(), at[0], at[1]);
+        });
+    }
+
+    /** A box over the workspace: a text field filters a list, Enter or double-click accepts. */
+    private <T> void picker(java.util.function.Function<String, List<T>> source,
+            java.util.function.Function<T, String> label, java.util.function.Consumer<T> accept) {
+        if (overlay != null || ws.getRootPane() == null) {
+            return;
+        }
         JTextField field = new JTextField();
-        DefaultListModel<Path> model = new DefaultListModel<>();
-        JList<Path> list = new JList<>(model);
+        DefaultListModel<T> model = new DefaultListModel<>();
+        JList<T> list = new JList<>(model);
         list.setCellRenderer(new javax.swing.DefaultListCellRenderer() {
             @Override
             public java.awt.Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean f) {
                 super.getListCellRendererComponent(l, v, i, sel, f);
-                Path p = (Path) v;
-                setText(p.getFileName() + "    " + relative(p.getParent() == null ? p : p.getParent()));
+                @SuppressWarnings("unchecked")
+                T item = (T) v;
+                setText(label.apply(item));
                 return this;
             }
         });
         Runnable refill = () -> {
             model.clear();
-            rank(files, ws.getRoot(), field.getText().trim()).forEach(model::addElement);
+            source.apply(field.getText().trim()).forEach(model::addElement);
             if (!model.isEmpty()) {
                 list.setSelectedIndex(0);
             }
@@ -399,15 +479,11 @@ final class WorkspaceSearch {
             @Override public void removeUpdate(DocumentEvent e) { refill.run(); }
             @Override public void changedUpdate(DocumentEvent e) { }
         });
-        Runnable accept = () -> {
-            Path p = list.getSelectedValue();
+        Runnable acceptSelected = () -> {
+            T item = list.getSelectedValue();
             closeOverlay();
-            if (p != null) {
-                try {
-                    ws.openFile(p);
-                } catch (IOException ex) {
-                    JOptionPane.showMessageDialog(ws, ex.getMessage(), "Cannot open file", JOptionPane.WARNING_MESSAGE);
-                }
+            if (item != null) {
+                accept.accept(item);
             }
         };
         field.addKeyListener(new KeyAdapter() {
@@ -417,7 +493,7 @@ final class WorkspaceSearch {
                 switch (e.getKeyCode()) {
                     case KeyEvent.VK_DOWN -> select(list, Math.min(i + 1, model.size() - 1));
                     case KeyEvent.VK_UP -> select(list, Math.max(i - 1, 0));
-                    case KeyEvent.VK_ENTER -> accept.run();
+                    case KeyEvent.VK_ENTER -> acceptSelected.run();
                     case KeyEvent.VK_ESCAPE -> closeOverlay();
                     default -> { return; }
                 }
@@ -428,7 +504,7 @@ final class WorkspaceSearch {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2) {
-                    accept.run();
+                    acceptSelected.run();
                 }
             }
         });

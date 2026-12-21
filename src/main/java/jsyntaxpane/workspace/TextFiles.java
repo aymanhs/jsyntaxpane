@@ -49,4 +49,15 @@ final class TextFiles {
             throw new IOException(path.getFileName() + " is not a UTF-8 text file");
         }
     }
+
+    /** The text as an editor holds it: no BOM, every line end {@code \n}. */
+    static String normalize(String text) {
+        if (text.startsWith("\uFEFF")) {
+            text = text.substring(1);
+        }
+        if (text.indexOf('\r') >= 0) {
+            text = text.replace("\r\n", "\n").replace('\r', '\n');
+        }
+        return text;
+    }
 }

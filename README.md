@@ -25,7 +25,7 @@ Maven Central publishing is pending namespace verification. Until then, use the 
 <dependency>
   <groupId>io.github.aymanhs</groupId>
   <artifactId>jsyntaxpane</artifactId>
-  <version>3.1.1</version>
+  <version>3.2.0</version>
 </dependency>
 ```
 
@@ -76,7 +76,8 @@ highlighters cover common syntax, not every construct, and none of them is a par
 - **Outline, breadcrumbs, go to definition, find usages, folding and a minimap** for the languages with an
   [outline](docs/OUTLINE.md) or [fold](docs/FOLDING.md) block.
 - **Zoom** (Ctrl+wheel), **multiple carets and block selection** (Alt+click, Alt+drag), gutter markers.
-- **Workspace**: file tree, tabs, Quick Open (Ctrl+P), Find in Files (Ctrl+Shift+F), reload on external change.
+- **Workspace**: file tree, tabs, Quick Open (Ctrl+P), Find in Files (Ctrl+Shift+F), reload on external change, and a
+  [symbol index](docs/WORKSPACE-INDEX.md): go to definition, find usages and go to symbol (Ctrl+T) across files.
 
 **Looks**: light and dark palettes chosen from the editor's background, so it follows your look and feel (FlatLaf
 works well). Bundled themes: `monokai`, `solarized-light`.
@@ -95,6 +96,7 @@ works well). Bundled themes: `monokai`, `solarized-light`.
 | Toggle comment | Ctrl+/ |
 | Complete / complete word / abbreviations | Ctrl+Space / Ctrl+K / F8 |
 | Outline / go to definition / back | Ctrl+F12 / F12 / Alt+Left |
+| Go to symbol in the workspace | Ctrl+T |
 | Fold block / minimap | Ctrl+Shift+- / Ctrl+Alt+M |
 | Show all key bindings | F1 |
 
@@ -109,6 +111,7 @@ works well). Bundled themes: `monokai`, `solarized-light`.
 | [The .syntax format](docs/SYNTAX.md) | writing a grammar: header and lexer rules |
 | [How the lexer works](docs/LEXER.md) | internals, incremental lexing, writing a lexer in Java |
 | [Outline](docs/OUTLINE.md), [Folding](docs/FOLDING.md) | the `outline` and `fold` blocks |
+| [Workspace index](docs/WORKSPACE-INDEX.md) | navigation across files: how it works, API, logging for big folders |
 | [Upgrading](docs/UPGRADING.md) | from 1.x; see also [CHANGELOG.txt](CHANGELOG.txt) |
 | [Development](docs/DEVELOPMENT.md) | build, test, benchmark, release |
 

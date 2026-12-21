@@ -16,6 +16,7 @@ import jsyntaxpane.SyntaxDocument;
 import jsyntaxpane.components.LocationPopup;
 import jsyntaxpane.components.Navigation;
 import jsyntaxpane.outline.OutlineNode;
+import jsyntaxpane.outline.SymbolSource;
 import jsyntaxpane.outline.Symbols;
 
 /**
@@ -44,9 +45,15 @@ public class GoToDefinitionAction extends DefaultSyntaxAction {
             return false;
         }
         List<OutlineNode> found = at.definitions();
+        SymbolSource source = SymbolSource.of(editor);
         if (found.isEmpty()) {
             if (at.onDeclaration()) {
-                return FindUsagesAction.show(editor, sdoc, at);
+                return showUsages(editor, sdoc, at, source);
+            }
+            List<SymbolSource.Place> elsewhere = source == null ? List.of() : source.definitions(editor, at);
+            if (!elsewhere.isEmpty()) {
+                showPlaces(editor, at.name(), elsewhere);
+                return true;
             }
             Toolkit.getDefaultToolkit().beep();
             return false;
@@ -68,5 +75,24 @@ public class GoToDefinitionAction extends DefaultSyntaxAction {
         }
         LocationPopup.show(editor, "Definitions of " + at.name(), places);
         return true;
+    }
+
+    private static boolean showUsages(JEditorPane editor, SyntaxDocument sdoc, Symbols.Target at, SymbolSource source) {
+        if (source != null && source.findUsages(editor, at)) {
+            return true;
+        }
+        return FindUsagesAction.show(editor, sdoc, at);
+    }
+
+    private static void showPlaces(JEditorPane editor, String name, List<SymbolSource.Place> places) {
+        if (places.size() == 1) {
+            places.get(0).open().run();
+            return;
+        }
+        List<LocationPopup.Location> locations = new ArrayList<>();
+        for (SymbolSource.Place place : places) {
+            locations.add(new LocationPopup.Location(0, 0, place.label(), place.kind(), place.open()));
+        }
+        LocationPopup.show(editor, "Definitions of " + name, locations);
     }
 }

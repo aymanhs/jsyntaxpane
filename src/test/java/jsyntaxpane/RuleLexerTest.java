@@ -331,8 +331,8 @@ public class RuleLexerTest {
 
     @Test
     public void documentedGrammarAndCustomFlagsWork() throws Exception {
-        String readme = Files.readString(Path.of("README.md"));
-        int section = readme.indexOf("### Rule-based lexers");
+        String readme = Files.readString(Path.of("docs/SYNTAX.md"));
+        int section = readme.indexOf("## Part 2: the lexer");
         int start = readme.indexOf("```text\n", section) + "```text\n".length();
         int end = readme.indexOf("\n```", start);
         RuleLexer.Definition documented = RuleLexer.read(new StringReader(readme.substring(start, end)));

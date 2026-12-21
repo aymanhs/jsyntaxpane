@@ -39,8 +39,13 @@ public final class LocationPopup {
      * @param end where the name ends
      * @param label the line shown
      * @param kind the outline kind for the badge, or null for none
+     * @param open what to do when it is chosen, or null to select {@code start..end} in the editor
      */
-    public record Location(int start, int end, String label, OutlineKind kind) {}
+    public record Location(int start, int end, String label, OutlineKind kind, Runnable open) {
+        public Location(int start, int end, String label, OutlineKind kind) {
+            this(start, end, label, kind, null);
+        }
+    }
 
     private LocationPopup() {}
 
@@ -87,7 +92,11 @@ public final class LocationPopup {
             Location chosen = list.getSelectedValue();
             if (chosen != null) {
                 popup[0].dispose();
-                Navigation.jump(editor, chosen.start(), chosen.end());
+                if (chosen.open() != null) {
+                    chosen.open().run();
+                } else {
+                    Navigation.jump(editor, chosen.start(), chosen.end());
+                }
             }
         };
         list.addKeyListener(new KeyAdapter() {

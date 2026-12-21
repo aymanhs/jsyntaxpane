@@ -105,3 +105,5 @@ Known gaps: C and C++ declarations inside `extern "C" { }` are skipped (an anony
 SQL entries do not nest by `end`/`begin` (Ruby nests by indentation, Lua and SQL are flat lists); C/C++ function
 definitions are recognized by `name (` at file or class level, so prototypes appear too; Kotlin and Scala
 expression-bodied functions (`def f = ...`) have no body to close, so the next declaration ends them.
+
+The workspace index ([WORKSPACE-INDEX.md](WORKSPACE-INDEX.md)) collects these outlines from every file of a folder, for navigation across files.

@@ -16,9 +16,32 @@ public final class Navigation {
 
     private Navigation() {}
 
+    /**
+     * Remembers and returns to places for editors that belong together, such as the tabs of a workspace, so that
+     * back can return to another file. Install it on each editor with {@link #setHistory}.
+     */
+    public interface History {
+        /** Remembers the place the editor is at. */
+        void remember(JEditorPane editor);
+
+        /** Goes back to the last remembered place (it may be in another editor); false if there is none. */
+        boolean back(JEditorPane editor);
+    }
+
+    private static final String SHARED = "jsyntaxpane.navigation.shared";
+
+    /** Uses the history for the editor instead of its own; null goes back to its own. */
+    public static void setHistory(JEditorPane editor, History history) {
+        editor.putClientProperty(SHARED, history);
+    }
+
     /** Remembers the caret, so that {@link #back} can return to it. */
     @SuppressWarnings("unchecked")
     public static void remember(JEditorPane editor) {
+        if (editor.getClientProperty(SHARED) instanceof History shared) {
+            shared.remember(editor);
+            return;
+        }
         Deque<Integer> history = (Deque<Integer>) editor.getClientProperty(HISTORY);
         if (history == null) {
             history = new ArrayDeque<>();
@@ -36,6 +59,9 @@ public final class Navigation {
     /** Moves the caret back to the last remembered place; false if there is none. */
     @SuppressWarnings("unchecked")
     public static boolean back(JEditorPane editor) {
+        if (editor.getClientProperty(SHARED) instanceof History shared) {
+            return shared.back(editor);
+        }
         Deque<Integer> history = (Deque<Integer>) editor.getClientProperty(HISTORY);
         if (history == null || history.isEmpty()) {
             return false;
@@ -49,11 +75,23 @@ public final class Navigation {
     /** Remembers the caret, then selects {@code start..end} and scrolls to it. */
     public static void jump(JEditorPane editor, int start, int end) {
         remember(editor);
+        select(editor, start, end);
+    }
+
+    /** Selects {@code start..end}, scrolls to it and gives the editor the focus, without remembering anything. */
+    public static void select(JEditorPane editor, int start, int end) {
         int length = editor.getDocument().getLength();
         editor.setCaretPosition(Math.min(start, length));
         editor.moveCaretPosition(Math.min(end, length));
         scrollTo(editor, start);
         editor.requestFocusInWindow();
+    }
+
+    /** Moves the caret to the offset and scrolls to it, without remembering anything. */
+    public static void moveTo(JEditorPane editor, int offset) {
+        int at = Math.min(Math.max(0, offset), editor.getDocument().getLength());
+        editor.setCaretPosition(at);
+        scrollTo(editor, at);
     }
 
     private static void scrollTo(JEditorPane editor, int offset) {

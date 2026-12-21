@@ -165,6 +165,8 @@ are kept when saving. Binary files, non-UTF-8 files and files over 5 MB (`setMax
 | Ctrl+F4, middle-click | close tab |
 | Ctrl+P | quick open: type part of a file name (or letters of it in order), Enter |
 | Ctrl+Shift+F | find in files (plain or regex, ignore case); double-click or Enter on a hit jumps to it |
+| Ctrl+T | go to symbol: any declaration in the folder ([WORKSPACE-INDEX.md](WORKSPACE-INDEX.md)) |
+| F12 / Shift+F12 / Alt+Left | definition, usages and back, across files |
 | F5 (in the tree) | refresh |
 
 **Status bar** (click an item): Ln/Col → go to line · indentation → tabs/spaces, tab size · language → re-highlight ·
@@ -179,6 +181,7 @@ line ending → LF/CRLF/CR used when saving. `ws.getStatusBar(file).addLeading/a
 | `getOpenFiles()`, `getEditor(path)`, `getSelectedEditor()`, `getSelectedFile()`, `isModified(path)`, `hasUnsavedChanges()` | |
 | `saveSelected()`, `saveAll()`; actions: `getSaveAction()`, `getSaveAllAction()`, `getCloseTabAction()`, `getQuickOpenAction()`, `getFindInFilesAction()` | for menus and toolbars |
 | `showQuickOpen()`, `showFindInFiles()`, `findInFiles(text, regex, ignoreCase)`, `searchHits()` | |
+| `getIndex()`, `setIndexEnabled(bool)`, `showGoToSymbol()`, `getGoToSymbolAction()`, `dispose()` | the declaration index behind F12 / Shift+F12 / Ctrl+T ([WORKSPACE-INDEX.md](WORKSPACE-INDEX.md)) |
 | `setIgnored(Set<String>)` | names hidden in the tree and skipped by search (default `.git .svn .hg node_modules __pycache__ .idea .vscode .DS_Store target`) |
 | `addTreeAction("Copy path", path -> ...)`, `getTreeMenu()` | add entries to the tree's right-click menu |
 | `setDark(boolean)` | dark editors (the application sets its own look and feel) |
@@ -210,7 +213,7 @@ removes** an inherited action (`Action.quotes =`). `Action.<name>.MenuText` / `.
 | `quick-find` / `find` / `find-next` | Ctrl+F / Ctrl+H / F3 | |
 | `goto-line` | Ctrl+G | |
 | `show-outline`, `toggle-outline`, `toggle-breadcrumbs` | Ctrl+F12, Ctrl+Shift+F12, Ctrl+Alt+B | languages with an outline ([OUTLINE.md](OUTLINE.md)) |
-| `goto-definition`, `find-usages`, `navigate-back` | F12 (or Ctrl+click), Shift+F12, Alt+Left | by name, from the outline |
+| `goto-definition`, `find-usages`, `navigate-back` | F12 (or Ctrl+click), Shift+F12, Alt+Left | by name, from the outline; across files in a Workspace ([WORKSPACE-INDEX.md](WORKSPACE-INDEX.md)) |
 | `toggle-fold`, `fold-all`, `unfold-all` | Ctrl+Shift+-, Ctrl+Alt+-, Ctrl+Alt+= | languages with a `fold:` block ([FOLDING.md](FOLDING.md)) |
 | `toggle-minimap` | Ctrl+Alt+M | |
 | `indent` / `unindent` | Tab / Shift+Tab | |

@@ -1201,6 +1201,21 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		return contentType;
 	}
 
+	/**
+	 * A new lexer for the content type, for use outside an editor (for example to index files), or null if the
+	 * type is not served by a grammar kit. It is not shared with any editor (the kits of a content type share one
+	 * lexer, which the editors use on the event dispatch thread); a lexer belongs to one thread at a time.
+	 */
+	public static Lexer createLexer(String contentType) {
+		return JEditorPane.createEditorKitForContentType(contentType) instanceof DefaultSyntaxKit kit
+			&& kit.definition != null ? kit.definition.newLexer() : null;
+	}
+
+	/** The name of the grammar behind a content type, or null when it is not a grammar kit. */
+	public static String syntaxNameOf(String contentType) {
+		return JEditorPane.createEditorKitForContentType(contentType) instanceof DefaultSyntaxKit kit ? kit.syntax : null;
+	}
+
 	/** Name of the grammar this kit was created for, or null when it was built from a lexer or class. */
 	public String getSyntaxName() {
 		return syntax;

@@ -8,7 +8,7 @@ With Maven and JDK 21 installed, choose **Tasks: Run Task** in VS Code and
 select **Test** or **Build JAR**. The build also runs the tests.
 
 From a terminal, run `./test` or `./build` instead. The JAR is written to
-`target/jsyntaxpane-3.0.0.jar` (the version follows the project version).
+`target/jsyntaxpane-3.2.0.jar` (the version follows the project version).
 
 The regression tests cover tokenization, editing, search, undo/redo, and
 rendering. Tests that initialize an editor kit or require a display are skipped
@@ -57,7 +57,7 @@ The initial Java 21 measurements are saved in
 
 ## The tester
 
-To try the tester, run `java -jar target/jsyntaxpane-3.0.0.jar` on a graphical
+To try the tester, run `java -jar target/jsyntaxpane-3.2.0.jar` on a graphical
 desktop. Keep `target/lib/` beside the JAR: it contains FlatLaf, used only by
 the tester. Applications embedding JSyntaxPane keep their own look and feel.
 Press **Grammar** to edit the grammar of the current language, or a template
