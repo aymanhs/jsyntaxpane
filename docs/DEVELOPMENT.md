@@ -85,3 +85,9 @@ Releases from a branch other than the default one (for example `jdk8`) are not m
 If the `gh` step fails after the tag was pushed, just run `./release` again: a tag on the current
 commit is reused. A tag on another commit, an unclean tree, a branch out of sync with its upstream,
 or an existing release makes the script stop.
+
+## The workspace index cache while developing
+
+The index cache ([WORKSPACE-INDEX.md](WORKSPACE-INDEX.md)) is checked against the library's jar, or for a classes folder against the
+`.syntax` files and `WorkspaceIndex.class`. A change to the lexer or outline Java code alone does not invalidate it
+in a classes folder: set `Index.Cache = off` or delete the `index` folder of your configuration folder.

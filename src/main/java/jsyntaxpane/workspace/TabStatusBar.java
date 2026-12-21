@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.ButtonGroup;
 import javax.swing.JPopupMenu;
+import javax.swing.SwingUtilities;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.text.PlainDocument;
 import jsyntaxpane.DefaultSyntaxKit;
@@ -68,16 +69,26 @@ public final class TabStatusBar extends JPanel {
         tab.editor.addCaretListener(e -> update());
         tab.editor.addPropertyChangeListener(SyntaxDocument.USE_TABS_PROPERTY, e -> update());
         clickable(position, "Go to line (Ctrl+G)", this::gotoLine);
-        clickable(indent, "Change indentation", () -> indentMenu().show(indent, 0, -indentMenu().getPreferredSize().height));
-        clickable(language, "Change the language of this file", () -> {
-            JPopupMenu m = languageMenu();
-            m.show(language, 0, -m.getPreferredSize().height);
-        });
-        clickable(eol, "Change the line endings the file is saved with", () -> {
-            JPopupMenu m = eolMenu();
-            m.show(eol, 0, -m.getPreferredSize().height);
-        });
+        clickable(indent, "Change indentation", () -> showAbove(indent, indentMenu()));
+        clickable(language, "Change the language of this file", () -> showAbove(language, languageMenu()));
+        clickable(eol, "Change the line endings the file is saved with", () -> showAbove(eol, eolMenu()));
         update();
+    }
+
+    /**
+     * Shows the popup above the label, moved left so that it stays inside the window (the status labels are at the
+     * right edge, and a wide popup would otherwise stick out of it).
+     */
+    private static void showAbove(JComponent label, JPopupMenu menu) {
+        java.awt.Dimension size = menu.getPreferredSize();
+        int x = 0;
+        java.awt.Window window = SwingUtilities.getWindowAncestor(label);
+        if (window != null && label.isShowing()) {
+            int right = window.getLocationOnScreen().x + window.getWidth();
+            x = Math.min(0, right - size.width - label.getLocationOnScreen().x);
+            x = Math.max(x, window.getLocationOnScreen().x - label.getLocationOnScreen().x);
+        }
+        menu.show(label, x, -size.height);
     }
 
     private static void clickable(JLabel label, String tip, Runnable action) {
@@ -150,10 +161,31 @@ public final class TabStatusBar extends JPanel {
         java.awt.GridLayout columns = new java.awt.GridLayout(0, 3);
         javax.swing.JPanel grid = new javax.swing.JPanel(columns);
         grid.setOpaque(false);
-        ButtonGroup group = new ButtonGroup();
+        // plain buttons, not menu items: menu items inside a panel break the menu's selection path, so the popup
+        // closes as soon as the mouse enters one
         for (String type : types) {
-            JRadioButtonMenuItem item = new JRadioButtonMenuItem(ContentTypes.displayName(type),
-                    type.equals(tab.editor.getContentType()));
+            boolean current = type.equals(tab.editor.getContentType());
+            javax.swing.JButton item = new javax.swing.JButton(ContentTypes.displayName(type));
+            item.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+            // our own border: FlatLaf's pads one-letter buttons differently and moves their text ("C" in the list)
+            item.setBorder(javax.swing.BorderFactory.createEmptyBorder(3, 12, 3, 12));
+            item.setContentAreaFilled(false);
+            item.setFocusPainted(false);
+            item.setOpaque(false);
+            if (current) {
+                item.setFont(item.getFont().deriveFont(java.awt.Font.BOLD));
+            }
+            item.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    item.setContentAreaFilled(true);
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    item.setContentAreaFilled(false);
+                }
+            });
             item.addActionListener(e -> {
                 menu.setVisible(false);
                 try {
@@ -163,7 +195,6 @@ public final class TabStatusBar extends JPanel {
                             javax.swing.JOptionPane.WARNING_MESSAGE);
                 }
             });
-            group.add(item);
             grid.add(item);
         }
         menu.add(grid);

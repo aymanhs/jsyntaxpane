@@ -136,7 +136,8 @@ class WorkspaceDemoTest {
                 assertTrue(tabs.isSelected());
                 assertTrue(ActionUtils.usesTabs(one));
                 assertFalse(ActionUtils.usesTabs(two));
-                JMenuItem python = findMenuItem(status.languageMenu(), "Python");
+                javax.swing.AbstractButton python = findWhere(status.languageMenu(), javax.swing.AbstractButton.class,
+                        b -> "Python".equals(b.getText()));
                 assertNotNull(python);
                 python.doClick();
                 assertEquals("text/python", one.getContentType());
@@ -428,6 +429,44 @@ class WorkspaceDemoTest {
                 T result = find(container, type, name);
                 if (result != null) {
                     return result;
+                }
+            }
+        }
+        return null;
+    }
+
+    @Test
+    void languagePopupItemsClickThroughAndAreNotMenuItems() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        Path file = Files.writeString(dir.resolve("One.java"), "class One {}\n");
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit();
+            EditorTab tab;
+            try {
+                tab = new EditorTab(file, "text/java", 1024, false);
+            } catch (java.io.IOException ex) {
+                throw new java.io.UncheckedIOException(ex);
+            }
+            JPopupMenu menu = tab.status.languageMenu();
+            // menu items inside a panel make the popup close when the mouse enters one
+            assertNull(findWhere(menu, JMenuItem.class, x -> true));
+            javax.swing.AbstractButton python = findWhere(menu, javax.swing.AbstractButton.class,
+                    b -> "Python".equals(b.getText()));
+            assertNotNull(python);
+            python.doClick();
+            assertEquals("text/python", tab.editor.getContentType());
+        });
+    }
+
+    private static <T extends Component> T findWhere(Container c, Class<T> type, java.util.function.Predicate<T> test) {
+        for (Component k : c.getComponents()) {
+            if (type.isInstance(k) && test.test(type.cast(k))) {
+                return type.cast(k);
+            }
+            if (k instanceof Container cc) {
+                T r = findWhere(cc, type, test);
+                if (r != null) {
+                    return r;
                 }
             }
         }
