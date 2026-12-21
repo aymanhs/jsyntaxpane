@@ -236,4 +236,25 @@ public class WorkspaceNavigationTest {
             ws.dispose();
         }
     }
+
+    @Test
+    public void completionOffersNamesFromOtherFiles() throws Exception {
+        Workspace ws = workspace();
+        try {
+            JEditorPane user = onEdt(() -> ws.openFile(dir.resolve("b/User.java")));
+            SymbolSource source = SymbolSource.of(user);
+            var shapes = onEdt(() -> source.completions(user, "Sha"));
+            assertEquals(1, shapes.size());
+            assertEquals("Shape", shapes.get(0).insertText());
+            assertTrue(shapes.get(0).detail().contains("class"), shapes.get(0).detail());
+            assertTrue(shapes.get(0).detail().contains("Shape.java"), shapes.get(0).detail());
+            // camelCase abbreviation, and nothing for an empty prefix or a name of another language
+            assertFalse(onEdt(() -> source.completions(user, "Sh")).isEmpty());
+            assertTrue(onEdt(() -> source.completions(user, "")).isEmpty());
+            assertTrue(onEdt(() -> source.completions(user, "zzz")).isEmpty());
+            assertTrue(ws.getIndex().complete("Sha", "text/python", 10).isEmpty());
+        } finally {
+            ws.dispose();
+        }
+    }
 }

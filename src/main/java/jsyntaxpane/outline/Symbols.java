@@ -33,9 +33,7 @@ public final class Symbols {
 
     /** True for a token that can be a name: an identifier or a type. */
     public static boolean isNameLike(Token token) {
-        TokenType type = token.type();
-        return type == TokenType.IDENTIFIER || type == TokenType.TYPE || type == TokenType.TYPE2
-                || type == TokenType.TYPE3;
+        return TokenType.isName(token.type());
     }
 
     /** What is at the offset (or just before it), or null if it is not a name. */

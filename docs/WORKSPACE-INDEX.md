@@ -8,6 +8,7 @@ folder, so you can navigate between files:
 | F12, Ctrl+click | go to the definition of the name under the caret, in this file or another one |
 | Shift+F12 | list the usages of the name in all files (results panel below the tabs) |
 | Ctrl+T | go to symbol: type part of a name from any file; before you type, the current file's symbols |
+| Ctrl+Space | completion also offers names declared in other files of the same language, with their kind and file |
 | Alt+Left | back, across files |
 
 No ctags and no language server: the index is built from the same grammar-driven outline an editor shows
@@ -30,6 +31,24 @@ It is name based, not type based: it does not know which `foo` a call means. It 
   by default; a warning is logged beyond that and the safety nets cover the rest). Ignored folders are not watched. On
   macOS the JDK's watcher polls, so changes show up a few seconds late. Open files are never read from the index:
   their editor's outline is used, so unsaved edits count and offsets are right.
+- **Saving the index (cache).** A huge folder need not be read and lexed again at every start. The index can be
+  saved to `<config folder>/index/<hash of the root>.idx` (a plain binary file, 3 MB for 7,300 files and 84,000
+  symbols) and the next start loads it, walks the folder once, and indexes only the files whose modification time or
+  size changed (and drops the deleted ones). On a 7,300-file, 129 MB tree that is 0.2 s instead of 4 s. It is
+  written after a build that changed something and when the index is closed. A cache from other grammars (another
+  library version, or a changed grammar in the config folder), another root or another size limit, or a damaged
+  file, is ignored and logged at INFO as `Cache ... not used`; the index then builds as usual. Settings in
+  `config.properties`:
+
+  | Key | Default | |
+  | --- | --- | --- |
+  | `Index.Cache` | `auto` | `off`: never saved or read. `on`: always saved. `auto`: saved from the first full build that was slow or big (below), and used whenever a cache file exists |
+  | `Index.Cache.AutoMillis` | `3000` | `auto`: a full build longer than this starts the cache |
+  | `Index.Cache.AutoFiles` | `20000` | `auto`: so does one that indexed more files than this |
+  | `Index.Cache.Dir` | `<config folder>/index` | where the cache files go; without it and without a config folder there is no cache |
+
+  In code: `index.setCache(new WorkspaceIndex.Cache(CacheMode.ON, dir, 3000, 20000))` before `start()`
+  (`WorkspaceIndex.cacheFromConfig()` reads the keys above).
 - **F12.** The file's own outline first, as before. If the name is not declared there, the index is asked, limited to
   the same language family (Java and Groovy are one, C and C++ are one; Go is not Java). One candidate: go. Several:
   a list with `path:line  declaration`. They are ranked: a name followed by `(` prefers functions, a type-looking name
@@ -54,11 +73,11 @@ ws.dispose();                                            // stop the threads (th
 
 `WorkspaceIndex` needs no Swing, so a tool can use it alone: `new WorkspaceIndex(root, options)`, `start()`,
 `awaitIdle(...)`, `definitions`, `search`, `symbolsIn(file)`, `usages(name, type, unsavedText, sink)`, `refresh(file)`,
-`rescan()`, `stats()`, `report()`, `close()`. A `Symbol` has `file, name, kind, container, line, nameStart, nameEnd`
+`complete(prefix, type, limit)`, `rescan()`, `stats()`, `report()`, `close()`. A `Symbol` has `file, name, kind, container, line, nameStart, nameEnd`
 (offsets in the text as an editor holds it: no BOM, `\n` line ends).
 
 Your own editors can use the same navigation: implement `jsyntaxpane.outline.SymbolSource` (definitions and usages
-for a name) and install it with `SymbolSource.install(editor, source)`; `Navigation.setHistory` shares a back history.
+for a name, and optionally `completions` for a typed prefix) and install it with `SymbolSource.install(editor, source)`; `Navigation.setHistory` shares a back history.
 
 ## Logging, for big folders
 

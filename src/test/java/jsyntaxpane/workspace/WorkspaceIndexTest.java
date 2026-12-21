@@ -23,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 class WorkspaceIndexTest {
 
     @TempDir Path dir;
+    @TempDir Path cacheDir;
 
     @BeforeAll
     static void init() {
@@ -287,6 +288,116 @@ class WorkspaceIndexTest {
             write("src/B.java", "class B {}\n");
             eventually(() -> index.symbolsIn(dir.resolve("src/B.java")).size() == 1, "watcher is alive");
             assertTrue(index.symbolsIn(dir.resolve("target/Gen.java")).isEmpty());
+        }
+    }
+
+    private WorkspaceIndex cached(WorkspaceIndex.CacheMode mode, List<String> log) throws Exception {
+        WorkspaceIndex index = new WorkspaceIndex(dir, new WorkspaceIndex.Options(
+                WorkspaceIndex.Options.defaults().ignored(), 64 * 1024, 1000, 2, false));
+        index.setCache(new WorkspaceIndex.Cache(mode, cacheDir, 3000, 20_000));
+        Logger logger = Logger.getLogger(WorkspaceIndex.class.getName());
+        Handler h = new Handler() {
+            @Override public void publish(LogRecord r) {
+                log.add(java.text.MessageFormat.format(r.getMessage(), r.getParameters() == null ? new Object[0] : r.getParameters()));
+            }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        logger.addHandler(h);
+        try {
+            index.start();
+            assertTrue(index.awaitIdle(30, TimeUnit.SECONDS));
+        } finally {
+            logger.removeHandler(h);
+        }
+        return index;
+    }
+
+    private long cacheFiles() throws Exception {
+        try (var s = Files.list(cacheDir)) {
+            return s.filter(p -> p.toString().endsWith(".idx")).count();
+        }
+    }
+
+    @Test
+    void cacheIsUsedAndOnlyWhatChangedIsIndexedAgain() throws Exception {
+        Path shape = write("a/Shape.java", SHAPE);
+        Path user = write("b/User.java", USER);
+        write("c/Old.java", "class Old {}\n");
+        List<String> log = new ArrayList<>();
+        try (WorkspaceIndex first = cached(WorkspaceIndex.CacheMode.ON, log)) {
+            assertEquals(3, first.indexedFiles().size());
+        }
+        assertEquals(1, cacheFiles());
+        assertTrue(log.stream().noneMatch(m -> m.contains("from its cache")), log.toString());
+
+        Files.delete(dir.resolve("c/Old.java"));
+        Files.writeString(user, USER + "class Added {}\n");
+        Files.setLastModifiedTime(user, FileTime.fromMillis(System.currentTimeMillis() + 5000));
+        write("d/New.java", "class New {}\n");
+        log.clear();
+        try (WorkspaceIndex second = cached(WorkspaceIndex.CacheMode.ON, log)) {
+            assertTrue(log.stream().anyMatch(m -> m.contains("from its cache") && m.contains("2 new or changed, 1 removed, 1 unchanged")), log.toString());
+            assertEquals(1, second.definitions("Shape", "text/java").size());
+            assertEquals(OutlineKind.CLASS, second.definitions("Shape", "text/java").get(0).kind());
+            assertEquals(shape, second.definitions("Shape", "text/java").get(0).file());
+            assertEquals(1, second.definitions("Added", "text/java").size());
+            assertEquals(1, second.definitions("New", "text/java").size());
+            assertTrue(second.definitions("Old", "text/java").isEmpty());
+        }
+        // what it saved is what a third start sees
+        log.clear();
+        try (WorkspaceIndex third = cached(WorkspaceIndex.CacheMode.ON, log)) {
+            assertTrue(log.stream().anyMatch(m -> m.contains("0 new or changed, 0 removed, 3 unchanged")), log.toString());
+            assertEquals(1, third.definitions("Added", "text/java").size());
+        }
+    }
+
+    @Test
+    void autoStartsOnlyWhenBigOrSlowAndOffNeverSaves() throws Exception {
+        write("a/Shape.java", SHAPE);
+        try (WorkspaceIndex small = cached(WorkspaceIndex.CacheMode.AUTO, new ArrayList<>())) {
+            assertEquals(1, small.indexedFiles().size());
+        }
+        assertEquals(0, cacheFiles(), "a small folder is not worth a cache");
+        try (WorkspaceIndex off = cached(WorkspaceIndex.CacheMode.OFF, new ArrayList<>())) {
+            assertEquals(1, off.indexedFiles().size());
+        }
+        assertEquals(0, cacheFiles());
+        WorkspaceIndex big = new WorkspaceIndex(dir, new WorkspaceIndex.Options(
+                WorkspaceIndex.Options.defaults().ignored(), 64 * 1024, 1000, 2, false));
+        big.setCache(new WorkspaceIndex.Cache(WorkspaceIndex.CacheMode.AUTO, cacheDir, 3000, 0));
+        big.start();
+        assertTrue(big.awaitIdle(30, TimeUnit.SECONDS));
+        big.close();
+        assertEquals(1, cacheFiles(), "more files than AutoFiles starts the cache");
+        // and from then on it is used
+        List<String> log = new ArrayList<>();
+        try (WorkspaceIndex again = cached(WorkspaceIndex.CacheMode.AUTO, log)) {
+            assertEquals(1, again.indexedFiles().size());
+            assertTrue(log.stream().anyMatch(m -> m.contains("from its cache")), log.toString());
+        }
+    }
+
+    @Test
+    void aDamagedOrForeignCacheIsIgnored() throws Exception {
+        write("a/Shape.java", SHAPE);
+        try (WorkspaceIndex first = cached(WorkspaceIndex.CacheMode.ON, new ArrayList<>())) {
+            assertEquals(1, first.indexedFiles().size());
+        }
+        Path file;
+        try (var s = Files.list(cacheDir)) {
+            file = s.filter(p -> p.toString().endsWith(".idx")).findFirst().orElseThrow();
+        }
+        byte[] bytes = Files.readAllBytes(file);
+        for (byte[] bad : new byte[][] {java.util.Arrays.copyOf(bytes, bytes.length / 2), new byte[] {1, 2, 3}, new byte[0]}) {
+            Files.write(file, bad);
+            List<String> log = new ArrayList<>();
+            try (WorkspaceIndex index = cached(WorkspaceIndex.CacheMode.ON, log)) {
+                assertEquals(1, index.definitions("Shape", "text/java").size());
+                assertTrue(log.stream().anyMatch(m -> m.contains("not used")), log.toString());
+                assertTrue(log.stream().noneMatch(m -> m.contains("from its cache")), log.toString());
+            }
         }
     }
 }

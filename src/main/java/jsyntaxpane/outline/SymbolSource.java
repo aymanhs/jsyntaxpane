@@ -29,6 +29,14 @@ public interface SymbolSource {
      */
     boolean findUsages(JEditorPane from, Symbols.Target at);
 
+    /**
+     * Names declared elsewhere that complete the typed prefix, offered by the editor's completion next to its own
+     * candidates. Called on the EDT, so answer from memory. The default offers none.
+     */
+    default List<jsyntaxpane.Completion> completions(JEditorPane from, String prefix) {
+        return List.of();
+    }
+
     String PROPERTY = "jsyntaxpane.symbolSource";
 
     /** The source installed on the editor, or null. */

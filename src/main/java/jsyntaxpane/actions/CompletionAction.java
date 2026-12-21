@@ -126,6 +126,20 @@ public class CompletionAction extends DefaultSyntaxAction {
                 Logger.getLogger(CompletionAction.class.getName()).log(Level.WARNING, "Completion provider failed: " + p, ex);
             }
         }
+        if (target instanceof JEditorPane pane && jsyntaxpane.outline.SymbolSource.of(pane) != null) {
+            // names declared in other files, unless a provider already offers the name
+            Set<String> labels = new java.util.HashSet<>();
+            now.forEach(c -> labels.add(c.label()));
+            try {
+                for (Completion c : jsyntaxpane.outline.SymbolSource.of(pane).completions(pane, ctx.prefix())) {
+                    if (labels.add(c.label())) {
+                        now.add(c);
+                    }
+                }
+            } catch (RuntimeException ex) {
+                Logger.getLogger(CompletionAction.class.getName()).log(Level.WARNING, "Symbol completion failed", ex);
+            }
+        }
         if (popup == null) {
             popup = new CompletionPopup(target);
         }

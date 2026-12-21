@@ -38,7 +38,17 @@ public enum TokenType {
     ANNOTATION, // annotations such as @Override
     DEFAULT,    // any other text
     WARNING,    // Text that should be highlighted as a warning
-    ERROR;      // Text that signals an error
+    ERROR,      // Text that signals an error
+    FUNCTION;   // Function and method names, at declarations and calls.  Styled like IDENTIFIER unless a style is given.
+
+    /**
+     * True for the types that name things: identifiers, function names and the three type kinds.
+     * @param type the type to test
+     * @return true if tokens of this type can be a name
+     */
+    public static boolean isName(TokenType type) {
+        return type == IDENTIFIER || type == FUNCTION || type == TYPE || type == TYPE2 || type == TYPE3;
+    }
 
     /**
      * Tests if the given token is a Comment Token.

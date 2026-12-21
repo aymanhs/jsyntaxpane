@@ -249,7 +249,7 @@ public class SyntaxDocumentTest {
 
         SyntaxDocument identifiers = document(RuleLexer.bundled("java").newLexer(), "to.with(record, var, module);");
         assertToken(identifiers, "to", TokenType.IDENTIFIER);
-        assertToken(identifiers, "with", TokenType.IDENTIFIER);
+        assertToken(identifiers, "with", TokenType.FUNCTION);
         assertToken(identifiers, "record", TokenType.IDENTIFIER);
         assertToken(identifiers, "var", TokenType.IDENTIFIER);
         assertToken(identifiers, "module", TokenType.IDENTIFIER);

@@ -624,6 +624,7 @@ public class Workspace extends JPanel {
             WorkspaceIndex.Options defaults = WorkspaceIndex.Options.defaults();
             index = new WorkspaceIndex(root, new WorkspaceIndex.Options(ignored, maxFileSize, defaults.maxFiles(),
                     defaults.threads()));
+            index.setCache(WorkspaceIndex.cacheFromConfig());
             WorkspaceIndex mine = index;
             index.addListener(stats -> SwingUtilities.invokeLater(() -> showIndexStatus(mine, stats)));
             index.start();

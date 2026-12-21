@@ -65,6 +65,7 @@ state CODE:
   words "true false nil" -> KEYWORD
   words "and break do else elseif end for function goto if in local not or repeat return then until while" -> KEYWORD
   /<(?:const|close)>/ -> KEYWORD2
+  /[\p{L}_][\p{L}\p{Nd}_]*(?=[ \t]*\()/ -> FUNCTION
   /[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER
   /0[xX](?:[0-9a-fA-F]+(?:\.[0-9a-fA-F]*)?|\.[0-9a-fA-F]+)(?:[pP][+-]?[0-9]+)?|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/ -> NUMBER
   "\"" -> STRING, push DQ

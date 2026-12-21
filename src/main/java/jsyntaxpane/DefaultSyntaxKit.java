@@ -103,6 +103,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	private static Set<String> CONTENT_TYPES = new HashSet<String>();
 	private static Boolean initialized = false;
 	private static List<Problem> CONFIG_PROBLEMS = List.of();
+	private static volatile Path CONFIG_FOLDER;
 	private static String MENU_MASK_STRING = "control ";
 	private final Lexer lexer;
 	/** Grammar name when the kit is configured by grammar rather than by class, else null */
@@ -746,6 +747,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	 */
 	public synchronized static List<Problem> initKit(Path dir) {
 		Objects.requireNonNull(dir, "dir");
+		CONFIG_FOLDER = dir.toAbsolutePath().normalize();
 		List<Problem> problems = new ArrayList<>();
 		if (!Files.isDirectory(dir)) {
 			problems.add(new Problem(dir, 0, "configuration folder not found, ignored", Problem.Severity.ERROR));
@@ -898,6 +900,11 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	/** Names of the available themes: the bundled ones and those of the configuration folder, sorted. */
 	public static List<String> getThemes() {
 		return Themes.names();
+	}
+
+	/** The folder given to the last {@link #initKit(Path)}, or null if it was not called with one. */
+	public static Path getConfigFolder() {
+		return CONFIG_FOLDER;
 	}
 
 	/** The problems of the last {@link #initKit(Path)}; empty if it was not called. */

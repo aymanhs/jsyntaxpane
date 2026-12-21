@@ -266,6 +266,7 @@ DefaultSyntaxKit.getConfig("java").put("RightMarginColumn", "100");     // one l
 | `Completion.Providers`, `Completion.Provider.<Class>.<prop>` | | providers from config |
 | `Action.complete.TriggerChars` | | characters that open completion automatically |
 | `Theme` | none | name of a bundled or folder theme (config folder only) |
+| `Index.Cache`, `Index.Cache.Dir`, `Index.Cache.AutoMillis`, `Index.Cache.AutoFiles` | `auto`, `<config folder>/index`, 3000, 20000 | save the workspace index between runs ([WORKSPACE-INDEX.md](WORKSPACE-INDEX.md)) |
 | `CaretColor`, `SelectionColor`, `DarkCaretColor`, `DarkSelectionColor` | | editor colours; set them here, a theme file holds token colours only |
 
 A kit that defines its own `Style.*` keys wins over the default ones. Token colours: `color, style` where style is 0 plain,

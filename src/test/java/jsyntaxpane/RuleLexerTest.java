@@ -96,7 +96,7 @@ public class RuleLexerTest {
                         "[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*"
                         + "(?=\\s*\\([^;{}]*\\)\\s*(?:\\{|throws\\b))").matcher(text);
                 oracle.region(token.start(), text.length()).useTransparentBounds(true).useAnchoringBounds(false);
-                boolean definitionExpected = token.type() == TokenType.IDENTIFIER && oracle.lookingAt()
+                boolean definitionExpected = token.type() == TokenType.FUNCTION && oracle.lookingAt()
                         && oracle.end() == token.end();
                 assertEquals(definitionExpected, (token.symbolFlags() & Token.SYMBOL_FUNCTION) != 0,
                         text + " @ " + word);

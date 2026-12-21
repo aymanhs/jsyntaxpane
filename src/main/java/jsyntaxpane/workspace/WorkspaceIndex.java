@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.Objects;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -99,11 +100,46 @@ public final class WorkspaceIndex implements AutoCloseable {
     private record Lang(boolean outline, String family) {
     }
 
-    private record FileEntry(long mtime, long size, String type, String family, List<Symbol> symbols) {
+    record FileEntry(long mtime, long size, String type, String family, List<Symbol> symbols) {
+    }
+
+    /** How the index is saved between runs. */
+    public enum CacheMode {
+        /** Saved and used once a build is slow or big ({@link Cache#autoMillis}, {@link Cache#autoFiles}), or once there is a cache. */
+        AUTO,
+        /** Always saved and used. */
+        ON,
+        /** Never. */
+        OFF
+    }
+
+    /**
+     * Saving the index to a folder, so that the next start only reads what changed (see {@link IndexCache}).
+     *
+     * @param mode       when to save; a cache that exists is used unless OFF
+     * @param dir        the folder for the cache files; null for none, which is the same as OFF
+     * @param autoMillis AUTO: a full build that took longer than this starts the cache
+     * @param autoFiles  AUTO: so does one that indexed more files than this
+     */
+    public record Cache(CacheMode mode, Path dir, long autoMillis, int autoFiles) {
+        public static final long DEFAULT_AUTO_MILLIS = 3000;
+        public static final int DEFAULT_AUTO_FILES = 20_000;
+
+        public static Cache off() {
+            return new Cache(CacheMode.OFF, null, DEFAULT_AUTO_MILLIS, DEFAULT_AUTO_FILES);
+        }
+
+        boolean enabled() {
+            return mode != CacheMode.OFF && dir != null;
+        }
     }
 
     private final Path root;
     private final Options options;
+    private volatile Cache cache = Cache.off();
+    private volatile boolean cacheWanted;
+    private boolean cacheTried;
+    private volatile boolean dirty;
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     private final Map<Path, FileEntry> files = new HashMap<>();
     private final Map<String, List<Symbol>> byName = new HashMap<>();
@@ -152,6 +188,36 @@ public final class WorkspaceIndex implements AutoCloseable {
 
     public Path root() {
         return root;
+    }
+
+    /**
+     * The cache settings of the configuration ({@code Index.Cache = auto|on|off}, {@code Index.Cache.Dir},
+     * {@code Index.Cache.AutoMillis}, {@code Index.Cache.AutoFiles}); the folder defaults to {@code index} inside
+     * the folder given to {@link DefaultSyntaxKit#initKit(Path)}. No folder at all means no cache.
+     */
+    public static Cache cacheFromConfig() {
+        jsyntaxpane.util.Configuration config = DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class);
+        String mode = config.getString("Index.Cache", "auto").strip().toLowerCase(Locale.ROOT);
+        CacheMode m;
+        switch (mode) {
+            case "on", "true" -> m = CacheMode.ON;
+            case "off", "false" -> m = CacheMode.OFF;
+            case "auto" -> m = CacheMode.AUTO;
+            default -> {
+                LOG.log(Level.WARNING, "Index.Cache = {0}: use auto, on or off; using auto", mode);
+                m = CacheMode.AUTO;
+            }
+        }
+        String dir = config.getString("Index.Cache.Dir", "").strip();
+        Path folder = !dir.isEmpty() ? Path.of(dir) : DefaultSyntaxKit.getConfigFolder() == null ? null
+                : DefaultSyntaxKit.getConfigFolder().resolve("index");
+        return new Cache(m, folder, config.getInteger("Index.Cache.AutoMillis", (int) Cache.DEFAULT_AUTO_MILLIS),
+                config.getInteger("Index.Cache.AutoFiles", Cache.DEFAULT_AUTO_FILES));
+    }
+
+    /** Sets how the index is saved; call before {@link #start()}. */
+    public void setCache(Cache cache) {
+        this.cache = Objects.requireNonNull(cache, "cache");
     }
 
     public void addListener(Listener l) {
@@ -212,10 +278,17 @@ public final class WorkspaceIndex implements AutoCloseable {
         done.set(0);
         total.set(0);
         fire();
-        if (full) {
+        long t0 = System.nanoTime();
+        boolean fromCache = false;
+        if (full && !cacheTried) {
+            cacheTried = true;
+            fromCache = loadCache();
+        }
+        if (full && !fromCache) {
             LOG.log(Level.INFO, "Indexing {0} with {1} thread(s)", new Object[]{root, options.threads()});
         }
-        long t0 = System.nanoTime();
+        boolean wholeFolder = full && !fromCache;
+        full = wholeFolder;
         Walk walk = walk();
         long walkNanos = System.nanoTime() - t0;
         LOG.log(Level.FINE, "Walked {0}: {1} files, {2} of them in a language with an outline, in {3} ms",
@@ -297,7 +370,12 @@ public final class WorkspaceIndex implements AutoCloseable {
         } finally {
             lock.readLock().unlock();
         }
-        if (full) {
+        if (fromCache) {
+            report = String.format(Locale.ROOT, "Indexed %s from its cache: %,d files, %,d symbols in %s s "
+                    + "(%d new or changed, %d removed, %d unchanged; walk %d ms)", root, fileCount, symbolCount,
+                    seconds(wall), todo.size(), removed, unchanged, ms(walkNanos));
+            LOG.info(report);
+        } else if (full) {
             report = String.format(Locale.ROOT, "Indexed %s: %,d files (%.1f MB) in %s s, %,d symbols; walk %d ms, "
                     + "read %d ms + lex %d ms over %d thread(s); skipped %d too large, %d unreadable or binary, "
                     + "%d failed; %,d other files not in a language with an outline",
@@ -306,11 +384,125 @@ public final class WorkspaceIndex implements AutoCloseable {
                     c.unreadable.get(), c.failed.get(), walk.seen - walk.found.size());
             LOG.info(report);
             logSlowest(c);
+            if (cache.mode() == CacheMode.AUTO && !cacheWanted && (ms(wall) > cache.autoMillis()
+                    || c.indexed.get() > cache.autoFiles())) {
+                cacheWanted = true;
+                LOG.log(Level.INFO, "{0}: the index took {1} s and has {2} files, so it is saved from now on",
+                        new Object[]{root, seconds(wall), c.indexed.get()});
+            }
         } else {
             report = String.format(Locale.ROOT, "Rescanned %s: %d new or changed, %d removed, %d unchanged in %d ms "
                     + "(walk %d ms); %,d files, %,d symbols", root, todo.size(), removed, unchanged, ms(wall),
                     ms(walkNanos), fileCount, symbolCount);
             LOG.log(todo.isEmpty() && removed == 0 ? Level.FINE : Level.INFO, report);
+        }
+        if (wholeFolder || dirty) {
+            saveCache();
+        }
+    }
+
+    // ---- the cache
+
+    /** A fingerprint of what decides the symbols of a file besides its text: the library and the grammars. */
+    static String fingerprint() {
+        StringBuilder sb = new StringBuilder("1;");
+        try {
+            Path code = Path.of(WorkspaceIndex.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            if (Files.isDirectory(code)) {
+                // classes of a build: the grammars and this class stand for the lot
+                try (var grammars = Files.walk(code.resolve("jsyntaxpane"), 1)) {
+                    for (Path p : (Iterable<Path>) grammars.filter(x -> x.toString().endsWith(".syntax"))
+                            .sorted()::iterator) {
+                        sb.append(p.getFileName()).append(Files.getLastModifiedTime(p).toMillis())
+                                .append(Files.size(p)).append(';');
+                    }
+                }
+                Path me = code.resolve("jsyntaxpane/workspace/WorkspaceIndex.class");
+                if (Files.exists(me)) {
+                    sb.append(Files.getLastModifiedTime(me).toMillis());
+                }
+            } else {
+                sb.append(Files.getLastModifiedTime(code).toMillis()).append(':').append(Files.size(code));
+            }
+        } catch (IOException | java.net.URISyntaxException | RuntimeException ex) {
+            sb.append("unknown:").append(System.nanoTime()); // never matches: no cache
+        }
+        sb.append('|');
+        Path folder = DefaultSyntaxKit.getConfigFolder();
+        if (folder != null && Files.isDirectory(folder.resolve("grammars"))) {
+            try (var user = Files.list(folder.resolve("grammars"))) {
+                for (Path p : (Iterable<Path>) user.filter(x -> x.toString().endsWith(".syntax")).sorted()::iterator) {
+                    sb.append(p.getFileName()).append(Files.getLastModifiedTime(p).toMillis()).append(Files.size(p))
+                            .append(';');
+                }
+            } catch (IOException ex) {
+                sb.append("unreadable");
+            }
+        }
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(hash, 0, 12);
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /** Fills the index from the cache file. Returns true if it did; the build then only looks at what changed. */
+    private boolean loadCache() {
+        Cache c = cache;
+        if (!c.enabled()) {
+            return false;
+        }
+        Path file = IndexCache.fileFor(c.dir(), root);
+        long t0 = System.nanoTime();
+        Map<Path, FileEntry> loaded = IndexCache.read(file, fingerprint(), root, options.maxFileSize(),
+                why -> LOG.log(Level.INFO, "Cache {0} not used: {1}", new Object[]{file, why}));
+        if (loaded == null) {
+            return false;
+        }
+        lock.writeLock().lock();
+        try {
+            files.clear();
+            byName.clear();
+            for (Map.Entry<Path, FileEntry> e : loaded.entrySet()) {
+                files.put(e.getKey(), e.getValue());
+                for (Symbol s : e.getValue().symbols()) {
+                    byName.computeIfAbsent(s.name(), k -> new ArrayList<>()).add(s);
+                }
+            }
+        } finally {
+            lock.writeLock().unlock();
+        }
+        cacheWanted = true;
+        dirty = false;
+        LOG.log(Level.INFO, "Loaded {0} files from cache {1} in {2} ms",
+                new Object[]{loaded.size(), file, ms(System.nanoTime() - t0)});
+        return true;
+    }
+
+    private void saveCache() {
+        Cache c = cache;
+        if (!c.enabled() || !(c.mode() == CacheMode.ON || cacheWanted)) {
+            return;
+        }
+        Path file = IndexCache.fileFor(c.dir(), root);
+        long t0 = System.nanoTime();
+        Map<Path, FileEntry> snapshot;
+        lock.readLock().lock();
+        try {
+            snapshot = new HashMap<>(files);
+            dirty = false;
+        } finally {
+            lock.readLock().unlock();
+        }
+        try {
+            IndexCache.write(file, fingerprint(), root, options.maxFileSize(), snapshot);
+            LOG.log(Level.FINE, "Saved cache {0}: {1} files, {2} KB in {3} ms", new Object[]{file, snapshot.size(),
+                Files.size(file) / 1024, ms(System.nanoTime() - t0)});
+        } catch (IOException | RuntimeException ex) {
+            dirty = true;
+            LOG.log(Level.WARNING, "Cannot save the index cache " + file + ": " + ex, ex);
         }
     }
 
@@ -689,6 +881,7 @@ public final class WorkspaceIndex implements AutoCloseable {
         lock.writeLock().lock();
         try {
             FileEntry old = files.put(file, entry);
+            dirty = true;
             if (old != null) {
                 removeSymbolsLocked(old);
             }
@@ -703,6 +896,7 @@ public final class WorkspaceIndex implements AutoCloseable {
     private void dropLocked(Path file) {
         FileEntry old = files.remove(file);
         if (old != null) {
+            dirty = true;
             removeSymbolsLocked(old);
         }
     }
@@ -918,6 +1112,51 @@ public final class WorkspaceIndex implements AutoCloseable {
         }
     }
 
+    /**
+     * Declared names, in files of the language family of {@code contentType}, that the typed prefix completes:
+     * it starts the name (ignoring case) or is its camelCase abbreviation. One symbol per name, the names that
+     * start with the prefix first, then the shorter ones.
+     */
+    public List<Symbol> complete(String prefix, String contentType, int limit) {
+        if (prefix.isEmpty() || limit <= 0) {
+            return List.of();
+        }
+        String family = familyOf(contentType);
+        record Match(Symbol symbol, boolean starts) {
+        }
+        List<Match> found = new ArrayList<>();
+        lock.readLock().lock();
+        try {
+            for (Map.Entry<String, List<Symbol>> e : byName.entrySet()) {
+                String name = e.getKey();
+                boolean starts = name.regionMatches(true, 0, prefix, 0, prefix.length());
+                if (!starts && !jsyntaxpane.util.StringUtils.camelCaseMatch(name, prefix)) {
+                    continue;
+                }
+                Symbol best = null;
+                for (Symbol s : e.getValue()) {
+                    FileEntry entry = files.get(s.file());
+                    if (entry != null && family.equals(entry.family)
+                            && (best == null || s.file().toString().compareTo(best.file().toString()) < 0)) {
+                        best = s;
+                    }
+                }
+                if (best != null) {
+                    found.add(new Match(best, starts));
+                }
+            }
+        } finally {
+            lock.readLock().unlock();
+        }
+        found.sort(Comparator.comparing((Match m) -> !m.starts).thenComparingInt(m -> m.symbol.name().length())
+                .thenComparing(m -> m.symbol.name()));
+        List<Symbol> out = new ArrayList<>();
+        for (Match m : found.subList(0, Math.min(limit, found.size()))) {
+            out.add(m.symbol);
+        }
+        return out;
+    }
+
     /** How well the query matches the name, or -1. */
     static int score(String query, String name) {
         String q = query.toLowerCase(Locale.ROOT);
@@ -1063,6 +1302,9 @@ public final class WorkspaceIndex implements AutoCloseable {
 
     @Override
     public void close() {
+        if (dirty && !running) {
+            saveCache();
+        }
         closed = true;
         generation++;
         debounce.shutdownNow();

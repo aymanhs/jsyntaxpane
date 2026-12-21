@@ -102,6 +102,7 @@ state CODE:
   "/*" -> COMMENT, push BLOCK_COMMENT
   /[=;,.><!~?:+\-*\/&|^%]/ -> OPERATOR
   /#[#A-Z0-9_]*+|[A-Z0-9_]++(?![\p{javaJavaIdentifierPart}])/ -> TYPE
+  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=[ \t]*\()/ -> FUNCTION
   /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
   otherwise -> skip
 

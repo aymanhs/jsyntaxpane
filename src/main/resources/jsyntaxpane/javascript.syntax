@@ -127,6 +127,7 @@ state CODE:
   /\/\/.*/ -> COMMENT
   "/*" -> COMMENT, push BLOCK_COMMENT
   />>>=|===|!==|\*\*=|&&=|\|\|=|\?\?=|\.\.\.|<<=|>>=|>>>|=>|\?\.|\?\?|\*\*|==|<=|>=|!=|&&|\|\||\+\+|--|[+\-*\/&|^%]=|<<|>>|[;,.=><!~?:+\-*\/&|^%]/ -> OPERATOR
+  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=[ \t]*\()/ -> FUNCTION
   /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
   otherwise -> skip
 

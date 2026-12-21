@@ -56,6 +56,24 @@ final class WorkspaceSymbols implements SymbolSource, Navigation.History {
         return null;
     }
 
+    // ---- completion
+
+    private static final int MAX_COMPLETIONS = 200;
+
+    @Override
+    public List<jsyntaxpane.Completion> completions(JEditorPane from, String prefix) {
+        WorkspaceIndex index = ws.getIndex();
+        if (index == null || prefix.isEmpty()) {
+            return List.of();
+        }
+        List<jsyntaxpane.Completion> out = new ArrayList<>();
+        for (Symbol s : index.complete(prefix, from.getContentType(), MAX_COMPLETIONS)) {
+            String kind = s.kind() == null ? "" : s.kind().name().toLowerCase(java.util.Locale.ROOT) + "  ";
+            out.add(new jsyntaxpane.Completion(s.name(), s.name(), kind + relative(s.file())));
+        }
+        return out;
+    }
+
     // ---- definitions
 
     @Override
