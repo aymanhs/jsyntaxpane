@@ -121,7 +121,25 @@ public class FoldViewTest {
                 ruler.setSize(ruler.getPreferredSize().width, editor.getHeight());
                 var line = editor.getDocument().getDefaultRootElement().getElement(9);
                 var rect = editor.modelToView2D(line.getStartOffset()).getBounds();
-                int clipY = rect.y + rect.height / 2;
+                // start the clip inside the glyphs: where they sit in the row depends on the font
+                BufferedImage full = new BufferedImage(ruler.getWidth(), ruler.getHeight(), BufferedImage.TYPE_INT_RGB);
+                var fullGraphics = full.createGraphics();
+                try {
+                    ruler.paint(fullGraphics);
+                } finally {
+                    fullGraphics.dispose();
+                }
+                int firstInk = -1;
+                for (int y = rect.y; y < rect.y + rect.height && firstInk < 0; y++) {
+                    for (int x = ruler.getInsets().left; x < ruler.getWidth() - 14; x++) {
+                        if (full.getRGB(x, y) != ruler.getBackground().getRGB()) {
+                            firstInk = y;
+                            break;
+                        }
+                    }
+                }
+                assertTrue(firstInk >= 0, "The line number is drawn by a full repaint");
+                int clipY = firstInk + 1;
                 BufferedImage image = new BufferedImage(ruler.getWidth(), ruler.getHeight(), BufferedImage.TYPE_INT_RGB);
                 var graphics = image.createGraphics();
                 try {

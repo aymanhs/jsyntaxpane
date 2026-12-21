@@ -168,17 +168,13 @@ Token colors come from the `Style.*` keys (light editors) and `DarkStyle.*` keys
 (dark editors); the palette is chosen from the editor's background. Each value
 is `color, style` where style is 0 plain, 1 bold, 2 italic, 3 bold italic, for
 every [`TokenType`](src/main/java/jsyntaxpane/TokenType.java). A theme is just
-a properties file with those keys. Two examples are in
-[`docs/themes`](docs/themes): `monokai.properties` (dark) and
-`solarized-light.properties` (light).
+a properties file with those keys. Two are bundled, `monokai` (dark) and
+`solarized-light` (light); more can live in the `themes` folder of a
+[config folder](docs/CONFIG-FOLDER.md).
 
 ```java
-Properties theme = new Properties();
-try (Reader in = Files.newBufferedReader(Path.of("monokai.properties"))) {
-    theme.load(in);
-}
 DefaultSyntaxKit.initKit();
-DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class).putAll(theme); // before creating editors
+DefaultSyntaxKit.setTheme("monokai");        // before creating editors; setTheme(null) clears it
 editor.setBackground(new Color(0x272822));   // the editor colors are yours to set
 editor.setForeground(new Color(0xf8f8f2));
 ```

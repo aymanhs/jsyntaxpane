@@ -14,11 +14,11 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Keeps the example palettes in docs/themes (and the README recipe that uses them) working. */
+/** Keeps the bundled themes (jsyntaxpane/themes) working. */
 public class ThemeDocsTest {
     private static SyntaxStyles apply(String file, boolean dark) throws Exception {
         Properties theme = new Properties();
-        try (Reader in = Files.newBufferedReader(Path.of("docs/themes", file), StandardCharsets.UTF_8)) {
+        try (Reader in = new java.io.InputStreamReader(ThemeDocsTest.class.getResourceAsStream("/jsyntaxpane/themes/" + file), StandardCharsets.UTF_8)) {
             theme.load(in);
         }
         // a copy, so the shared configuration of other tests is untouched
@@ -46,7 +46,7 @@ public class ThemeDocsTest {
     public void everyTokenTypeIsCoveredByTheExamples() throws Exception {
         for (String[] theme : new String[][] {{"monokai.properties", "DarkStyle."}, {"solarized-light.properties", "Style."}}) {
             Properties p = new Properties();
-            try (Reader in = Files.newBufferedReader(Path.of("docs/themes", theme[0]), StandardCharsets.UTF_8)) {
+            try (Reader in = new java.io.InputStreamReader(ThemeDocsTest.class.getResourceAsStream("/jsyntaxpane/themes/" + theme[0]), StandardCharsets.UTF_8)) {
                 p.load(in);
             }
             for (TokenType type : TokenType.values()) {

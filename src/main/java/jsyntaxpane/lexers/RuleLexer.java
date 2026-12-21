@@ -110,7 +110,16 @@ public final class RuleLexer extends LineLexer {
         return definition;
     }
 
-    private static Reader bundledReader(String name) {
+    /**
+     * Makes {@code name} resolve to {@code definition}: for {@link #bundled(String)}, and so for the kits
+     * and {@code extends} that look a grammar up by name. Used for grammars from a configuration folder.
+     */
+    public static void replaceBundled(String name, Definition definition) {
+        BUNDLED.put(name, Objects.requireNonNull(definition, "definition"));
+    }
+
+    /** Supplies the text of the bundled grammars, for {@link #read(Reader, Imports)} to fall back on. */
+    public static Reader bundledReader(String name) {
         java.io.InputStream stream = RuleLexer.class.getResourceAsStream("/jsyntaxpane/" + name + ".syntax");
         return stream == null ? null
                 : new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8);

@@ -43,7 +43,16 @@ echo "Releasing $tag from $branch ($(git rev-parse --short HEAD))"
 git fetch -q origin --tags
 upstream="$(git rev-parse --verify -q '@{u}' || true)"
 [ -n "$upstream" ] || problem "branch $branch has no upstream; push it first"
-[ -z "$upstream" ] || [ "$upstream" = "$head" ] || problem "$branch is not in sync with its upstream; push or pull first"
+if [ -n "$upstream" ] && [ "$upstream" != "$head" ]; then
+  read -r behind ahead < <(git rev-list --left-right --count "@{u}...HEAD")
+  if [ "$behind" = 0 ]; then
+    problem "$ahead commit(s) on $branch are not pushed yet; run: git push"
+  elif [ "$ahead" = 0 ]; then
+    problem "$branch is $behind commit(s) behind $(git rev-parse --abbrev-ref '@{u}'); run: git pull --ff-only"
+  else
+    problem "$branch has diverged from $(git rev-parse --abbrev-ref '@{u}') ($ahead ahead, $behind behind); rebase or merge, then push"
+  fi
+fi
 
 # release notes from the CHANGELOG section for this version
 header="$(grep -m1 -E "^(Version )?${version//./\\.}( |$)" CHANGELOG.txt || true)"

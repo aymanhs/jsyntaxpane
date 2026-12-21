@@ -22,6 +22,10 @@ import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
 import java.io.IOException;
 import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Objects;
 import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
 import java.util.ArrayList;
@@ -98,6 +102,7 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	private static Font DEFAULT_FONT;
 	private static Set<String> CONTENT_TYPES = new HashSet<String>();
 	private static Boolean initialized = false;
+	private static List<Problem> CONFIG_PROBLEMS = List.of();
 	private static String MENU_MASK_STRING = "control ";
 	private final Lexer lexer;
 	/** Grammar name when the kit is configured by grammar rather than by class, else null */
@@ -679,6 +684,22 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	 * control and you will be done.
 	 */
 	public synchronized static void initKit() {
+		initFont();
+
+		// the content types the bundled grammars declare with their `type` lines
+		for (String line : JarServiceProvider.readLines("jsyntaxpane/grammars")) {
+			if (!line.isEmpty() && line.charAt(0) != '#') {
+				registerHeaderTypes(line, RuleLexer.bundled(line));
+			}
+		}
+		initialized = true;
+		// bundled example completions; applications can change them with CompletionProviders
+		jsyntaxpane.completion.ExampleCompletions.registerAll();
+	}
+
+	/** Sets the default font from the {@code DefaultFont} setting, else the first good monospaced font found. */
+	private static void initFont() {
+		DEFAULT_FONT = null;
 		// attempt to find a suitable default font
 		String defaultFont = getConfig(DefaultSyntaxKit.class).getString("DefaultFont");
 		if (defaultFont != null) {
@@ -697,16 +718,205 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 				DEFAULT_FONT = new Font(Font.MONOSPACED, Font.PLAIN, 13);
 			}
 		}
+	}
 
-		// the content types the bundled grammars declare with their `type` lines
-		for (String line : JarServiceProvider.readLines("jsyntaxpane/grammars")) {
-			if (!line.isEmpty() && line.charAt(0) != '#') {
-				registerHeaderTypes(line, RuleLexer.bundled(line));
+	/**
+	 * Like {@link #initKit()}, then applies the configuration folder {@code dir}: its {@code config.properties}
+	 * overrides the bundled defaults. See docs/CONFIG-FOLDER.md. Call it before creating editors.
+	 * <p>
+	 * Never throws for a bad user file and never prints: the problems are returned (and kept for
+	 * {@link #getConfigProblems()}, and logged at WARNING), and the bad item is skipped.
+	 *
+	 * @return the problems found, empty when everything loaded
+	 */
+	public synchronized static List<Problem> initKit(Path dir) {
+		Objects.requireNonNull(dir, "dir");
+		List<Problem> problems = new ArrayList<>();
+		if (!Files.isDirectory(dir)) {
+			problems.add(new Problem(dir, 0, "configuration folder not found, ignored", Problem.Severity.ERROR));
+		} else {
+			loadUserConfig(dir.resolve("config.properties"), problems);
+			loadUserGrammars(dir.resolve("grammars"), problems);
+			Themes.loadFolder(dir.resolve("themes"), problems);
+		}
+		String theme = getConfig(DefaultSyntaxKit.class).getString("Theme");
+		if (theme != null && !theme.isBlank()) {
+			try {
+				setTheme(theme.strip());
+			} catch (IllegalArgumentException ex) {
+				problems.add(new Problem(dir.resolve("config.properties"), 0, "Theme: " + ex.getMessage()
+					+ "; no theme applied", Problem.Severity.ERROR));
 			}
 		}
-		initialized = true;
-		// bundled example completions; applications can change them with CompletionProviders
-		jsyntaxpane.completion.ExampleCompletions.registerAll();
+		initFont();
+		problems.forEach(p -> LOG.log(Level.WARNING, "{0}: {1}", new Object[]{p.severity(), p}));
+		CONFIG_PROBLEMS = List.copyOf(problems);
+		return CONFIG_PROBLEMS;
+	}
+
+	/** Bundled grammar names, from the index. */
+	private static Set<String> bundledNames() {
+		Set<String> names = new HashSet<>();
+		for (String line : JarServiceProvider.readLines("jsyntaxpane/grammars")) {
+			if (!line.isEmpty() && line.charAt(0) != '#') {
+				names.add(line);
+			}
+		}
+		return names;
+	}
+
+	/**
+	 * Reads {@code *.syntax} from the folder. A grammar named like a bundled one replaces it; one that
+	 * fails is skipped with a Problem and any bundled grammar of that name stays in use.
+	 */
+	private static void loadUserGrammars(Path folder, List<Problem> problems) {
+		if (!Files.isDirectory(folder)) {
+			return;
+		}
+		List<Path> files;
+		try (var stream = Files.list(folder)) {
+			files = stream.filter(f -> f.getFileName().toString().endsWith(".syntax") && Files.isRegularFile(f))
+				.sorted().toList();
+		} catch (IOException ex) {
+			problems.add(new Problem(folder, 0, "cannot list, ignored: " + ex.getMessage(), Problem.Severity.ERROR));
+			return;
+		}
+		RuleLexer.Imports imports = name -> {
+			Path f = name.matches("[\\w-]+") ? folder.resolve(name + ".syntax") : null;
+			return f != null && Files.isRegularFile(f) ? Files.newBufferedReader(f, StandardCharsets.UTF_8)
+				: RuleLexer.bundledReader(name);
+		};
+		Map<String, RuleLexer.Definition> parsed = new java.util.TreeMap<>();
+		Map<String, Path> paths = new HashMap<>();
+		for (Path file : files) {
+			String fileName = file.getFileName().toString();
+			String name = fileName.substring(0, fileName.length() - ".syntax".length());
+			try (Reader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+				parsed.put(name, RuleLexer.read(in, imports));
+				paths.put(name, file);
+			} catch (IllegalArgumentException ex) {
+				java.util.regex.Matcher m = Pattern.compile("^Line (\\d+): (.*)", Pattern.DOTALL).matcher(String.valueOf(ex.getMessage()));
+				problems.add(m.matches()
+					? new Problem(file, Integer.parseInt(m.group(1)), m.group(2) + "; grammar skipped", Problem.Severity.ERROR)
+					: new Problem(file, 0, ex.getMessage() + "; grammar skipped", Problem.Severity.ERROR));
+			} catch (IOException | RuntimeException ex) {
+				problems.add(new Problem(file, 0, "cannot read, grammar skipped: " + ex, Problem.Severity.ERROR));
+			}
+		}
+		// `extends` must name a bundled grammar or another user grammar that loaded
+		Set<String> known = bundledNames();
+		known.addAll(parsed.keySet());
+		boolean removed = true;
+		while (removed) {
+			removed = false;
+			for (var it = parsed.entrySet().iterator(); it.hasNext();) {
+				var e = it.next();
+				String parent = e.getValue().header().extendsName();
+				if (parent != null && !known.contains(parent.trim())) {
+					problems.add(new Problem(paths.get(e.getKey()), 0, "extends unknown grammar '" + parent.trim()
+						+ "'; grammar skipped", Problem.Severity.ERROR));
+					known.remove(e.getKey());
+					it.remove();
+					removed = true;
+				}
+			}
+		}
+		if (parsed.isEmpty()) {
+			return;
+		}
+		Set<String> bundled = bundledNames();
+		Map<String, String> claimed = new HashMap<>();
+		synchronized (DefaultSyntaxKit.class) {
+			parsed.forEach(RuleLexer::replaceBundled);
+			SYNTAX_CONFIGS.clear();
+			COMPLETIONS_REGISTERED.clear();
+		}
+		parsed.forEach((name, grammar) -> {
+			Path file = paths.get(name);
+			List<String> types = grammar.header().types();
+			if (types.isEmpty() && !bundled.contains(name)) {
+				problems.add(new Problem(file, 0, "no 'type' line, so no content type uses this grammar",
+					Problem.Severity.WARNING));
+			}
+			List<String> served = new ArrayList<>();
+			for (String type : types) {
+				String other = claimed.putIfAbsent(type, name);
+				if (other != null) {
+					problems.add(new Problem(file, 0, "content type " + type + " is already taken by " + other
+						+ ".syntax, not registered here", Problem.Severity.WARNING));
+				} else {
+					registerGrammar(type, name, grammar);
+					served.add(type);
+				}
+			}
+			if (!served.isEmpty()) {
+				jsyntaxpane.workspace.ContentTypes.registerGrammar(served.get(0), grammar.header().files());
+			}
+		});
+	}
+
+	/**
+	 * Applies a colour theme (bundled, or from the {@code themes} folder given to {@link #initKit(Path)}), or none
+	 * for {@code null}. It replaces the token colours of the default configuration, so it affects editors created
+	 * afterwards; keys a kit defines itself still win.
+	 *
+	 * @throws IllegalArgumentException if there is no such theme
+	 */
+	public static void setTheme(String name) {
+		Themes.apply(name, getConfig(DefaultSyntaxKit.class));
+	}
+
+	/** The name of the applied theme, or null. */
+	public static String getTheme() {
+		return Themes.current();
+	}
+
+	/** Names of the available themes: the bundled ones and those of the configuration folder, sorted. */
+	public static List<String> getThemes() {
+		return Themes.names();
+	}
+
+	/** The problems of the last {@link #initKit(Path)}; empty if it was not called. */
+	public synchronized static List<Problem> getConfigProblems() {
+		return CONFIG_PROBLEMS;
+	}
+
+	private static void loadUserConfig(Path file, List<Problem> problems) {
+		if (!Files.isRegularFile(file)) {
+			return;
+		}
+		List<String> lines;
+		try {
+			lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+		} catch (IOException ex) {
+			problems.add(new Problem(file, 0, "cannot read, ignored: " + ex.getMessage(), Problem.Severity.ERROR));
+			return;
+		}
+		Properties props = new Properties();
+		try (Reader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+			props.load(in);
+		} catch (IOException | IllegalArgumentException ex) {
+			problems.add(new Problem(file, 0, "cannot parse, ignored: " + ex.getMessage(), Problem.Severity.ERROR));
+			return;
+		}
+		boolean continued = false;
+		for (int i = 0; i < lines.size(); i++) {
+			String line = lines.get(i).strip();
+			boolean wasContinued = continued;
+			int slashes = 0;
+			for (int k = line.length() - 1; k >= 0 && line.charAt(k) == '\\'; k--) {
+				slashes++;
+			}
+			continued = slashes % 2 == 1;
+			if (wasContinued || line.isEmpty() || line.charAt(0) == '#' || line.charAt(0) == '!') {
+				continue;
+			}
+			if (line.chars().noneMatch(c -> c == '=' || c == ':' || Character.isWhitespace(c))) {
+				problems.add(new Problem(file, i + 1, "no '=' in '" + line + "', line ignored", Problem.Severity.WARNING));
+				props.remove(line);
+			}
+		}
+		getConfig(DefaultSyntaxKit.class).putAll(props);
 	}
 
 	/**
