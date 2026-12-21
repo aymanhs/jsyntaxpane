@@ -25,6 +25,7 @@ import jsyntaxpane.components.BreadcrumbComponent;
 import jsyntaxpane.components.MinimapComponent;
 import jsyntaxpane.components.OutlineComponent;
 import jsyntaxpane.components.OutlinePanel;
+import jsyntaxpane.util.DemoSettings;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -33,6 +34,330 @@ import static org.junit.jupiter.api.Assertions.*;
 class WorkspaceDemoTest {
     @TempDir
     Path dir;
+
+    @Test
+    void zoomPersistsForNewEditorsAndSurvivesKitReinstall() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        Path first = Files.writeString(dir.resolve("one.java"), "class One {}");
+        Path second = Files.writeString(dir.resolve("two.java"), "class Two {}");
+        Path plain = Files.writeString(dir.resolve("notes.txt"), "notes");
+        Path config = dir.resolve("settings");
+        SwingUtilities.invokeAndWait(() -> {
+            JFrame frame = WorkspaceDemo.createFrame(dir, new DemoSettings(config));
+            Workspace ws = find(frame, Workspace.class, null);
+            try {
+                JEditorPane editor = ws.openFile(first);
+                float base = editor.getFont().getSize2D();
+                editor.getActionMap().get("zoom-in").actionPerformed(
+                        new java.awt.event.ActionEvent(editor, 0, "zoom-in"));
+                float zoom = editor.getFont().getSize2D();
+                assertTrue(zoom > base);
+                assertEquals(zoom, Float.parseFloat(new DemoSettings(config).get("zoom")));
+                JEditorPane next = ws.openFile(second);
+                assertEquals(zoom, next.getFont().getSize2D());
+                assertEquals(zoom, ws.openFile(plain).getFont().getSize2D());
+                next.getActionMap().get("zoom-in").actionPerformed(
+                        new java.awt.event.ActionEvent(next, 0, "zoom-in"));
+                float nextZoom = next.getFont().getSize2D();
+                find(frame, JToggleButton.class, "Dark").doClick();
+                assertEquals(zoom, editor.getFont().getSize2D());
+                assertEquals(nextZoom, next.getFont().getSize2D());
+                next.getActionMap().get("zoom-reset").actionPerformed(
+                        new java.awt.event.ActionEvent(next, 0, "zoom-reset"));
+                assertEquals(base, next.getFont().getSize2D());
+                assertEquals(base, Float.parseFloat(new DemoSettings(config).get("zoom")));
+            } catch (java.io.IOException ex) {
+                throw new java.io.UncheckedIOException(ex);
+            } finally {
+                ws.dispose();
+                frame.dispose();
+                DefaultSyntaxKit.setTheme(null);
+            }
+        });
+    }
+
+    @Test
+    void restoresSharedWindowSize() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        Path config = dir.resolve("settings");
+        new DemoSettings(config).putAll(java.util.Map.of("window.width", "640", "window.height", "480"));
+        SwingUtilities.invokeAndWait(() -> {
+            JFrame frame = WorkspaceDemo.createFrame(dir, new DemoSettings(config));
+            try {
+                assertEquals(640, frame.getWidth());
+                assertEquals(480, frame.getHeight());
+            } finally {
+                find(frame, Workspace.class, null).dispose();
+                frame.dispose();
+            }
+        });
+    }
+
+    @Test
+    void tabLabelsHideExtensionsWithoutAmbiguity() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        Path java = Files.writeString(dir.resolve("Example.java"), "class Example {}");
+        Path python = Files.writeString(dir.resolve("Example.py"), "pass");
+        Path other = Files.writeString(Files.createDirectory(dir.resolve("other")).resolve("Example.java"), "class Example {}");
+        Path dotfile = Files.writeString(dir.resolve(".env"), "x");
+        Path archive = Files.writeString(dir.resolve("archive.tar.gz"), "x");
+        SwingUtilities.invokeAndWait(() -> {
+            JFrame frame = WorkspaceDemo.createFrame(dir);
+            Workspace ws = find(frame, Workspace.class, null);
+            try {
+                JEditorPane editor = ws.openFile(java);
+                assertEquals("Example", tabTitle(ws, 0));
+                assertEquals(java.toString(), ws.getTabs().getToolTipTextAt(0));
+                Container header = (Container) ws.getTabs().getTabComponentAt(0);
+                assertEquals(java.toString(), ((javax.swing.JLabel) header.getComponent(0)).getToolTipText());
+                editor.setText("changed");
+                assertEquals("Example *", tabTitle(ws, 0));
+                ws.openFile(python);
+                assertEquals("Example.java *", tabTitle(ws, 0));
+                assertEquals("Example.py", tabTitle(ws, 1));
+                ws.openFile(other);
+                assertEquals("Example.java *", tabTitle(ws, 0));
+                assertEquals(Path.of("other", "Example.java").toString(), tabTitle(ws, 2));
+                ws.closeFile(other);
+                ws.closeFile(python);
+                assertEquals("Example *", tabTitle(ws, 0));
+                ws.openFile(dotfile);
+                ws.openFile(archive);
+                assertEquals(".env", tabTitle(ws, 1));
+                assertEquals("archive.tar", tabTitle(ws, 2));
+            } catch (java.io.IOException ex) {
+                throw new java.io.UncheckedIOException(ex);
+            } finally {
+                ws.dispose();
+                frame.dispose();
+            }
+        });
+    }
+
+    @Test
+    void demoTabsAreMoreCompactThanDefaultWorkspaceTabs() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        Path file = Files.writeString(dir.resolve("README"), "text");
+        SwingUtilities.invokeAndWait(() -> {
+            var oldLookAndFeel = javax.swing.UIManager.getLookAndFeel();
+            JFrame regularFrame = new JFrame();
+            JFrame demoFrame = null;
+            Workspace regular = null;
+            Workspace demo = null;
+            try {
+                javax.swing.UIManager.setLookAndFeel(new com.formdev.flatlaf.FlatLightLaf());
+                DefaultSyntaxKit.setTheme(null);
+                regular = new Workspace(dir);
+                regularFrame.add(regular);
+                regularFrame.setSize(1100, 750);
+                regularFrame.setVisible(true);
+                regular.openFile(file);
+                regularFrame.validate();
+                demoFrame = WorkspaceDemo.createFrame(dir);
+                demoFrame.setVisible(true);
+                demo = find(demoFrame, Workspace.class, null);
+                demo.openFile(file);
+                demoFrame.validate();
+                java.awt.Rectangle before = regular.getTabs().getBoundsAt(0);
+                java.awt.Rectangle after = demo.getTabs().getBoundsAt(0);
+                assertTrue(after.width <= before.width - 12, before + " -> " + after);
+                assertTrue(after.height <= before.height - 4, before + " -> " + after);
+                find(demoFrame, JToggleButton.class, "Dark").doClick();
+                demoFrame.validate();
+                java.awt.Rectangle dark = demo.getTabs().getBoundsAt(0);
+                assertTrue(dark.width <= before.width - 12, before + " -> " + dark);
+                assertTrue(dark.height <= before.height - 4, before + " -> " + dark);
+            } catch (java.io.IOException ex) {
+                throw new java.io.UncheckedIOException(ex);
+            } catch (javax.swing.UnsupportedLookAndFeelException ex) {
+                throw new AssertionError(ex);
+            } finally {
+                if (regular != null) regular.dispose();
+                if (demo != null) demo.dispose();
+                regularFrame.dispose();
+                if (demoFrame != null) demoFrame.dispose();
+                try {
+                    javax.swing.UIManager.setLookAndFeel(oldLookAndFeel);
+                } catch (javax.swing.UnsupportedLookAndFeelException ex) {
+                    throw new AssertionError(ex);
+                }
+            }
+        });
+    }
+
+    private static String tabTitle(Workspace ws, int index) {
+        Container header = (Container) ws.getTabs().getTabComponentAt(index);
+        return ((javax.swing.JLabel) header.getComponent(0)).getText();
+    }
+
+    @Test
+    void closingAndReopeningDemoRestoresWorkspaceTabs() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        Path root = Files.createDirectory(dir.resolve("project"));
+        Path config = dir.resolve("settings");
+        Path first = Files.writeString(root.resolve("one.txt"), "one");
+        Path second = Files.writeString(root.resolve("two.txt"), "two");
+        SwingUtilities.invokeAndWait(() -> {
+            JFrame frame = WorkspaceDemo.createFrame(root, new DemoSettings(config));
+            try {
+                Workspace ws = find(frame, Workspace.class, null);
+                ws.openFile(first);
+                ws.openFile(second);
+                ws.openFile(first);
+                frame.dispatchEvent(new java.awt.event.WindowEvent(frame, java.awt.event.WindowEvent.WINDOW_CLOSING));
+                assertFalse(frame.isDisplayable());
+            } catch (java.io.IOException ex) {
+                throw new java.io.UncheckedIOException(ex);
+            } finally {
+                frame.dispose();
+            }
+        });
+        SwingUtilities.invokeAndWait(() -> {
+            JFrame frame = WorkspaceDemo.createFrame(root, new DemoSettings(config));
+            try {
+                Workspace ws = find(frame, Workspace.class, null);
+                assertEquals(java.util.List.of(first, second), ws.getOpenFiles());
+                assertEquals(first, ws.getSelectedFile());
+            } finally {
+                frame.dispose();
+            }
+        });
+    }
+
+    @Test
+    void restoredDarkThemeUpdatesWorkspaceComponents() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        Path config = Files.createDirectory(dir.resolve("settings"));
+        new DemoSettings(config).putAll(java.util.Map.of("theme", "monokai", "dark", "true"));
+        SwingUtilities.invokeAndWait(() -> {
+            var oldLookAndFeel = javax.swing.UIManager.getLookAndFeel();
+            JFrame frame = null;
+            try {
+                javax.swing.UIManager.setLookAndFeel(new com.formdev.flatlaf.FlatLightLaf());
+                frame = WorkspaceDemo.createFrame(dir, new DemoSettings(config));
+                Workspace ws = find(frame, Workspace.class, null);
+                assertTrue(ws.isDark());
+                assertEquals(javax.swing.UIManager.getColor("Tree.background"), ws.getTree().getBackground());
+                assertEquals(javax.swing.UIManager.getColor("TabbedPane.background"), ws.getTabs().getBackground());
+                JToggleButton dark = find(frame, JToggleButton.class, "Dark");
+                dark.doClick();
+                assertFalse(ws.isDark());
+                assertEquals(javax.swing.UIManager.getColor("Tree.background"), ws.getTree().getBackground());
+                dark.doClick();
+                assertEquals(javax.swing.UIManager.getColor("Tree.background"), ws.getTree().getBackground());
+            } catch (javax.swing.UnsupportedLookAndFeelException ex) {
+                throw new AssertionError(ex);
+            } finally {
+                if (frame != null) frame.dispose();
+                DefaultSyntaxKit.setTheme(null);
+                try {
+                    javax.swing.UIManager.setLookAndFeel(oldLookAndFeel);
+                } catch (javax.swing.UnsupportedLookAndFeelException ex) {
+                    throw new AssertionError(ex);
+                }
+            }
+        });
+    }
+
+    @Test
+    void preferencesSurviveRestartAsDefaultsForNewFiles() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        Path file = Files.writeString(dir.resolve("One.java"), "class One {}\n");
+        Path second = Files.writeString(dir.resolve("Two.java"), "class Two {}\n");
+        Path config = Files.createDirectory(dir.resolve("settings"));
+        new DemoSettings(config).put("component.jsyntaxpane.components.LineNumbersRuler", false);
+        var lookAndFeel = javax.swing.UIManager.getLookAndFeel();
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                DefaultSyntaxKit.setTheme(null);
+                JFrame frame = WorkspaceDemo.createFrame(dir, new DemoSettings(config));
+                try {
+                    Workspace ws = find(frame, Workspace.class, null);
+                    ws.openFile(file);
+                    find(frame, JToggleButton.class, "Wrap").doClick();
+                    find(frame, JToggleButton.class, "Rainbow").doClick();
+                    find(frame, JToggleButton.class, "Tabs").doClick();
+                    find(frame, JToggleButton.class, "Minimap").doClick();
+                    find(frame, JToggleButton.class, "Dark").doClick();
+                    var trim = findWhere(frame.getJMenuBar().getMenu(0).getPopupMenu(), javax.swing.JCheckBoxMenuItem.class,
+                            item -> item.getText().startsWith("Trim trailing"));
+                    trim.doClick();
+                } catch (java.io.IOException ex) {
+                    throw new java.io.UncheckedIOException(ex);
+                } finally {
+                    frame.dispose();
+                }
+            });
+            SwingUtilities.invokeAndWait(() -> {
+                JFrame frame = WorkspaceDemo.createFrame(dir, new DemoSettings(config));
+                try {
+                    Workspace ws = find(frame, Workspace.class, null);
+                    assertTrue(ws.isDark());
+                    JEditorPane one = ws.openFile(file);
+                    assertTrue(DefaultSyntaxKit.isWordWrap(one));
+                    assertNull(((DefaultSyntaxKit) one.getEditorKit())
+                            .getComponent(one, jsyntaxpane.components.LineNumbersRuler.class));
+                    assertTrue(DefaultSyntaxKit.isRainbowBrackets(one));
+                    assertTrue(ActionUtils.usesTabs(one));
+                    assertNotNull(((DefaultSyntaxKit) one.getEditorKit()).getComponent(one, MinimapComponent.class));
+                    assertTrue(findWhere(frame.getJMenuBar().getMenu(0).getPopupMenu(), javax.swing.JCheckBoxMenuItem.class,
+                            item -> item.getText().startsWith("Trim trailing")).isSelected());
+                    DefaultSyntaxKit.setWordWrap(one, false);
+                    JEditorPane two = ws.openFile(second);
+                    assertTrue(DefaultSyntaxKit.isWordWrap(two));
+                    assertFalse(DefaultSyntaxKit.isWordWrap(one));
+                } catch (java.io.IOException ex) {
+                    throw new java.io.UncheckedIOException(ex);
+                } finally {
+                    frame.dispose();
+                }
+            });
+        } finally {
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    javax.swing.UIManager.setLookAndFeel(lookAndFeel);
+                } catch (javax.swing.UnsupportedLookAndFeelException ex) {
+                    throw new AssertionError(ex);
+                }
+            });
+        }
+    }
+
+    @Test
+    void demoUsesConfiguredThemeAndEditorOptions() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        Files.writeString(dir.resolve("config.properties"),
+                "Theme = monokai\nWordWrap = true\nRainbowBrackets = true\n");
+        Path file = Files.writeString(dir.resolve("One.java"), "class One {}\n");
+        SwingUtilities.invokeAndWait(() -> {
+            var lookAndFeel = javax.swing.UIManager.getLookAndFeel();
+            DefaultSyntaxKit.initKit(dir);
+            JFrame frame = WorkspaceDemo.createFrame(dir);
+            try {
+                javax.swing.JComboBox<?> theme = findWhere(frame, javax.swing.JComboBox.class,
+                        box -> "monokai".equals(box.getSelectedItem()));
+                assertNotNull(theme);
+                assertTrue(find(frame, JToggleButton.class, "Dark").isSelected());
+                JEditorPane editor = find(frame, Workspace.class, null).openFile(file);
+                assertTrue(DefaultSyntaxKit.isWordWrap(editor));
+                assertTrue(DefaultSyntaxKit.isRainbowBrackets(editor));
+            } catch (java.io.IOException ex) {
+                throw new java.io.UncheckedIOException(ex);
+            } finally {
+                frame.dispose();
+                DefaultSyntaxKit.setTheme(null);
+                var config = DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class);
+                config.remove("Theme");
+                config.remove("WordWrap");
+                config.remove("RainbowBrackets");
+                try {
+                    javax.swing.UIManager.setLookAndFeel(lookAndFeel);
+                } catch (javax.swing.UnsupportedLookAndFeelException ex) {
+                    throw new AssertionError(ex);
+                }
+            }
+        });
+    }
 
     @Test
     void themeAndLanguageChangesPreserveUndoRedoAndSelection() throws Exception {

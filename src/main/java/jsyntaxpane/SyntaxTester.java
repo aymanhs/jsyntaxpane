@@ -41,10 +41,13 @@ import jsyntaxpane.actions.CaretMonitor;
 import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.GutterMarkers.Marker;
 import jsyntaxpane.components.GutterMarkers.Shape;
+import jsyntaxpane.util.DemoSettings;
+import jsyntaxpane.util.DemoWindowState;
 
 public class SyntaxTester extends javax.swing.JFrame {
 
 	private static final Logger LOG = Logger.getLogger(SyntaxTester.class.getName());
+	private final DemoSettings settings;
 
 	private static final Marker BOOKMARK = new Marker(Shape.CIRCLE, new java.awt.Color(0x2674c4));
 	private static final Marker OTHER_MARKER = new Marker(Shape.SQUARE, new java.awt.Color(0xd57012));
@@ -68,14 +71,53 @@ public class SyntaxTester extends javax.swing.JFrame {
 	/** A toolbar toggle that docks or removes one of the editor's components. */
 	private javax.swing.JToggleButton componentToggle(javax.swing.Icon icon, String component) {
 		javax.swing.JToggleButton b = new javax.swing.JToggleButton(icon);
+		b.setName(component);
 		b.setFocusable(false);
 		b.putClientProperty("component", component);
+		restoreComponent(b);
 		b.addActionListener(e -> {
 			if (jEdtTest.getEditorKit() instanceof DefaultSyntaxKit kit) {
-				b.setSelected(kit.toggleComponent(jEdtTest, component));
+				boolean selected = kit.toggleComponent(jEdtTest, component);
+				b.setSelected(selected);
+				if (settings != null) settings.put("component." + component, selected);
 			}
 		});
 		return b;
+	}
+
+	private void restoreComponent(javax.swing.JToggleButton button) {
+		if (button == null || !(jEdtTest.getEditorKit() instanceof DefaultSyntaxKit kit)) return;
+		String component = (String) button.getClientProperty("component");
+		boolean installed = kit.isComponentInstalled(jEdtTest, component);
+		if (settings != null && settings.get("component." + component) != null) {
+			boolean wanted = settings.getBoolean("component." + component, installed);
+			if (wanted != installed) installed = kit.toggleComponent(jEdtTest, component);
+		}
+		button.setSelected(installed);
+	}
+
+	private void bindToolbarComponentActions(DefaultSyntaxKit kit) {
+		if (settings == null) return;
+		settings.restoreActionComponents(jEdtTest);
+		Object[] keys = jEdtTest.getActionMap().allKeys();
+		if (keys == null) return;
+		for (java.awt.Component item : jToolBar1.getComponents()) {
+			if (!(item instanceof JButton button)
+					|| !(button.getAction() instanceof jsyntaxpane.actions.ToggleComponentAction action)) continue;
+			for (Object key : keys) {
+				if (!(key instanceof String name) || jEdtTest.getActionMap().get(key) != action) continue;
+				String component = kit.getConfig().getString("Action." + name + ".Component");
+				if (component != null) {
+					action.putValue(javax.swing.Action.SELECTED_KEY, kit.isComponentInstalled(jEdtTest, component));
+					action.addPropertyChangeListener(e -> {
+						if (javax.swing.Action.SELECTED_KEY.equals(e.getPropertyName())) {
+							settings.put("component." + component, Boolean.TRUE.equals(e.getNewValue()));
+						}
+					});
+				}
+				break;
+			}
+		}
 	}
 
 	/** The button that opens the live grammar editor for the current language. */
@@ -97,24 +139,38 @@ public class SyntaxTester extends javax.swing.JFrame {
 
 	/** Creates new form Tester */
 	public SyntaxTester() {
+		this(null);
+	}
+
+	SyntaxTester(DemoSettings settings) {
+		this.settings = settings;
+		if (settings != null) settings.restoreTheme();
 		// this is a test for adding regex lexer.  It wont work unless the
 		// JavaRegex.properties is found in the classpath
 		// DefaultSyntaxKit.registerContentType("text/aa_regex", "jsyntaxpane.JavaRegexKit");
 		initComponents();
+		if (settings != null) settings.bindZoom(jEdtTest);
+		jCmbLangs.setName("language");
 		jButtonLoadFile.setText(null);
 		jButtonLoadFile.setIcon(ToolIcons.folder());
 		darkToggle = new javax.swing.JToggleButton(ToolIcons.dark());
+		darkToggle.setName("dark");
 		darkToggle.setFocusable(false);
 		darkToggle.setToolTipText("Toggle a dark editor background");
 		darkToggle.addActionListener(new java.awt.event.ActionListener() {
 			public void actionPerformed(java.awt.event.ActionEvent evt) {
 				setDarkMode(darkToggle.isSelected());
+				if (settings != null) settings.put("dark", darkToggle.isSelected());
 			}
 		});
 		java.util.List<String> themeNames = new java.util.ArrayList<>();
 		themeNames.add("Default");
 		themeNames.addAll(DefaultSyntaxKit.getThemes());
 		themeBox = new javax.swing.JComboBox<>(themeNames.toArray(new String[0]));
+		themeBox.setName("theme");
+		if (DefaultSyntaxKit.getTheme() != null) {
+			themeBox.setSelectedItem(DefaultSyntaxKit.getTheme());
+		}
 		themeBox.setToolTipText("Token colors; a dark theme switches to the dark background, a light one to light");
 		themeBox.setFocusable(false);
 		themeBox.setMaximumSize(themeBox.getPreferredSize());
@@ -126,6 +182,8 @@ public class SyntaxTester extends javax.swing.JFrame {
 				darkToggle.setSelected(wantDark);
 				setDarkMode(wantDark);
 			}
+			if (settings != null) settings.putAll(Map.of("theme", name == null ? "" : name,
+				"dark", Boolean.toString(darkToggle.isSelected())));
 		});
 		keysButton = new JButton(ToolIcons.keys());
 		keysButton.setFocusable(false);
@@ -136,37 +194,61 @@ public class SyntaxTester extends javax.swing.JFrame {
 			}
 		});
 		wrapToggle = new javax.swing.JToggleButton(ToolIcons.wrap());
+		wrapToggle.setName("wrap");
 		wrapToggle.setFocusable(false);
 		wrapToggle.setToolTipText("Toggle word wrap");
-		wrapToggle.addActionListener(e -> DefaultSyntaxKit.setWordWrap(jEdtTest, wrapToggle.isSelected()));
+		wrapToggle.addActionListener(e -> {
+			DefaultSyntaxKit.setWordWrap(jEdtTest, wrapToggle.isSelected());
+			if (settings != null) settings.put("wrap", wrapToggle.isSelected());
+		});
 		// a new content type brings a new document: keep the chosen wrap state
 		jEdtTest.addPropertyChangeListener("document", e -> {
-			if (wrapToggle.isSelected()) {
-				SwingUtilities.invokeLater(() -> DefaultSyntaxKit.setWordWrap(jEdtTest, true));
-			}
+			SwingUtilities.invokeLater(() -> DefaultSyntaxKit.setWordWrap(jEdtTest, wrapToggle.isSelected()));
 		});
 		rainbowToggle = new javax.swing.JToggleButton(ToolIcons.rainbow());
+		rainbowToggle.setName("rainbow");
 		rainbowToggle.setFocusable(false);
-		rainbowToggle.setSelected(true);
+		boolean rainbow = DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class).getBoolean("RainbowBrackets", true);
+		rainbowToggle.setSelected(settings == null ? rainbow : settings.getBoolean("rainbow", rainbow));
 		rainbowToggle.setToolTipText("Color brackets by nesting depth");
-		rainbowToggle.addActionListener(e -> DefaultSyntaxKit.setRainbowBrackets(jEdtTest, rainbowToggle.isSelected()));
+		rainbowToggle.addActionListener(e -> {
+			DefaultSyntaxKit.setRainbowBrackets(jEdtTest, rainbowToggle.isSelected());
+			if (settings != null) settings.put("rainbow", rainbowToggle.isSelected());
+		});
 		jEdtTest.addPropertyChangeListener("document", e -> {
-			if (rainbowToggle.isSelected()) {
-				SwingUtilities.invokeLater(() -> DefaultSyntaxKit.setRainbowBrackets(jEdtTest, true));
-			}
+			SwingUtilities.invokeLater(() -> DefaultSyntaxKit.setRainbowBrackets(jEdtTest, rainbowToggle.isSelected()));
 		});
 		useTabsToggle = new javax.swing.JToggleButton(ToolIcons.tab());
 		useTabsToggle.setToolTipText(ResourceBundle.getBundle("jsyntaxpane/Bundle").getString("SyntaxTester.UseTabs"));
 		useTabsToggle.setName("useTabs");
 		useTabsToggle.setFocusable(false);
-		useTabsToggle.addActionListener(e -> applyIndentPreference(jEdtTest.getDocument()));
+		if (settings != null) useTabsToggle.setSelected(settings.getBoolean("tabs", false));
+		useTabsToggle.addActionListener(e -> {
+			applyIndentPreference(jEdtTest.getDocument());
+			if (settings != null) settings.put("tabs", useTabsToggle.isSelected());
+		});
 		jEdtTest.addPropertyChangeListener("document", e -> applyIndentPreference((Document) e.getNewValue()));
 		applyIndentPreference(jEdtTest.getDocument());
 		initBookmarks();
 		DefaultComboBoxModel<String> languages = new DefaultComboBoxModel<>(DefaultSyntaxKit.getContentTypes());
 		jCmbLangs.setModel(languages);
 		// jEdtTest.setContentType(jCmbLangs.getItemAt(0).toString());
-		jCmbLangs.setSelectedItem("text/java");
+		String language = settings == null ? null : settings.get("tester.language");
+		if (language != null && java.util.Arrays.asList(DefaultSyntaxKit.getContentTypes()).contains(language)) {
+			jCmbLangs.setSelectedItem(language);
+		} else {
+			if (language != null) LOG.log(Level.WARNING, "Cannot restore demo language {0}", language);
+			jCmbLangs.setSelectedItem("text/java");
+		}
+		jCmbLangs.addActionListener(e -> {
+			if (settings != null && jCmbLangs.getSelectedItem() != null) {
+				settings.putAll(Map.of("tester.language", (String) jCmbLangs.getSelectedItem()));
+			}
+		});
+		boolean wrap = DefaultSyntaxKit.isWordWrap(jEdtTest);
+		wrapToggle.setSelected(settings == null ? wrap : settings.getBoolean("wrap", wrap));
+		DefaultSyntaxKit.setWordWrap(jEdtTest, wrapToggle.isSelected());
+		DefaultSyntaxKit.setRainbowBrackets(jEdtTest, rainbowToggle.isSelected());
 		caretMonitor = new CaretMonitor(jEdtTest, lblCaretPos);
 		try {
 			// Try to load a relatively big Java file
@@ -174,7 +256,17 @@ public class SyntaxTester extends javax.swing.JFrame {
 		} catch (IOException ex) {
 			// This happens when not building from source - ignore
 		}
+		boolean dark = Boolean.TRUE.equals(DefaultSyntaxKit.isDarkTheme(DefaultSyntaxKit.getTheme()));
+		if (settings != null) dark = settings.getBoolean("dark", dark);
+		if (dark) {
+			darkToggle.setSelected(true);
+			setDarkMode(true);
+		}
 		pack();
+		if (settings != null) {
+			settings.restoreZoom(jEdtTest);
+			DemoWindowState.install(this, settings);
+		}
 	}
 
 	@Override
@@ -442,11 +534,13 @@ public class SyntaxTester extends javax.swing.JFrame {
 
 			// install a new DefaultSyntaxKit on the JEditorPane for the requested language.
 			jEdtTest.setContentType(lang);
+			if (settings != null) settings.restoreZoom(jEdtTest);
 			// Recreate the Toolbar
 			jToolBar1.removeAll();
 			EditorKit kit = jEdtTest.getEditorKit();
 			if (kit instanceof DefaultSyntaxKit defaultSyntaxKit) {
 				defaultSyntaxKit.addToolBarActions(jEdtTest, jToolBar1);
+				bindToolbarComponentActions(defaultSyntaxKit);
 			}
 			jToolBar1.add(jButtonLoadFile);
 			jToolBar1.add(darkToggle);
@@ -514,6 +608,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 		}
 		EditorKit kit = jEdtTest.getEditorKit();
 		jEdtTest.setEditorKit(kit);
+		if (settings != null) settings.restoreZoom(jEdtTest);
 		try {
 			Document doc = kit.createDefaultDocument();
 			doc.insertString(0, text, null);
@@ -522,6 +617,11 @@ public class SyntaxTester extends javax.swing.JFrame {
 		} catch (Exception ex) {
 			LOG.log(Level.WARNING, "Cannot reload the document", ex);
 		}
+		if (settings != null) settings.restoreActionComponents(jEdtTest);
+		restoreComponent(outlineButton);
+		restoreComponent(breadcrumbsButton);
+		restoreComponent(stickyButton);
+		restoreComponent(minimapButton);
 		jEdtTest.requestFocusInWindow();
 	}
 
@@ -550,8 +650,9 @@ public class SyntaxTester extends javax.swing.JFrame {
 		java.awt.EventQueue.invokeLater(() -> {
 			try {
 				configureLookAndFeel();
-				DefaultSyntaxKit.initKit();
-				new SyntaxTester().setVisible(true);
+				var folder = Paths.get(System.getProperty("user.home"), ".jsyntaxpane");
+				DefaultSyntaxKit.initKit(folder);
+				new SyntaxTester(new DemoSettings(folder)).setVisible(true);
 			} catch (Exception e) {
 				LOG.log(Level.SEVERE, "Cannot start SyntaxTester", e);
 				System.exit(2);

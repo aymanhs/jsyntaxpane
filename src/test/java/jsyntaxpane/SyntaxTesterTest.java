@@ -5,6 +5,8 @@ import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -19,12 +21,123 @@ import jsyntaxpane.components.GutterMarkers;
 import jsyntaxpane.components.LineNumbersRuler;
 import jsyntaxpane.actions.CaretMonitor;
 import jsyntaxpane.lexers.RuleLexer;
+import jsyntaxpane.util.DemoSettings;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 public class SyntaxTesterTest {
+
+    @Test
+    public void restoresZoomAndWindowSizeAndKeepsZoomThroughKitChanges(@TempDir Path dir) throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        new DemoSettings(dir).putAll(java.util.Map.of(
+                "zoom", "20", "window.width", "640", "window.height", "480"));
+        SwingUtilities.invokeAndWait(() -> {
+            SyntaxTester tester = new SyntaxTester(new DemoSettings(dir));
+            try {
+                JEditorPane editor = findComponent(tester, JEditorPane.class);
+                assertEquals(640, tester.getWidth());
+                assertEquals(480, tester.getHeight());
+                assertEquals(20f, editor.getFont().getSize2D());
+                findNamedComponent(tester, JComboBox.class, "language").setSelectedItem("text/python");
+                assertEquals(20f, editor.getFont().getSize2D());
+                tester.setDarkMode(true);
+                assertEquals(20f, editor.getFont().getSize2D());
+                editor.getActionMap().get("zoom-reset").actionPerformed(
+                        new java.awt.event.ActionEvent(editor, 0, "zoom-reset"));
+                assertEquals(editor.getFont().getSize2D(),
+                        Float.parseFloat(new DemoSettings(dir).get("zoom")));
+                assertNotEquals(20f, editor.getFont().getSize2D());
+            } finally {
+                tester.dispose();
+            }
+        });
+    }
+
+    @Test
+    public void preferencesSurviveRestart(@TempDir Path dir) throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        SyntaxTester[] first = new SyntaxTester[1];
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.setTheme(null);
+            SyntaxTester tester = new SyntaxTester(new DemoSettings(dir));
+            first[0] = tester;
+            JEditorPane editor = findComponent(tester, JEditorPane.class);
+            tester.setVisible(true);
+            editor.requestFocusInWindow();
+        });
+        SwingUtilities.invokeAndWait(() -> {
+            SyntaxTester tester = first[0];
+            JEditorPane editor = findComponent(tester, JEditorPane.class);
+            JButton lines = findActionButton(tester, editor.getActionMap().get("toggle-lines"));
+            assertNotNull(lines);
+            assertNotNull(((DefaultSyntaxKit) editor.getEditorKit()).getComponent(editor, LineNumbersRuler.class));
+            lines.getAction().actionPerformed(new java.awt.event.ActionEvent(editor, 0, "toggle-lines"));
+            assertNull(((DefaultSyntaxKit) editor.getEditorKit()).getComponent(editor, LineNumbersRuler.class));
+        });
+        SwingUtilities.invokeAndWait(() -> {
+            SyntaxTester tester = first[0];
+            try {
+                assertEquals("false", new DemoSettings(dir).get("component.jsyntaxpane.components.LineNumbersRuler"));
+                findNamedComponent(tester, JComboBox.class, "theme").setSelectedItem("monokai");
+                findNamedToggle(tester, "dark").doClick();
+                findNamedToggle(tester, "wrap").doClick();
+                findNamedToggle(tester, "rainbow").doClick();
+                findNamedToggle(tester, "useTabs").doClick();
+                findNamedToggle(tester, "jsyntaxpane.components.MinimapComponent").doClick();
+                findNamedComponent(tester, JComboBox.class, "language").setSelectedItem("text/python");
+            } finally {
+                tester.dispose();
+            }
+        });
+        SwingUtilities.invokeAndWait(() -> {
+            SyntaxTester tester = new SyntaxTester(new DemoSettings(dir));
+            try {
+                assertEquals("monokai", findNamedComponent(tester, JComboBox.class, "theme").getSelectedItem());
+                assertFalse(findNamedToggle(tester, "dark").isSelected());
+                assertTrue(findNamedToggle(tester, "wrap").isSelected());
+                assertFalse(findNamedToggle(tester, "rainbow").isSelected());
+                assertTrue(findNamedToggle(tester, "useTabs").isSelected());
+                assertTrue(findNamedToggle(tester, "jsyntaxpane.components.MinimapComponent").isSelected());
+                assertEquals("text/python",
+                        findNamedComponent(tester, JComboBox.class, "language").getSelectedItem());
+                JEditorPane editor = findComponent(tester, JEditorPane.class);
+                assertNull(((DefaultSyntaxKit) editor.getEditorKit()).getComponent(editor, LineNumbersRuler.class));
+            } finally {
+                tester.dispose();
+                DefaultSyntaxKit.setTheme(null);
+            }
+        });
+    }
+
+    @Test
+    public void testerUsesConfiguredThemeAndEditorOptions(@TempDir Path dir) throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        Files.writeString(dir.resolve("config.properties"),
+                "Theme = monokai\nWordWrap = true\nRainbowBrackets = false\n");
+        SwingUtilities.invokeAndWait(() -> {
+            DefaultSyntaxKit.initKit(dir);
+            SyntaxTester tester = new SyntaxTester();
+            try {
+                JComboBox<?> theme = findNamedComponent(tester, JComboBox.class, "theme");
+                assertEquals("monokai", theme.getSelectedItem());
+                assertTrue(findNamedToggle(tester, "dark").isSelected());
+                JEditorPane editor = findComponent(tester, JEditorPane.class);
+                assertTrue(DefaultSyntaxKit.isWordWrap(editor));
+                assertFalse(DefaultSyntaxKit.isRainbowBrackets(editor));
+            } finally {
+                tester.dispose();
+                DefaultSyntaxKit.setTheme(null);
+                var config = DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class);
+                config.remove("Theme");
+                config.remove("WordWrap");
+                config.remove("RainbowBrackets");
+            }
+        });
+    }
 
     @Test
     public void grammarErrorsNavigateToTheirLineAndClearWhenEdited() throws Exception {
@@ -431,6 +544,30 @@ public class SyntaxTesterTest {
                 if (found != null) {
                     return found;
                 }
+            }
+        }
+        return null;
+    }
+
+    private static <T extends Component> T findNamedComponent(Container parent, Class<T> type, String name) {
+        for (Component component : parent.getComponents()) {
+            if (type.isInstance(component) && name.equals(component.getName())) {
+                return type.cast(component);
+            }
+            if (component instanceof Container container) {
+                T found = findNamedComponent(container, type, name);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static JButton findActionButton(Container parent, javax.swing.Action action) {
+        for (Component component : parent.getComponents()) {
+            if (component instanceof JButton button && button.getAction() == action) return button;
+            if (component instanceof Container container) {
+                JButton found = findActionButton(container, action);
+                if (found != null) return found;
             }
         }
         return null;

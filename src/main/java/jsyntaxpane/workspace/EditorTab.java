@@ -60,6 +60,7 @@ final class EditorTab {
     private boolean modified;
     private boolean changingKit;
     private JLabel titleLabel;
+    private String displayName;
     private final DocumentListener changes = new DocumentListener() {
         @Override public void insertUpdate(DocumentEvent e) { setModified(true); }
         @Override public void removeUpdate(DocumentEvent e) { setModified(true); }
@@ -269,7 +270,15 @@ final class EditorTab {
     }
 
     String title() {
-        return modified ? name() + " *" : name();
+        String text = displayName == null ? name() : displayName;
+        return modified ? text + " *" : text;
+    }
+
+    void setDisplayName(String text) {
+        displayName = text;
+        if (titleLabel != null) {
+            titleLabel.setText(title());
+        }
     }
 
     void setTitleLabel(JLabel label) {

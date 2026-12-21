@@ -29,8 +29,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -106,6 +108,7 @@ public class Workspace extends JPanel {
     private final Set<String> ignored = new HashSet<>(DEFAULT_IGNORED);
     private boolean statusBars = true;
     private boolean dark;
+    private boolean hideTabExtensions;
     private final WorkspaceSearch search = new WorkspaceSearch(this);
     private long maxFileSize = 5L * 1024 * 1024;
     private final WorkspaceSymbols symbols = new WorkspaceSymbols(this);
@@ -299,6 +302,7 @@ public class Workspace extends JPanel {
         model.setRoot(rootNode);
         load(rootNode);
         tree.expandPath(new TreePath(rootNode.getPath()));
+        updateTabTitles();
         restartIndex();
     }
 
@@ -307,17 +311,30 @@ public class Workspace extends JPanel {
         if (root == null) {
             return;
         }
-        Set<Path> expanded = new HashSet<>();
+        Set<Path> expanded = expandedFolders();
+        rootNode = new FileNode(root, true);
+        model.setRoot(rootNode);
+        reload(rootNode, expanded);
+        rescanIndex();
+    }
+
+    Set<Path> expandedFolders() {
+        Set<Path> expanded = new LinkedHashSet<>();
         Enumeration<TreePath> en = tree.getExpandedDescendants(new TreePath(rootNode.getPath()));
         while (en != null && en.hasMoreElements()) {
             if (en.nextElement().getLastPathComponent() instanceof FileNode f) {
                 expanded.add(f.path);
             }
         }
-        rootNode = new FileNode(root, true);
-        model.setRoot(rootNode);
-        reload(rootNode, expanded);
-        rescanIndex();
+        return expanded;
+    }
+
+    void restoreExpandedFolders(Set<Path> expanded) {
+        if (expanded.contains(root)) {
+            reload(rootNode, expanded);
+        } else {
+            tree.collapsePath(new TreePath(rootNode.getPath()));
+        }
     }
 
     private void reload(FileNode node, Set<Path> expanded) {
@@ -431,6 +448,7 @@ public class Workspace extends JPanel {
             int index = tabs.indexOfComponent(tab.view);
             tabs.setTabComponentAt(index, header(tab));
             tabs.setToolTipTextAt(index, key.toString());
+            updateTabTitles();
             for (WorkspaceListener l : listeners) {
                 l.fileOpened(this, key, tab.editor);
             }
@@ -769,6 +787,7 @@ public class Workspace extends JPanel {
         }
         open.remove(t.path);
         tabs.remove(t.view);
+        updateTabTitles();
         for (WorkspaceListener l : listeners) {
             l.fileClosed(this, t.path);
         }
@@ -795,11 +814,50 @@ public class Workspace extends JPanel {
         listeners.remove(l);
     }
 
+    void setHideTabExtensions(boolean hide) {
+        hideTabExtensions = hide;
+        if (hide) {
+            updateTabTitles();
+        } else {
+            open.values().forEach(tab -> tab.setDisplayName(tab.name()));
+        }
+    }
+
+    private static String withoutExtension(String name) {
+        int dot = name.lastIndexOf('.');
+        return dot > 0 && dot < name.length() - 1 ? name.substring(0, dot) : name;
+    }
+
+    private void updateTabTitles() {
+        if (!hideTabExtensions) return;
+        Map<String, Integer> shortNames = new HashMap<>();
+        for (EditorTab tab : open.values()) {
+            shortNames.merge(withoutExtension(tab.name()), 1, Integer::sum);
+        }
+        Map<EditorTab, String> labels = new HashMap<>();
+        Map<String, Integer> labelCounts = new HashMap<>();
+        for (EditorTab tab : open.values()) {
+            String shortened = withoutExtension(tab.name());
+            String label = shortNames.get(shortened) > 1 ? tab.name() : shortened;
+            labels.put(tab, label);
+            labelCounts.merge(label, 1, Integer::sum);
+        }
+        labels.forEach((tab, label) -> {
+            if (labelCounts.get(label) > 1) {
+                label = root != null && tab.path.startsWith(root) ? root.relativize(tab.path).toString()
+                        : tab.path.toString();
+            }
+            tab.setDisplayName(label);
+        });
+    }
+
     /** The tab header: the title (with a * when changed) and a close button. */
     private Component header(EditorTab t) {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         p.setOpaque(false);
+        p.setToolTipText(t.path.toString());
         JLabel title = new JLabel();
+        title.setToolTipText(t.path.toString());
         t.setTitleLabel(title);
         JButton close = new JButton("\u00d7");
         close.setToolTipText("Close (Ctrl+F4)");

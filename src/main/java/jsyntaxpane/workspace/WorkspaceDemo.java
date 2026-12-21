@@ -47,6 +47,9 @@ import jsyntaxpane.actions.ActionUtils;
 import jsyntaxpane.components.BreadcrumbComponent;
 import jsyntaxpane.components.MinimapComponent;
 import jsyntaxpane.components.OutlineComponent;
+import jsyntaxpane.components.ZoomSupport;
+import jsyntaxpane.util.DemoSettings;
+import jsyntaxpane.util.DemoWindowState;
 
 /**
  * Demo of {@link Workspace}: {@code java -cp jsyntaxpane.jar jsyntaxpane.workspace.WorkspaceDemo [folder]}.
@@ -60,28 +63,39 @@ public final class WorkspaceDemo {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             setLookAndFeel(false);
-            DefaultSyntaxKit.initKit();
+            Path config = Path.of(System.getProperty("user.home"), ".jsyntaxpane");
+            DefaultSyntaxKit.initKit(config);
             Path folder = Path.of(args.length > 0 ? args[0] : ".");
             if (!Files.isDirectory(folder)) {
                 System.err.println("Not a folder: " + folder);
                 System.exit(2);
             }
-            JFrame frame = createFrame(folder);
+            JFrame frame = createFrame(folder, new DemoSettings(config));
             frame.setVisible(true);
         });
     }
 
     static JFrame createFrame(Path folder) {
+        return createFrame(folder, null);
+    }
+
+    static JFrame createFrame(Path folder, DemoSettings settings) {
+        if (settings != null) settings.restoreTheme();
         Workspace ws = new Workspace(folder);
+        ws.setHideTabExtensions(true);
+        ws.getTabs().putClientProperty("JTabbedPane.tabInsets", new java.awt.Insets(2, 4, 2, 4));
+        ws.getTabs().putClientProperty("JTabbedPane.tabHeight", 24);
+        WorkspaceSession session = settings == null ? null : new WorkspaceSession(settings.folder(), ws);
         ws.addTreeAction("Copy path", p -> Toolkit.getDefaultToolkit().getSystemClipboard()
                 .setContents(new StringSelection(p.toString()), null));
 
         JFrame frame = new JFrame("Workspace: " + ws.getRoot());
+        frame.add(ws);
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         frame.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                if (ws.closeAll()) {
+                if (session == null ? ws.closeAll() : session.close()) {
                     frame.dispose();
                 }
             }
@@ -91,8 +105,15 @@ public final class WorkspaceDemo {
         JToggleButton rainbow = toggle("Rainbow", ToolIcons.rainbow(), "Color brackets by nesting depth");
         JToggleButton tabs = toggle("Tabs", ToolIcons.tab(), "Indent with tabs instead of spaces");
         EditorOptions defaults = new EditorOptions();
+        if (settings != null) {
+            defaults.wrap = settings.getBoolean("wrap", defaults.wrap);
+            defaults.rainbow = settings.getBoolean("rainbow", defaults.rainbow);
+            defaults.tabs = settings.getBoolean("tabs", defaults.tabs);
+        }
         Map<Path, JEditorPane> trackedEditors = new HashMap<>();
         Map<JEditorPane, Document> documents = new IdentityHashMap<>();
+        Map<JEditorPane, Float> editorZooms = new IdentityHashMap<>();
+        PropertyChangeListener zoomChanged = e -> editorZooms.put((JEditorPane) e.getSource(), (Float) e.getNewValue());
         Runnable updateOptions = () -> {
             JEditorPane editor = ws.getSelectedEditor();
             wrap.setSelected(editor == null ? defaults.wrap : DefaultSyntaxKit.isWordWrap(editor));
@@ -105,14 +126,14 @@ public final class WorkspaceDemo {
             }
         };
         EditorComponentToggle outline = new EditorComponentToggle(ws, "Outline", ToolIcons.outline(),
-                "Dock the outline beside the editor", "toggle-outline", OutlineComponent.class.getName());
+                "Dock the outline beside the editor", "toggle-outline", OutlineComponent.class.getName(), settings);
         EditorComponentToggle breadcrumbs = new EditorComponentToggle(ws, "Breadcrumbs", ToolIcons.breadcrumbs(),
-                "Show the caret's location", "toggle-breadcrumbs", BreadcrumbComponent.class.getName());
+                "Show the caret's location", "toggle-breadcrumbs", BreadcrumbComponent.class.getName(), settings);
         EditorComponentToggle sticky = new EditorComponentToggle(ws, "Sticky scroll", ToolIcons.stickyScroll(),
                 "Keep the class and method of the top line in view", "toggle-sticky-scroll",
-                jsyntaxpane.components.StickyScrollComponent.class.getName());
+                jsyntaxpane.components.StickyScrollComponent.class.getName(), settings);
         EditorComponentToggle minimap = new EditorComponentToggle(ws, "Minimap", ToolIcons.minimap(),
-                "Show a minimap of the document", "toggle-minimap", MinimapComponent.class.getName());
+                "Show a minimap of the document", "toggle-minimap", MinimapComponent.class.getName(), settings);
         JButton keysButton = button("Keys", "Editor keyboard shortcuts", null, e -> showEditorKeys(ws));
         keysButton.setIcon(ToolIcons.keys());
         keysButton.setName("editorKeys");
@@ -142,13 +163,32 @@ public final class WorkspaceDemo {
                 editor.addPropertyChangeListener(DefaultSyntaxKit.PROPERTY_RAINBOW, optionChanged);
                 editor.addPropertyChangeListener(SyntaxDocument.USE_TABS_PROPERTY, optionChanged);
                 applyOptions(editor, defaults.wrap, defaults.rainbow, defaults.tabs);
+                if (settings != null) {
+                    if (settings.bindZoom(editor)) editorZooms.put(editor, editor.getFont().getSize2D());
+                    editor.addPropertyChangeListener(ZoomSupport.PROPERTY_ZOOM, zoomChanged);
+                    settings.restoreActionComponents(editor);
+                }
+                outline.applyDefault(editor);
+                breadcrumbs.applyDefault(editor);
+                sticky.applyDefault(editor);
+                minimap.applyDefault(editor);
                 updateOptions.run();
             }
 
             @Override
             public void editorReplaced(Workspace w, Path file, JEditorPane editor) {
+                Float zoom = editorZooms.get(editor);
+                if (settings != null && zoom != null) {
+                    settings.applyZoom(editor, zoom);
+                    editorZooms.put(editor, editor.getFont().getSize2D());
+                }
                 if (documents.put(editor, editor.getDocument()) != editor.getDocument()) {
                     applyOptions(editor, defaults.wrap, defaults.rainbow, defaults.tabs);
+                    if (settings != null) settings.restoreActionComponents(editor);
+                    outline.applyDefault(editor);
+                    breadcrumbs.applyDefault(editor);
+                    sticky.applyDefault(editor);
+                    minimap.applyDefault(editor);
                 }
                 SwingUtilities.invokeLater(updateEditorControls);
             }
@@ -160,6 +200,8 @@ public final class WorkspaceDemo {
                     editor.removePropertyChangeListener(DefaultSyntaxKit.PROPERTY_WORD_WRAP, optionChanged);
                     editor.removePropertyChangeListener(DefaultSyntaxKit.PROPERTY_RAINBOW, optionChanged);
                     editor.removePropertyChangeListener(SyntaxDocument.USE_TABS_PROPERTY, optionChanged);
+                    editor.removePropertyChangeListener(ZoomSupport.PROPERTY_ZOOM, zoomChanged);
+                    editorZooms.remove(editor);
                     documents.remove(editor);
                 }
             }
@@ -174,8 +216,12 @@ public final class WorkspaceDemo {
             SwingUtilities.updateComponentTreeUI(frame);
             SwingUtilities.updateComponentTreeUI(ws.getTreeMenu());
             ws.setDark(dark.isSelected());
+            if (settings != null) settings.put("dark", dark.isSelected());
         });
         javax.swing.JComboBox<String> themes = themeBox();
+        if (DefaultSyntaxKit.getTheme() != null) {
+            themes.setSelectedItem(DefaultSyntaxKit.getTheme());
+        }
         themes.addActionListener(e -> {
             String name = themes.getSelectedIndex() <= 0 ? null : (String) themes.getSelectedItem();
             DefaultSyntaxKit.setTheme(name);             // open editors repaint at once
@@ -183,28 +229,42 @@ public final class WorkspaceDemo {
             if (wantDark != null && wantDark != dark.isSelected()) {
                 dark.doClick();                          // a dark theme only shows on a dark editor
             }
+            if (settings != null) settings.putAll(Map.of("theme", name == null ? "" : name,
+                    "dark", Boolean.toString(dark.isSelected())));
         });
+        boolean initialDark = Boolean.TRUE.equals(DefaultSyntaxKit.isDarkTheme(DefaultSyntaxKit.getTheme()));
+        if (settings != null) initialDark = settings.getBoolean("dark", initialDark);
+        if (initialDark) {
+            dark.setSelected(true);
+            setLookAndFeel(true);
+            SwingUtilities.updateComponentTreeUI(frame);
+            SwingUtilities.updateComponentTreeUI(ws.getTreeMenu());
+            ws.setDark(true);
+        }
         wrap.addActionListener(e -> {
             defaults.wrap = wrap.isSelected();
+            if (settings != null) settings.put("wrap", defaults.wrap);
             for (Path file : ws.getOpenFiles()) {
                 DefaultSyntaxKit.setWordWrap(ws.getEditor(file), defaults.wrap);
             }
         });
         rainbow.addActionListener(e -> {
             defaults.rainbow = rainbow.isSelected();
+            if (settings != null) settings.put("rainbow", defaults.rainbow);
             for (Path file : ws.getOpenFiles()) {
                 DefaultSyntaxKit.setRainbowBrackets(ws.getEditor(file), defaults.rainbow);
             }
         });
         tabs.addActionListener(e -> {
             defaults.tabs = tabs.isSelected();
+            if (settings != null) settings.put("tabs", defaults.tabs);
             for (Path file : ws.getOpenFiles()) {
                 ActionUtils.setUseTabs(ws.getEditor(file), defaults.tabs);
             }
         });
         JToolBar tools = new JToolBar();
         tools.setFloatable(false);
-        JButton openButton = button("Open", "Open folder", null, e -> chooseFolder(ws, frame));
+        JButton openButton = button("Open", "Open folder", null, e -> chooseFolder(ws, frame, session));
         openButton.setIcon(ToolIcons.folder());
         tools.add(openButton);
         tools.add(button("Save", null, ws.getSaveAction(), null));
@@ -231,11 +291,21 @@ public final class WorkspaceDemo {
         JMenuBar bar = new JMenuBar();
         JMenu file = new JMenu("File");
         JMenuItem openFolder = new JMenuItem("Open Folder...");
-        openFolder.addActionListener(e -> chooseFolder(ws, frame));
+        openFolder.addActionListener(e -> chooseFolder(ws, frame, session));
         javax.swing.JCheckBoxMenuItem trim = new javax.swing.JCheckBoxMenuItem("Trim trailing whitespace on save");
-        trim.addActionListener(e -> ws.setTrimOnSave(trim.isSelected()));
+        if (settings != null) trim.setSelected(settings.getBoolean("workspace.trim", false));
+        ws.setTrimOnSave(trim.isSelected());
+        trim.addActionListener(e -> {
+            ws.setTrimOnSave(trim.isSelected());
+            if (settings != null) settings.put("workspace.trim", trim.isSelected());
+        });
         javax.swing.JCheckBoxMenuItem newline = new javax.swing.JCheckBoxMenuItem("Final newline on save");
-        newline.addActionListener(e -> ws.setFinalNewlineOnSave(newline.isSelected()));
+        if (settings != null) newline.setSelected(settings.getBoolean("workspace.newline", false));
+        ws.setFinalNewlineOnSave(newline.isSelected());
+        newline.addActionListener(e -> {
+            ws.setFinalNewlineOnSave(newline.isSelected());
+            if (settings != null) settings.put("workspace.newline", newline.isSelected());
+        });
         JMenuItem refresh = new JMenuItem("Refresh");
         refresh.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0));
         refresh.addActionListener(e -> ws.refresh());
@@ -265,9 +335,10 @@ public final class WorkspaceDemo {
         help.add(editorKeys);
         bar.add(help);
         frame.setJMenuBar(bar);
-        frame.add(ws);
         frame.setSize(1100, 750);
         frame.setLocationByPlatform(true);
+        if (settings != null) DemoWindowState.install(frame, settings);
+        if (session != null) session.restore();
         return frame;
     }
 
@@ -311,6 +382,7 @@ public final class WorkspaceDemo {
         private final String actionName;
         private final String componentName;
         private final JToggleButton button;
+        private Boolean defaultSelected;
         private final PropertyChangeListener selectedChanged = e -> {
             if (Action.SELECTED_KEY.equals(e.getPropertyName())) {
                 updateSelection();
@@ -320,18 +392,32 @@ public final class WorkspaceDemo {
         private Action action;
 
         private EditorComponentToggle(Workspace workspace, String name, Icon icon, String description,
-                String actionName, String componentName) {
+                String actionName, String componentName, DemoSettings settings) {
             this.description = description;
             this.actionName = actionName;
             this.componentName = componentName;
+            if (settings != null && settings.get("component." + componentName) != null) {
+                defaultSelected = settings.getBoolean("component." + componentName, false);
+            }
             button = toggle(name, icon, description);
             button.setEnabled(false);
             button.addActionListener(e -> {
                 if (action != null && editor == workspace.getSelectedEditor()) {
                     action.actionPerformed(new java.awt.event.ActionEvent(editor, 0, actionName));
                     updateSelection();
+                    if (settings != null) {
+                        defaultSelected = button.isSelected();
+                        settings.put("component." + componentName, defaultSelected);
+                    }
                 }
             });
+        }
+
+        private void applyDefault(JEditorPane target) {
+            if (defaultSelected != null && target.getEditorKit() instanceof DefaultSyntaxKit kit
+                    && kit.isComponentInstalled(target, componentName) != defaultSelected) {
+                kit.toggleComponent(target, componentName);
+            }
         }
 
         private void bind(JEditorPane selected) {
@@ -370,11 +456,16 @@ public final class WorkspaceDemo {
         }
     }
 
-    private static void chooseFolder(Workspace ws, JFrame frame) {
+    private static void chooseFolder(Workspace ws, JFrame frame, WorkspaceSession session) {
         JFileChooser fc = new JFileChooser(ws.getRoot().toFile());
         fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         if (fc.showOpenDialog(frame) == JFileChooser.APPROVE_OPTION) {
-            ws.setRoot(fc.getSelectedFile().toPath());
+            Path folder = fc.getSelectedFile().toPath();
+            if (session == null) {
+                ws.setRoot(folder);
+            } else if (!session.switchTo(folder)) {
+                return;
+            }
             frame.setTitle("Workspace: " + ws.getRoot());
         }
     }
@@ -420,8 +511,8 @@ public final class WorkspaceDemo {
     }
 
     private static final class EditorOptions {
-        private boolean wrap;
-        private boolean rainbow;
+        private boolean wrap = DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class).getBoolean("WordWrap", false);
+        private boolean rainbow = DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class).getBoolean("RainbowBrackets", false);
         private boolean tabs;
     }
 }

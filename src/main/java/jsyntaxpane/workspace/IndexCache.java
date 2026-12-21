@@ -34,9 +34,13 @@ final class IndexCache {
 
     /** The cache file for a root inside the folder. */
     static Path fileFor(Path dir, Path root) {
+        return dir.resolve(rootKey(root) + ".idx");
+    }
+
+    static String rootKey(Path root) {
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(root.toString().getBytes(StandardCharsets.UTF_8));
-            return dir.resolve(HexFormat.of().formatHex(hash, 0, 8) + ".idx");
+            return HexFormat.of().formatHex(hash, 0, 8);
         } catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException(ex);
         }

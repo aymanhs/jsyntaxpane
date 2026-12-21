@@ -153,7 +153,7 @@ public class StickyScrollPanel extends JComponent {
 
     /** Works out which entries to show for the top of the view. */
     public void update() {
-        if (viewport == null && target.getParent() instanceof JViewport v) {
+        if (viewport == null && target.getParent() instanceof JViewport) {
             bind();
             return;
         }

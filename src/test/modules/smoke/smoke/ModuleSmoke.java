@@ -2,6 +2,8 @@ package smoke;
 
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import javax.swing.Action;
 import javax.swing.JEditorPane;
 import javax.swing.JScrollPane;
@@ -27,6 +29,16 @@ public class ModuleSmoke {
                 || ResourceBundle.getBundle("jsyntaxpane.Bundle", Locale.ENGLISH,
                         DefaultSyntaxKit.class.getModule()).getString("SyntaxTester.title").isEmpty()) {
             throw new AssertionError("Reflective access or resource bundles are unavailable");
+        }
+        Path config = Files.createTempDirectory("jsyntaxpane-module-config");
+        try {
+            DefaultSyntaxKit.initKit(config);
+            if (!Files.readString(config.resolve("config.properties")).contains("# Components = ")) {
+                throw new AssertionError("Modular configuration template is unavailable");
+            }
+        } finally {
+            Files.deleteIfExists(config.resolve("config.properties"));
+            Files.delete(config);
         }
         SwingUtilities.invokeAndWait(() -> {
             DefaultSyntaxKit.initKit();

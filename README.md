@@ -57,7 +57,8 @@ themes/<name>.properties  token colours
 grammars/<name>.syntax    a new language, or a replacement for a bundled one
 ```
 
-Your files override the defaults. See [docs/CONFIG-FOLDER.md](docs/CONFIG-FOLDER.md).
+The folder and a commented settings template are created if missing; existing files are never overwritten.
+Your settings override the defaults. The demos share `~/.jsyntaxpane`. See [docs/CONFIG-FOLDER.md](docs/CONFIG-FOLDER.md).
 
 ## What you get
 

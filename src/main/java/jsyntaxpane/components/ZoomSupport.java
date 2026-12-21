@@ -36,6 +36,8 @@ import jsyntaxpane.util.Configuration;
  * (6) and {@code Zoom.MaxSize} (72), in points.
  */
 public final class ZoomSupport implements MouseWheelListener {
+    /** Fired when a zoom action changes the editor's font size. */
+    public static final String PROPERTY_ZOOM = "jsyntaxpane.zoom";
     private final JEditorPane pane;
     private final int minSize;
     private final int maxSize;
@@ -90,6 +92,7 @@ public final class ZoomSupport implements MouseWheelListener {
         float size = direction == 0 ? baseSize : Math.max(minSize, Math.min(maxSize, step(font.getSize2D(), direction)));
         if (size != font.getSize2D()) {
             pane.setFont(font.deriveFont(size));
+            pane.firePropertyChange(PROPERTY_ZOOM, font.getSize2D(), size);
         }
     }
 

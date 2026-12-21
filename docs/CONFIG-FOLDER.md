@@ -13,8 +13,25 @@ myconfig/
   grammars/<name>.syntax    complete language: type, files, comment, completions, abbreviations, actions, popup
 ```
 
-Every part is optional. A missing or empty folder is not an error (it is reported as a problem only if the
-path was given and does not exist). `initKit()` without an argument is unchanged.
+Every part is optional. `initKit(Path)` creates the folder and a commented `config.properties` template if
+they are missing. Uncomment settings to override the bundled defaults; for a multi-line setting, uncomment
+all of its lines. Existing files are never overwritten. If creation fails, initialization continues and logs
+a warning; readable configuration is still loaded. `initKit()` without an argument is unchanged.
+
+The `SyntaxTester` and `WorkspaceDemo` applications both use `~/.jsyntaxpane` as their config folder.
+They save their theme, dark mode and other toolbar preferences in `demo-state.properties`, separately
+from the hand-edited configuration. Common preferences are shared; workspace editor settings are
+defaults for newly opened files, while per-file changes remain local to the current session. Save-cleanup
+options and the tester's selected language are specific to their respective demos. Saved demo preferences
+take precedence over the corresponding `config.properties` defaults when a demo starts. The demos also share
+the window size, maximized state and editor zoom; the zoom is a default for newly opened editors and Ctrl+0
+still resets an editor to its configured font size.
+
+`WorkspaceDemo` also saves the open tabs, selected file, caret positions and expanded folders separately for
+each workspace under `~/.jsyntaxpane/workspaces/`. Reopen a folder to restore its state; missing files are skipped
+and logged, and caret positions are clamped if files have become shorter.
+Switching folders closes the current tabs first, prompting for unsaved changes. Unsaved file contents
+are not stored in the workspace session.
 
 ## Precedence
 
@@ -60,7 +77,7 @@ What is skipped on error, so the app always starts:
 
 | Problem | Result |
 |---|---|
-| folder missing or not a directory | ignored, one ERROR |
+| folder or template cannot be created | initialization continues; logged at WARNING |
 | `config.properties` unreadable | whole file ignored |
 | bad line in `config.properties` (no `=`) | that line ignored |
 | unknown `Theme` | no theme applied, one ERROR listing available names |

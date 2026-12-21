@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Properties;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import jsyntaxpane.Problem.Severity;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -33,19 +37,54 @@ class ConfigFolderTest {
 	}
 
 	@Test
-	void emptyFolderIsFine() {
-		assertEquals(List.of(), DefaultSyntaxKit.initKit(dir));
+	void missingFolderGetsCommentedTemplate() throws Exception {
+		Path folder = dir.resolve("nested/config");
+		assertEquals(List.of(), DefaultSyntaxKit.initKit(folder));
 		assertEquals(List.of(), DefaultSyntaxKit.getConfigProblems());
+		Path file = folder.resolve("config.properties");
+		String template = Files.readString(file);
+		assertTrue(template.contains("# Theme = monokai"));
+		assertTrue(template.contains("# Components = "));
+		Properties properties = new Properties();
+		try (var reader = Files.newBufferedReader(file)) {
+			properties.load(reader);
+		}
+		assertTrue(properties.isEmpty(), "the template must not override bundled defaults");
+		assertEquals(List.of(), DefaultSyntaxKit.initKit(folder));
+		assertEquals(template, Files.readString(file));
 	}
 
 	@Test
-	void missingFolderIsOneError() {
-		Path gone = dir.resolve("nope");
-		List<Problem> problems = DefaultSyntaxKit.initKit(gone);
-		assertEquals(1, problems.size());
-		assertEquals(Severity.ERROR, problems.get(0).severity());
-		assertEquals(gone, problems.get(0).file());
-		assertSame(problems, DefaultSyntaxKit.getConfigProblems());
+	void templateCreationFailureIsLoggedButDoesNotPreventInitialization() throws Exception {
+		Path parent = Files.writeString(dir.resolve("not-a-directory"), "unchanged");
+		Logger logger = Logger.getLogger(DefaultSyntaxKit.class.getName());
+		List<LogRecord> records = new java.util.ArrayList<>();
+		Handler handler = new Handler() {
+			@Override public void publish(LogRecord record) { records.add(record); }
+			@Override public void flush() {}
+			@Override public void close() {}
+		};
+		logger.addHandler(handler);
+		try {
+			assertEquals(List.of(), DefaultSyntaxKit.initKit(parent.resolve("config")));
+			assertTrue(records.stream().anyMatch(r -> r.getMessage().contains("Cannot create configuration template")));
+			assertEquals("unchanged", Files.readString(parent));
+		} finally {
+			logger.removeHandler(handler);
+		}
+	}
+
+	@Test
+	void generatedTemplateCanBeEditedAndIsNeverOverwritten() throws Exception {
+		DefaultSyntaxKit.initKit(dir);
+		Path file = dir.resolve("config.properties");
+		String edited = Files.readString(file).replace("# Theme = monokai", "Theme = solarized-light")
+			.replace("# RightMarginColumn = 100", "RightMarginColumn = 100");
+		Files.writeString(file, edited);
+		assertEquals(List.of(), DefaultSyntaxKit.initKit(dir));
+		assertEquals(edited, Files.readString(file));
+		assertEquals("solarized-light", DefaultSyntaxKit.getTheme());
+		assertEquals("100", DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class).getString("RightMarginColumn"));
 	}
 
 	@Test

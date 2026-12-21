@@ -158,6 +158,10 @@ a results list for Find in Files. Content type comes from the file name (`Conten
 `ContentTypes.register("Jenkinsfile", "text/groovy")`). Files are read as UTF-8; the BOM and the line ending (LF/CRLF/CR)
 are kept when saving. Binary files, non-UTF-8 files and files over 5 MB (`setMaxFileSize`) are refused with an
 `IOException` message. Try it: `java -cp jsyntaxpane.jar jsyntaxpane.workspace.WorkspaceDemo [folder]`.
+The demo remembers open tabs, the selected file, caret positions and expanded folders per folder in `~/.jsyntaxpane/workspaces/`;
+switching folders prompts about unsaved files before restoring the other folder's tabs.
+Both demos share their window size and editor zoom; Ctrl+0 resets zoom to the configured font size.
+Its compact tabs hide file extensions when names remain unambiguous; hover over a tab for the full path.
 
 | Keys | |
 | --- | --- |

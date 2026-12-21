@@ -21,10 +21,13 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Objects;
 import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
@@ -751,7 +754,8 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 
 	/**
 	 * Like {@link #initKit()}, then applies the configuration folder {@code dir}: its {@code config.properties}
-	 * overrides the bundled defaults. See docs/CONFIG-FOLDER.md. Call it before creating editors.
+	 * overrides the bundled defaults. Creates the folder and a commented configuration template if
+	 * missing, when possible. See docs/CONFIG-FOLDER.md. Call it before creating editors.
 	 * <p>
 	 * Never throws for a bad user file and never prints: the problems are returned (and kept for
 	 * {@link #getConfigProblems()}, and logged at WARNING), and the bad item is skipped.
@@ -762,9 +766,8 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		Objects.requireNonNull(dir, "dir");
 		CONFIG_FOLDER = dir.toAbsolutePath().normalize();
 		List<Problem> problems = new ArrayList<>();
-		if (!Files.isDirectory(dir)) {
-			problems.add(new Problem(dir, 0, "configuration folder not found, ignored", Problem.Severity.ERROR));
-		} else {
+		createConfigTemplate(dir);
+		if (Files.isDirectory(dir)) {
 			loadUserConfig(dir.resolve("config.properties"), problems);
 			loadUserGrammars(dir.resolve("grammars"), problems);
 			Themes.loadFolder(dir.resolve("themes"), problems);
@@ -782,6 +785,46 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		problems.forEach(p -> LOG.log(Level.WARNING, "{0}: {1}", new Object[]{p.severity(), p}));
 		CONFIG_PROBLEMS = List.copyOf(problems);
 		return CONFIG_PROBLEMS;
+	}
+
+	private static void createConfigTemplate(Path dir) {
+		Path file = dir.resolve("config.properties");
+		try {
+			Files.createDirectories(dir);
+			if (Files.exists(file)) {
+				if (!Files.isRegularFile(file)) {
+					LOG.log(Level.WARNING, "Cannot create configuration template: {0} is not a regular file", file);
+				}
+				return;
+			}
+			String resource = "/META-INF/services/jsyntaxpane/defaultsyntaxkit/config.properties";
+			String defaults;
+			try (InputStream in = DefaultSyntaxKit.class.getResourceAsStream(resource)) {
+				if (in == null) {
+					throw new IOException("bundled configuration not found: " + resource);
+				}
+				defaults = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+			}
+			StringBuilder template = new StringBuilder(
+				"# Uncomment settings to override the bundled defaults.\n"
+				+ "# For multi-line settings, uncomment every line of the value.\n"
+				+ "# Theme = monokai\n"
+				+ "# DefaultFont = Monospaced-PLAIN-13\n\n");
+			defaults.lines().forEach(line -> {
+				String trimmed = line.stripLeading();
+				if (!trimmed.isEmpty() && !trimmed.startsWith("#") && !trimmed.startsWith("!")) {
+					template.append("# ");
+				}
+				template.append(line).append('\n');
+			});
+			Files.writeString(file, template, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+		} catch (FileAlreadyExistsException ex) {
+			if (!Files.isDirectory(dir)) {
+				LOG.log(Level.WARNING, "Cannot create configuration folder " + dir, ex);
+			}
+		} catch (IOException | SecurityException ex) {
+			LOG.log(Level.WARNING, "Cannot create configuration template " + file, ex);
+		}
 	}
 
 	/** Bundled grammar names, from the index. */
