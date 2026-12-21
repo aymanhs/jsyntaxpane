@@ -44,8 +44,9 @@ import jsyntaxpane.outline.Symbols;
  * outline built exactly as an editor would, without a document.
  *
  * <p>Only files of a language whose grammar has an outline are indexed. The index is built in the background
- * ({@link #start()}) and can be queried while it builds. Keep it fresh with {@link #refresh(Path)} (a file was
- * saved) and {@link #rescan()} (files may have changed); a query also checks the files it returns.
+ * ({@link #start()}) and can be queried while it builds. It then watches the folders and indexes changed files
+ * again by itself ({@link Options#watch()}); {@link #refresh(Path)} (a file was saved) and {@link #rescan()} do it
+ * on demand, and a query also checks the files it returns.
  *
  * <p>Timings and counts are logged by the logger named after this class: INFO for the start and end of an
  * indexing run (walk, read and lex times, files, symbols, skipped files) and a progress line every few seconds of
@@ -63,17 +64,23 @@ public final class WorkspaceIndex implements AutoCloseable {
      * @param maxFileSize  larger files are not indexed
      * @param maxFiles     the walk stops after this many files (a warning is logged)
      * @param threads      files read and lexed at the same time
+     * @param watch        watch the folders for changes and keep the index fresh by itself (see {@link #start()})
      */
-    public record Options(Set<String> ignored, long maxFileSize, int maxFiles, int threads) {
+    public record Options(Set<String> ignored, long maxFileSize, int maxFiles, int threads, boolean watch) {
         public Options {
             ignored = Set.copyOf(ignored);
             threads = Math.max(1, threads);
         }
 
+        /** With watching on. */
+        public Options(Set<String> ignored, long maxFileSize, int maxFiles, int threads) {
+            this(ignored, maxFileSize, maxFiles, threads, true);
+        }
+
         public static Options defaults() {
             return new Options(Set.of(".git", ".svn", ".hg", "node_modules", "__pycache__", ".idea", ".vscode",
                     ".DS_Store", "target"), 5L * 1024 * 1024, 200_000,
-                    Math.min(4, Runtime.getRuntime().availableProcessors() - 1));
+                    Math.min(4, Runtime.getRuntime().availableProcessors() - 1), true);
         }
     }
 
@@ -104,6 +111,16 @@ public final class WorkspaceIndex implements AutoCloseable {
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final ExecutorService coordinator = Executors.newSingleThreadExecutor(daemon("jsyntaxpane-index"));
     private final ExecutorService workers;
+    private static final int MAX_WATCHED_FOLDERS = 8000;
+    private static final long WATCH_QUIET_MILLIS = 400;
+    private final java.util.concurrent.ScheduledExecutorService debounce =
+            Executors.newSingleThreadScheduledExecutor(daemon("jsyntaxpane-index-watch-timer"));
+    private final Set<Path> changed = ConcurrentHashMap.newKeySet();
+    private final Map<java.nio.file.WatchKey, Path> watched = new ConcurrentHashMap<>();
+    private volatile boolean overflow;
+    private java.nio.file.WatchService watcher;
+    private java.util.concurrent.ScheduledFuture<?> flushTask;
+    private boolean watchWarned;
     private final ThreadLocal<Map<String, Lexer>> lexers = ThreadLocal.withInitial(HashMap::new);
     private final AtomicInteger total = new AtomicInteger();
     private final AtomicInteger done = new AtomicInteger();
@@ -269,6 +286,7 @@ public final class WorkspaceIndex implements AutoCloseable {
             return;
         }
 
+        syncWatches(walk.dirs);
         long wall = System.nanoTime() - t0;
         int fileCount;
         int symbolCount;
@@ -423,10 +441,161 @@ public final class WorkspaceIndex implements AutoCloseable {
         return starts;
     }
 
+    // ---- watching
+
+    /** Watches the folders of the walk that are not watched yet; stops watching what is gone. */
+    private void syncWatches(List<Path> dirs) {
+        if (!options.watch() || closed) {
+            return;
+        }
+        try {
+            if (watcher == null) {
+                watcher = root.getFileSystem().newWatchService();
+                Thread t = new Thread(this::watchLoop, "jsyntaxpane-index-watch");
+                t.setDaemon(true);
+                t.start();
+            }
+            Set<Path> have = new java.util.HashSet<>(watched.values());
+            int added = 0;
+            for (Path dir : dirs) {
+                if (have.contains(dir)) {
+                    continue;
+                }
+                if (watched.size() >= MAX_WATCHED_FOLDERS) {
+                    if (!watchWarned) {
+                        watchWarned = true;
+                        LOG.log(Level.WARNING, "{0}: more than {1} folders, not watching the rest; changes there "
+                                + "are found when a file is saved, a query returns it or the window gets the focus",
+                                new Object[]{root, MAX_WATCHED_FOLDERS});
+                    }
+                    break;
+                }
+                try {
+                    watched.put(dir.register(watcher, java.nio.file.StandardWatchEventKinds.ENTRY_CREATE,
+                            java.nio.file.StandardWatchEventKinds.ENTRY_DELETE,
+                            java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY), dir);
+                    added++;
+                } catch (IOException | RuntimeException ex) {
+                    LOG.log(Level.FINE, "Cannot watch {0}: {1}", new Object[]{dir, ex});
+                }
+            }
+            if (added > 0) {
+                LOG.log(Level.FINE, "Watching {0} folders of {1}", new Object[]{watched.size(), root});
+            }
+        } catch (IOException | UnsupportedOperationException | java.nio.file.ClosedWatchServiceException ex) {
+            LOG.log(Level.WARNING, "Cannot watch " + root + " for changes: " + ex, ex);
+        }
+    }
+
+    private void watchLoop() {
+        java.nio.file.WatchService service = watcher;
+        while (!closed) {
+            java.nio.file.WatchKey key;
+            try {
+                key = service.take();
+            } catch (InterruptedException | java.nio.file.ClosedWatchServiceException ex) {
+                return;
+            }
+            Path dir = watched.get(key);
+            for (java.nio.file.WatchEvent<?> event : key.pollEvents()) {
+                if (event.kind() == java.nio.file.StandardWatchEventKinds.OVERFLOW) {
+                    overflow = true;
+                } else if (dir != null && event.context() instanceof Path name) {
+                    Path path = dir.resolve(name);
+                    if (!ignoredPath(path)) {
+                        changed.add(path);
+                    }
+                }
+            }
+            if (!key.reset()) {
+                watched.remove(key);
+            }
+            scheduleFlush();
+        }
+    }
+
+    private boolean ignoredPath(Path p) {
+        if (!p.startsWith(root)) {
+            return true;
+        }
+        for (Path part : root.relativize(p)) {
+            if (options.ignored().contains(part.toString())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private synchronized void scheduleFlush() {
+        if (closed) {
+            return;
+        }
+        if (flushTask != null) {
+            flushTask.cancel(false);
+        }
+        flushTask = debounce.schedule(() -> coordinator.execute(this::flushChanges), WATCH_QUIET_MILLIS,
+                TimeUnit.MILLISECONDS);
+    }
+
+    /** Applies what the watcher saw, once things were quiet: files singly, anything structural by a rescan. */
+    private void flushChanges() {
+        if (closed) {
+            return;
+        }
+        List<Path> paths = new ArrayList<>(changed);
+        changed.removeAll(paths);
+        boolean rescan = overflow;
+        overflow = false;
+        long t0 = System.nanoTime();
+        int refreshed = 0;
+        for (Path p : paths) {
+            if (Files.isDirectory(p)) {
+                rescan = true; // a new folder: its files and its watch
+            } else if (Files.exists(p)) {
+                if (isNewer(p) && refresh(p)) {
+                    refreshed++;
+                }
+            } else if (isIndexed(p)) {
+                refresh(p); // a deleted file
+                refreshed++;
+            } else {
+                rescan = true; // gone, and not a file we knew: maybe a whole folder
+            }
+        }
+        if (rescan) {
+            try {
+                build(false, generation);
+            } catch (RuntimeException ex) {
+                LOG.log(Level.WARNING, "Indexing " + root + " failed", ex);
+            } finally {
+                running = false;
+                fire();
+            }
+        } else if (refreshed > 0) {
+            LOG.log(Level.FINE, "Watch: {0} changed file(s) of {1} indexed again in {2} ms",
+                    new Object[]{refreshed, root, ms(System.nanoTime() - t0)});
+        }
+    }
+
+    private boolean isIndexed(Path file) {
+        lock.readLock().lock();
+        try {
+            return files.containsKey(file);
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    /** True if the file is not indexed or changed since (the watcher also reports our own reads and saves). */
+    private boolean isNewer(Path file) {
+        return !isIndexed(file) || stale(file);
+    }
+
     // ---- the folder
 
     private static final class Walk {
         final List<Found> found = new ArrayList<>();
+        final List<Path> dirs = new ArrayList<>();
         int seen;
         boolean capped;
     }
@@ -439,8 +608,11 @@ public final class WorkspaceIndex implements AutoCloseable {
                         @Override
                         public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
                             Path name = dir.getFileName();
-                            return !dir.equals(root) && name != null && options.ignored().contains(name.toString())
-                                    ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+                            if (!dir.equals(root) && name != null && options.ignored().contains(name.toString())) {
+                                return FileVisitResult.SKIP_SUBTREE;
+                            }
+                            w.dirs.add(dir);
+                            return FileVisitResult.CONTINUE;
                         }
 
                         @Override
@@ -893,6 +1065,14 @@ public final class WorkspaceIndex implements AutoCloseable {
     public void close() {
         closed = true;
         generation++;
+        debounce.shutdownNow();
+        try {
+            if (watcher != null) {
+                watcher.close();
+            }
+        } catch (IOException ex) {
+            LOG.log(Level.FINE, "Cannot close the watcher: {0}", ex);
+        }
         coordinator.shutdownNow();
         workers.shutdownNow();
     }

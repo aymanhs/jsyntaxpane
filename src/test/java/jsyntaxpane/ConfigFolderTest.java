@@ -17,6 +17,7 @@ class ConfigFolderTest {
 	@AfterEach
 	void restore() {
 		DefaultSyntaxKit.setTheme(null);
+		Themes.loadFolder(dir.resolve("no-such-folder"), new java.util.ArrayList<>()); // forget the folder's themes
 		DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class).remove("ConfigFolderTest.key");
 		DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class).remove("RightMarginColumn");
 		DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class).remove("Theme");

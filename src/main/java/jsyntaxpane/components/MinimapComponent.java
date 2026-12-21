@@ -115,6 +115,11 @@ public class MinimapComponent implements SyntaxComponent {
         private final PropertyChangeListener propListener;
         private final ChangeListener viewListener;
         private final AdjustmentListener barListener;
+        private final Runnable themeListener = () -> {
+            styles = null;
+            image = null;
+            repaint();
+        };
         private SyntaxDocument watched;
         private BufferedImage image;
         private boolean imageDark;
@@ -169,6 +174,7 @@ public class MinimapComponent implements SyntaxComponent {
             vp.addChangeListener(viewListener);
             scroll.getVerticalScrollBar().addAdjustmentListener(barListener);
             watch();
+            SyntaxStyles.addChangeListener(themeListener);
             MouseAdapter mouse = new MouseAdapter() {
                 @Override
                 public void mousePressed(MouseEvent e) {
@@ -186,6 +192,7 @@ public class MinimapComponent implements SyntaxComponent {
 
         void dispose() {
             rebuild.stop();
+            SyntaxStyles.removeChangeListener(themeListener);
             editor.removePropertyChangeListener(propListener);
             scroll.getViewport().removeChangeListener(viewListener);
             scroll.getVerticalScrollBar().removeAdjustmentListener(barListener);

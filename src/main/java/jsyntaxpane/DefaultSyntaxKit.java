@@ -123,6 +123,18 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	private static Map<Class<? extends DefaultSyntaxKit>, Configuration> CONFIGS;
 	private static final Map<String, Configuration> SYNTAX_CONFIGS = new HashMap<String, Configuration>();
 	private static final Set<String> COMPLETIONS_REGISTERED = new HashSet<String>();
+	/** The editors a kit is installed on, so that a new theme can repaint them. */
+	private static final Set<JEditorPane> EDITORS = java.util.Collections.newSetFromMap(new WeakHashMap<>());
+
+	static {
+		SyntaxStyles.addChangeListener(() -> {
+			List<JEditorPane> editors;
+			synchronized (EDITORS) {
+				editors = new ArrayList<>(EDITORS);
+			}
+			editors.forEach(JEditorPane::repaint);
+		});
+	}
 
     private static final String PLATFORM_KEY;
 
@@ -481,6 +493,9 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 	@Override
 	public void install(JEditorPane editorPane) {
 		super.install(editorPane);
+		synchronized (EDITORS) {
+			EDITORS.add(editorPane);
+		}
 		// get our font
 		String fontName = getProperty("DefaultFont");
 		Font font = DEFAULT_FONT;
@@ -857,13 +872,22 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 
 	/**
 	 * Applies a colour theme (bundled, or from the {@code themes} folder given to {@link #initKit(Path)}), or none
-	 * for {@code null}. It replaces the token colours of the default configuration, so it affects editors created
-	 * afterwards; keys a kit defines itself still win.
+	 * for {@code null}. It replaces the token colours of the default configuration; open editors repaint with the
+	 * new colours at once (the dark or light palette still follows each editor's background, so a dark theme shows
+	 * on a dark editor, see {@link #isDarkTheme}). Keys a kit defines itself still win.
 	 *
 	 * @throws IllegalArgumentException if there is no such theme
 	 */
 	public static void setTheme(String name) {
 		Themes.apply(name, getConfig(DefaultSyntaxKit.class));
+	}
+
+	/**
+	 * Whether a theme is meant for dark editors (true), light ones (false), or both or unknown (null): a theme
+	 * with only {@code DarkStyle.*} keys has no effect on a light editor, and the other way round.
+	 */
+	public static Boolean isDarkTheme(String name) {
+		return Themes.isDark(name);
 	}
 
 	/** The name of the applied theme, or null. */

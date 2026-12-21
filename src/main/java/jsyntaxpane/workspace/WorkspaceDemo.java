@@ -171,6 +171,15 @@ public final class WorkspaceDemo {
             SwingUtilities.updateComponentTreeUI(ws.getTreeMenu());
             ws.setDark(dark.isSelected());
         });
+        javax.swing.JComboBox<String> themes = themeBox();
+        themes.addActionListener(e -> {
+            String name = themes.getSelectedIndex() <= 0 ? null : (String) themes.getSelectedItem();
+            DefaultSyntaxKit.setTheme(name);             // open editors repaint at once
+            Boolean wantDark = DefaultSyntaxKit.isDarkTheme(name);
+            if (wantDark != null && wantDark != dark.isSelected()) {
+                dark.doClick();                          // a dark theme only shows on a dark editor
+            }
+        });
         wrap.addActionListener(e -> {
             defaults.wrap = wrap.isSelected();
             for (Path file : ws.getOpenFiles()) {
@@ -202,6 +211,7 @@ public final class WorkspaceDemo {
         tools.add(button("Find in Files", null, ws.getFindInFilesAction(), null));
         tools.addSeparator();
         tools.add(dark);
+        tools.add(themes);
         tools.add(wrap);
         tools.add(rainbow);
         tools.add(tabs);
@@ -362,6 +372,18 @@ public final class WorkspaceDemo {
             ws.setRoot(fc.getSelectedFile().toPath());
             frame.setTitle("Workspace: " + ws.getRoot());
         }
+    }
+
+    /** "Default" and the available themes; the tooltip says what choosing one does. */
+    private static javax.swing.JComboBox<String> themeBox() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        names.add("Default");
+        names.addAll(DefaultSyntaxKit.getThemes());
+        javax.swing.JComboBox<String> box = new javax.swing.JComboBox<>(names.toArray(new String[0]));
+        box.setToolTipText("Token colors; a dark theme switches to dark mode, a light one to light");
+        box.setFocusable(false);
+        box.setMaximumSize(box.getPreferredSize());
+        return box;
     }
 
     private static JToggleButton toggle(String text, Icon icon, String tip) {

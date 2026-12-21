@@ -110,6 +110,22 @@ public class SyntaxTester extends javax.swing.JFrame {
 				setDarkMode(darkToggle.isSelected());
 			}
 		});
+		java.util.List<String> themeNames = new java.util.ArrayList<>();
+		themeNames.add("Default");
+		themeNames.addAll(DefaultSyntaxKit.getThemes());
+		themeBox = new javax.swing.JComboBox<>(themeNames.toArray(new String[0]));
+		themeBox.setToolTipText("Token colors; a dark theme switches to the dark background, a light one to light");
+		themeBox.setFocusable(false);
+		themeBox.setMaximumSize(themeBox.getPreferredSize());
+		themeBox.addActionListener(e -> {
+			String name = themeBox.getSelectedIndex() <= 0 ? null : (String) themeBox.getSelectedItem();
+			DefaultSyntaxKit.setTheme(name);   // open editors repaint at once
+			Boolean wantDark = DefaultSyntaxKit.isDarkTheme(name);
+			if (wantDark != null && wantDark != darkToggle.isSelected()) {
+				darkToggle.setSelected(wantDark);
+				setDarkMode(wantDark);
+			}
+		});
 		keysButton = new JButton(ToolIcons.keys());
 		keysButton.setFocusable(false);
 		keysButton.addActionListener(e -> {
@@ -432,6 +448,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 			}
 			jToolBar1.add(jButtonLoadFile);
 			jToolBar1.add(darkToggle);
+			jToolBar1.add(themeBox);
 			jToolBar1.add(useTabsToggle);
 			jToolBar1.add(wrapToggle);
 			jToolBar1.add(rainbowToggle);
@@ -544,6 +561,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 
   // Variables declaration - do not modify//GEN-BEGIN:variables
   private javax.swing.JToggleButton darkToggle;
+  private javax.swing.JComboBox<String> themeBox;
   private javax.swing.JButton jButtonLoadFile;
   private javax.swing.JComboBox<String> jCmbLangs;
   private javax.swing.JEditorPane jEdtTest;

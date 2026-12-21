@@ -1,3 +1,8 @@
+Version 3.3.0
+    * The workspace index watches the folders and keeps itself fresh: created, changed and deleted files are indexed again 0.4 s after the changes stop, new and removed folders trigger a rescan, ignored folders are not watched, at most 8,000 folders are watched (a warning is logged beyond that). WorkspaceIndex.Options gets a watch flag (the old constructor keeps watching on). Focus, F5, save and query refreshes stay as a safety net.
+    * Themes apply to open editors at once: DefaultSyntaxKit.setTheme repaints them and the minimap (SyntaxStyles.version() and addChangeListener are the hooks for views that cache styles). DefaultSyntaxKit.isDarkTheme(name) says if a theme is for dark or light editors. SyntaxTester and WorkspaceDemo get a theme box in the toolbar; a dark theme switches to dark mode, a light one to light.
+    * Remove TODO.md.
+
 Version 3.2.0
     * Config folder: DefaultSyntaxKit.initKit(Path) loads config.properties, themes/<name>.properties and grammars/<name>.syntax from a folder of your own, all overriding the bundled defaults (docs/CONFIG-FOLDER.md). It never throws and never prints: it returns a List<Problem> (file, line, message, severity) for the application to show, also available from getConfigProblems(); a grammar that fails is skipped and a bundled one of the same name stays. Problem.throwIfAny gives a strict mode.
     * Themes: monokai and solarized-light are bundled (moved from docs/themes into the jar); DefaultSyntaxKit.setTheme(name), getTheme(), getThemes(), and a Theme key in config.properties. Bundled and folder themes replace the token colours of editors created afterwards.

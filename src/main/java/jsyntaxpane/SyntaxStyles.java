@@ -100,6 +100,37 @@ public class SyntaxStyles {
 
     private SyntaxStyles() {}
 
+    private static volatile int version;
+    private static final java.util.List<Runnable> LISTENERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /**
+     * Changes whenever the token colours of the configuration were replaced (a theme was applied). A view that
+     * keeps styles it read from the configuration reads them again when this differs from what it saw.
+     */
+    public static int version() {
+        return version;
+    }
+
+    /** Called (on the event dispatch thread) after the colours changed; {@link #removeChangeListener} when done. */
+    public static void addChangeListener(Runnable listener) {
+        LISTENERS.add(listener);
+    }
+
+    public static void removeChangeListener(Runnable listener) {
+        LISTENERS.remove(listener);
+    }
+
+    /** Announces that the colours of the configuration changed: bumps the version, tells the listeners on the EDT. */
+    public static void changed() {
+        version++;
+        Runnable notify = () -> LISTENERS.forEach(Runnable::run);
+        if (javax.swing.SwingUtilities.isEventDispatchThread()) {
+            notify.run();
+        } else {
+            javax.swing.SwingUtilities.invokeLater(notify);
+        }
+    }
+
     /**
      * Creates default styles
      */

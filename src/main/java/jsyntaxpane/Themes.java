@@ -123,7 +123,7 @@ final class Themes {
 		}
 	}
 
-	/** Applies the named theme, or none for null. Applies to editors created afterwards. */
+	/** Applies the named theme, or none for null, and tells the open editors to repaint. */
 	static synchronized void apply(String name, Configuration target) {
 		Properties theme = null;
 		if (name != null) {
@@ -147,5 +147,20 @@ final class Themes {
 			}
 		}
 		current = name;
+		SyntaxStyles.changed();
+	}
+
+	/**
+	 * True if the theme only colours dark editors (it has {@code DarkStyle.*} and no {@code Style.*} keys), false if
+	 * it only colours light ones, null if both or unknown.
+	 */
+	static synchronized Boolean isDark(String name) {
+		Properties theme = name == null ? null : load(name);
+		if (theme == null) {
+			return null;
+		}
+		boolean dark = theme.stringPropertyNames().stream().anyMatch(k -> k.startsWith("DarkStyle."));
+		boolean light = theme.stringPropertyNames().stream().anyMatch(k -> k.startsWith("Style."));
+		return dark == light ? null : dark;
 	}
 }

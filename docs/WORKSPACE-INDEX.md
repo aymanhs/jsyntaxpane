@@ -21,10 +21,15 @@ It is name based, not type based: it does not know which `foo` a call means. It 
   Binary files, non-UTF-8 files, files over `setMaxFileSize` (5 MB) and the `setIgnored` names are skipped. The status
   line under the file tree shows `Indexing 340 / 1,200 files ...`, then `1,200 files, 18,230 symbols` (the tooltip
   has the full summary). You can use the workspace while it builds; results so far are returned.
-- **Staying fresh.** Saving a file indexes it again. A rescan (a stat walk, no file is read unless it changed) runs
-  when the window regains focus (at most every 3 s) and on F5 in the tree. A query also checks that the files it
-  returns have not changed on disk. Open files are never read from the index: their editor's outline is used, so
-  unsaved edits count and offsets are right.
+- **Staying fresh.** Once built, the index watches the folders (the `WatchService`, which is inotify on Linux) and
+  indexes a created, changed or deleted file again 0.4 s after the changes stop, so a `git checkout` or a build
+  that writes sources is picked up by itself; a new or removed folder (or an overflow of the event queue) triggers a
+  rescan. Saving a file indexes it again at once. As a safety net a rescan (a stat walk, no file is read unless it
+  changed) also runs when the window regains focus (at most every 3 s) and on F5 in the tree, and a query checks that
+  the files it returns have not changed on disk. At most 8,000 folders are watched (Linux allows about 8,000 watches
+  by default; a warning is logged beyond that and the safety nets cover the rest). Ignored folders are not watched. On
+  macOS the JDK's watcher polls, so changes show up a few seconds late. Open files are never read from the index:
+  their editor's outline is used, so unsaved edits count and offsets are right.
 - **F12.** The file's own outline first, as before. If the name is not declared there, the index is asked, limited to
   the same language family (Java and Groovy are one, C and C++ are one; Go is not Java). One candidate: go. Several:
   a list with `path:line  declaration`. They are ranked: a name followed by `(` prefers functions, a type-looking name
@@ -62,7 +67,7 @@ The logger is `jsyntaxpane.workspace.WorkspaceIndex` (`java.util.logging`, so ro
 | Level | What |
 | --- | --- |
 | INFO | start of a run; a progress line every 5 s of a long run (`Indexing /p: 12000/48000 files, 31.0 s so far`); the summary: files, MB, wall time, symbols, **walk time**, **read time + lex time (summed over the threads)**, files skipped (too large, unreadable or binary, failed), files not in a language with an outline; every rescan that changed something |
-| FINE | the walk (files seen, files indexed, ms), files not indexed and why, the 5 slowest files, a rescan that found nothing, each single-file refresh, each usages search (files read, files lexed, ms) |
+| FINE | the walk (files seen, files indexed, ms), the folders watched and each batch of changes the watcher applied, files not indexed and why, the 5 slowest files, a rescan that found nothing, each single-file refresh, each usages search (files read, files lexed, ms) |
 | WARNING | the walk stopped at the 200,000 files limit; a file that failed to index (the first 5, then FINE) |
 
 Example summary, 7,316 files (129 MB) of mixed code on a laptop:

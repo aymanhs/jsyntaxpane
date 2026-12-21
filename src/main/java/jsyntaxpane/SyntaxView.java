@@ -37,8 +37,10 @@ public class SyntaxView extends PlainView {
     private final boolean singleColorSelect;
     private final int rightMarginColumn;
     private final Color rightMarginColor;
-    private final SyntaxStyles lightStyles;
-    private final SyntaxStyles darkStyles;
+    private final Configuration config;
+    private SyntaxStyles lightStyles;
+    private SyntaxStyles darkStyles;
+    private int stylesVersion = SyntaxStyles.version();
     private final SyntaxStyle[] lightRainbow;
     private final SyntaxStyle[] darkRainbow;
     private final boolean legacyUnselectedOverride;
@@ -56,6 +58,7 @@ public class SyntaxView extends PlainView {
                 0xFF7777));
         rightMarginColumn = config.getInteger(PROPERTY_RIGHT_MARGIN_COLUMN,
                 0);
+        this.config = config;
         lightStyles = SyntaxStyles.read(config, false);
         darkStyles = SyntaxStyles.read(config, true);
         lightRainbow = TokenPainter.rainbow(config, false, element.getDocument());
@@ -73,6 +76,11 @@ public class SyntaxView extends PlainView {
     }
 
     private SyntaxStyles currentStyles() {
+        if (stylesVersion != SyntaxStyles.version()) { // a theme was applied: read the colours again
+            stylesVersion = SyntaxStyles.version();
+            lightStyles = SyntaxStyles.read(config, false);
+            darkStyles = SyntaxStyles.read(config, true);
+        }
         Container c = getContainer();
         return (c != null && SyntaxStyles.isDark(c.getBackground())) ? darkStyles : lightStyles;
     }

@@ -385,6 +385,40 @@ class WorkspaceDemoTest {
         });
     }
 
+    @Test
+    void themeChoiceAppliesAndSwitchesDarkMode() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        Files.writeString(dir.resolve("One.java"), "class One {}\n");
+        JFrame[] frame = new JFrame[1];
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                frame[0] = WorkspaceDemo.createFrame(dir);
+                @SuppressWarnings("unchecked")
+                javax.swing.JComboBox<String> themes = find(frame[0], javax.swing.JComboBox.class, null);
+                JToggleButton dark = find(frame[0], JToggleButton.class, "Dark");
+                assertNotNull(themes, "the toolbar has a theme box");
+                assertEquals("Default", themes.getItemAt(0));
+                assertTrue(java.util.stream.IntStream.range(0, themes.getItemCount())
+                        .anyMatch(i -> themes.getItemAt(i).equals("monokai")));
+                assertFalse(dark.isSelected());
+                themes.setSelectedItem("monokai");
+                assertEquals("monokai", DefaultSyntaxKit.getTheme());
+                assertTrue(dark.isSelected(), "a dark theme turns dark mode on");
+                themes.setSelectedItem("solarized-light");
+                assertFalse(dark.isSelected(), "a light theme turns it off");
+                themes.setSelectedIndex(0);
+                assertNull(DefaultSyntaxKit.getTheme());
+            });
+        } finally {
+            SwingUtilities.invokeAndWait(() -> {
+                DefaultSyntaxKit.setTheme(null);
+                if (frame[0] != null) {
+                    frame[0].dispose();
+                }
+            });
+        }
+    }
+
     private static <T extends Component> T find(Container parent, Class<T> type, String name) {
         for (Component child : parent.getComponents()) {
             if (type.isInstance(child) && (name == null || name.equals(child.getName()))) {

@@ -39,7 +39,7 @@ User files always win over bundled ones. Use `extends java` in a user grammar to
 
 - Bundled: `monokai`, `solarized-light` (moved from `docs/themes` into the jar). A file in `themes/` with the same name replaces it.
 - Selected with `Theme = monokai` in `config.properties`, or `DefaultSyntaxKit.setTheme("monokai")` at any time
-  (it changes the colours of editors created afterwards).
+  (open editors repaint with the new colours at once).
 - A theme is a properties file of colour keys only. Keys in the grammar's own `Style.*` still win over theme keys (as today).
 - `DefaultSyntaxKit.getThemes()` lists bundled and folder themes; `getTheme()` returns the applied one. Keys that are not valid colour keys are dropped with a WARNING.
 

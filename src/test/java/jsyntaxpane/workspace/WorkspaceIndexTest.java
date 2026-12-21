@@ -37,7 +37,7 @@ class WorkspaceIndexTest {
 
     private WorkspaceIndex built() throws Exception {
         WorkspaceIndex index = new WorkspaceIndex(dir, new WorkspaceIndex.Options(
-                WorkspaceIndex.Options.defaults().ignored(), 64 * 1024, 1000, 2));
+                WorkspaceIndex.Options.defaults().ignored(), 64 * 1024, 1000, 2, false));
         index.start();
         assertTrue(index.awaitIdle(30, TimeUnit.SECONDS));
         return index;
@@ -227,6 +227,66 @@ class WorkspaceIndexTest {
         } finally {
             log.removeHandler(h);
             log.setLevel(old);
+        }
+    }
+
+    private static void eventually(java.util.function.BooleanSupplier condition, String what) throws Exception {
+        for (int i = 0; i < 100; i++) {
+            if (condition.getAsBoolean()) {
+                return;
+            }
+            Thread.sleep(100);
+        }
+        fail("Not seen within 10 s: " + what);
+    }
+
+    @Test
+    void watcherKeepsTheIndexFreshByItself() throws Exception {
+        Path a = write("src/A.java", "class A {}\n");
+        write("src/sub/B.java", "class B {}\n");
+        try (WorkspaceIndex index = new WorkspaceIndex(dir, new WorkspaceIndex.Options(
+                WorkspaceIndex.Options.defaults().ignored(), 64 * 1024, 1000, 2, true))) {
+            index.start();
+            assertTrue(index.awaitIdle(30, TimeUnit.SECONDS));
+            assertEquals(1, index.definitions("A", null).size());
+
+            // a new file in a watched folder
+            write("src/C.java", "class C {}\n");
+            eventually(() -> index.symbolsIn(dir.resolve("src/C.java")).size() == 1, "new file");
+            // a changed file (no explicit refresh and no query: only the watcher can notice)
+            Files.writeString(a, "class A {}\nclass A2 {}\n");
+            Files.setLastModifiedTime(a, FileTime.fromMillis(System.currentTimeMillis() + 5000));
+            eventually(() -> index.symbolsIn(a).size() == 2, "changed file");
+            // a deleted file
+            Files.delete(dir.resolve("src/C.java"));
+            eventually(() -> index.symbolsIn(dir.resolve("src/C.java")).isEmpty(), "deleted file");
+            // a new folder with a file, then a file in that new folder (it must be watched too)
+            write("src/new/D.java", "class D {}\n");
+            eventually(() -> index.symbolsIn(dir.resolve("src/new/D.java")).size() == 1, "file in a new folder");
+            write("src/new/E.java", "class E {}\n");
+            eventually(() -> index.symbolsIn(dir.resolve("src/new/E.java")).size() == 1, "file in the new folder, later");
+            // a whole folder removed
+            try (var walk = Files.walk(dir.resolve("src/sub"))) {
+                for (Path p : walk.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                    Files.delete(p);
+                }
+            }
+            eventually(() -> index.definitions("B", null).isEmpty(), "removed folder");
+        }
+    }
+
+    @Test
+    void ignoredFoldersAreNotWatched() throws Exception {
+        write("src/A.java", "class A {}\n");
+        Files.createDirectories(dir.resolve("target"));
+        try (WorkspaceIndex index = new WorkspaceIndex(dir, new WorkspaceIndex.Options(
+                WorkspaceIndex.Options.defaults().ignored(), 64 * 1024, 1000, 2, true))) {
+            index.start();
+            assertTrue(index.awaitIdle(30, TimeUnit.SECONDS));
+            write("target/Gen.java", "class Gen {}\n");
+            write("src/B.java", "class B {}\n");
+            eventually(() -> index.symbolsIn(dir.resolve("src/B.java")).size() == 1, "watcher is alive");
+            assertTrue(index.symbolsIn(dir.resolve("target/Gen.java")).isEmpty());
         }
     }
 }

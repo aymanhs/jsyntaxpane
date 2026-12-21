@@ -13,13 +13,16 @@ import javax.swing.text.WrappedPlainView;
  */
 public class WrappedSyntaxView extends WrappedPlainView {
 
-    private final SyntaxStyles lightStyles;
-    private final SyntaxStyles darkStyles;
+    private final jsyntaxpane.util.Configuration config;
+    private SyntaxStyles lightStyles;
+    private SyntaxStyles darkStyles;
+    private int stylesVersion = SyntaxStyles.version();
     private final SyntaxStyle[] lightRainbow;
     private final SyntaxStyle[] darkRainbow;
 
     public WrappedSyntaxView(Element element, jsyntaxpane.util.Configuration config) {
         super(element, true);
+        this.config = config;
         lightStyles = SyntaxStyles.read(config, false);
         darkStyles = SyntaxStyles.read(config, true);
         lightRainbow = TokenPainter.rainbow(config, false, element.getDocument());
@@ -38,6 +41,11 @@ public class WrappedSyntaxView extends WrappedPlainView {
     }
 
     private SyntaxStyles currentStyles() {
+        if (stylesVersion != SyntaxStyles.version()) { // a theme was applied: read the colours again
+            stylesVersion = SyntaxStyles.version();
+            lightStyles = SyntaxStyles.read(config, false);
+            darkStyles = SyntaxStyles.read(config, true);
+        }
         Container c = getContainer();
         return (c != null && SyntaxStyles.isDark(c.getBackground())) ? darkStyles : lightStyles;
     }

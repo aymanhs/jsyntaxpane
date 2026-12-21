@@ -50,7 +50,7 @@ myconfig/
 ```
 
 Your files override the bundled defaults. Bundled themes: `monokai`, `solarized-light`
-(`DefaultSyntaxKit.setTheme(name)`, `getThemes()`). A grammar is one file: [SYNTAX.md](SYNTAX.md).
+(`DefaultSyntaxKit.setTheme(name)` repaints open editors at once; `getThemes()`; `isDarkTheme(name)` says whether a theme is for a dark or a light editor). A grammar is one file: [SYNTAX.md](SYNTAX.md).
 Precedence, error handling and details: [CONFIG-FOLDER.md](CONFIG-FOLDER.md).
 
 ## Completion
