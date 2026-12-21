@@ -108,6 +108,9 @@ public final class WorkspaceDemo {
                 "Dock the outline beside the editor", "toggle-outline", OutlineComponent.class.getName());
         EditorComponentToggle breadcrumbs = new EditorComponentToggle(ws, "Breadcrumbs", ToolIcons.breadcrumbs(),
                 "Show the caret's location", "toggle-breadcrumbs", BreadcrumbComponent.class.getName());
+        EditorComponentToggle sticky = new EditorComponentToggle(ws, "Sticky scroll", ToolIcons.stickyScroll(),
+                "Keep the class and method of the top line in view", "toggle-sticky-scroll",
+                jsyntaxpane.components.StickyScrollComponent.class.getName());
         EditorComponentToggle minimap = new EditorComponentToggle(ws, "Minimap", ToolIcons.minimap(),
                 "Show a minimap of the document", "toggle-minimap", MinimapComponent.class.getName());
         JButton keysButton = button("Keys", "Editor keyboard shortcuts", null, e -> showEditorKeys(ws));
@@ -127,6 +130,7 @@ public final class WorkspaceDemo {
             updateOptions.run();
             outline.bind(ws.getSelectedEditor());
             breadcrumbs.bind(ws.getSelectedEditor());
+            sticky.bind(ws.getSelectedEditor());
             minimap.bind(ws.getSelectedEditor());
         };
         ws.addWorkspaceListener(new WorkspaceListener() {
@@ -218,6 +222,7 @@ public final class WorkspaceDemo {
         tools.addSeparator();
         tools.add(outline.button);
         tools.add(breadcrumbs.button);
+        tools.add(sticky.button);
         tools.add(minimap.button);
         tools.addSeparator();
         tools.add(keysButton);

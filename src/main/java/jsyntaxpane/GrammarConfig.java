@@ -67,6 +67,10 @@ final class GrammarConfig {
             p.put("Action.toggle-breadcrumbs", "jsyntaxpane.actions.ToggleComponentAction, control alt B");
             p.put("Action.toggle-breadcrumbs.MenuText", "Toggle Breadcrumbs");
             p.put("Action.toggle-breadcrumbs.Component", "jsyntaxpane.components.BreadcrumbComponent");
+            p.put("Action.toggle-sticky-scroll", "jsyntaxpane.actions.ToggleComponentAction, control alt S");
+            p.put("Action.toggle-sticky-scroll.MenuText", "Toggle Sticky Scroll");
+            p.put("Action.toggle-sticky-scroll.Component", "jsyntaxpane.components.StickyScrollComponent");
+            addComponent(parent, p, "jsyntaxpane.components.StickyScrollComponent");
         }
         if (h.fold() != null) {
             p.put("Action.toggle-fold", "jsyntaxpane.actions.FoldActions$Toggle, control shift MINUS");

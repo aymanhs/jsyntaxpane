@@ -108,7 +108,7 @@ abbreviations:
   """
 dedent
 semicolon
-mark IDENTIFIER FUNCTION TYPE TYPE2 TYPE3
+mark IDENTIFIER FUNCTION CONSTANT TYPE TYPE2 TYPE3
 action indent:
   set WordRegex "\\w+|\\/(\\*)+"
 action complete:
@@ -217,6 +217,7 @@ state CODE:
   "'" -> STRING, push CHARACTER
   /0[xX](?:[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?(?:\.(?:[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?)?)?|\.[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?)[pP][+-]?[0-9](?:[0-9_]*[0-9])?[fFdD]?|0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?[lL]?|0[bB][01](?:[01_]*[01])?[lL]?|(?:0|[1-9](?:[0-9_]*[0-9])?|0[0-7_]*[0-7])[lL]|(?:[0-9](?:[0-9_]*[0-9])?\.(?:[0-9](?:[0-9_]*[0-9])?)?|\.[0-9](?:[0-9_]*[0-9])?|[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?[fFdD]?/ -> NUMBER
   /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=[ \t]*\()/ -> FUNCTION
+  /[A-Z][A-Z0-9_]+(?![\p{javaJavaIdentifierPart}])(?![ \t]+\p{L})/ -> CONSTANT
   /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
   />>>=|<<=|>>=|\.\.\.|>>>|==|<=|>=|!=|&&|\|\||\+\+|--|[+\-*\/&|^%]=|<<|>>|->|::|[;,.=><!~?:+\-*\/&|^%]/ -> OPERATOR
   otherwise -> skip

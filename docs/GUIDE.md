@@ -215,6 +215,7 @@ removes** an inherited action (`Action.quotes =`). `Action.<name>.MenuText` / `.
 | `show-outline`, `toggle-outline`, `toggle-breadcrumbs` | Ctrl+F12, Ctrl+Shift+F12, Ctrl+Alt+B | languages with an outline ([OUTLINE.md](OUTLINE.md)) |
 | `goto-definition`, `find-usages`, `navigate-back` | F12 (or Ctrl+click), Shift+F12, Alt+Left | by name, from the outline; across files in a Workspace ([WORKSPACE-INDEX.md](WORKSPACE-INDEX.md)) |
 | `toggle-fold`, `fold-all`, `unfold-all` | Ctrl+Shift+-, Ctrl+Alt+-, Ctrl+Alt+= | languages with a `fold:` block ([FOLDING.md](FOLDING.md)) |
+| `toggle-sticky-scroll` | Ctrl+Alt+S | on by default with an outline: keeps the class and method of the top line in view, over the editor; click one to go to it (`StickyScroll.MaxLines`, 4) |
 | `toggle-minimap` | Ctrl+Alt+M | |
 | `indent` / `unindent` | Tab / Shift+Tab | |
 | `toggle-comments` | Ctrl+/ | |

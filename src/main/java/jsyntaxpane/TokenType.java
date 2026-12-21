@@ -39,7 +39,8 @@ public enum TokenType {
     DEFAULT,    // any other text
     WARNING,    // Text that should be highlighted as a warning
     ERROR,      // Text that signals an error
-    FUNCTION;   // Function and method names, at declarations and calls.  Styled like IDENTIFIER unless a style is given.
+    FUNCTION,   // Function and method names, at declarations and calls.  Styled like IDENTIFIER unless a style is given.
+    CONSTANT;   // ALL_CAPS names, constants and enum values.  Styled like IDENTIFIER unless a style is given.
 
     /**
      * True for the types that name things: identifiers, function names and the three type kinds.
@@ -47,7 +48,16 @@ public enum TokenType {
      * @return true if tokens of this type can be a name
      */
     public static boolean isName(TokenType type) {
-        return type == IDENTIFIER || type == FUNCTION || type == TYPE || type == TYPE2 || type == TYPE3;
+        return isIdentifier(type) || type == TYPE || type == TYPE2 || type == TYPE3;
+    }
+
+    /**
+     * True for the types a grammar gives to plain names: IDENTIFIER and its refinements FUNCTION and CONSTANT.
+     * @param type the type to test
+     * @return true for IDENTIFIER, FUNCTION and CONSTANT
+     */
+    public static boolean isIdentifier(TokenType type) {
+        return type == IDENTIFIER || type == FUNCTION || type == CONSTANT;
     }
 
     /**

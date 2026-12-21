@@ -83,7 +83,7 @@ one more `Configuration` layer. No action or kit machinery changes. Layer order,
 | `fold:` block | what can be folded (`braces`, `brackets`, `comments`, `outline`, `indent`, `imports words`), each optionally `collapsed`; see [FOLDING.md](FOLDING.md) | `toggle-fold`, `fold-all`, `unfold-all` actions, fold lane in the ruler |
 | `blocks indent ["opener" ...]` | blocks are set by indentation (Python, YAML): Enter after a line ending in an opener (default `":"`) indents one level | `Action.jindent` (`IndentBlockAction`) |
 | `semicolon` | Ctrl+; adds the missing `;` (action and menu entry) | `Action.semicolon*` |
-| `mark IDENTIFIER FUNCTION TYPE` | highlight other occurrences of the caret token, for these kinds | `Components` + `TokenMarker.TokenTypes` (java) |
+| `mark IDENTIFIER FUNCTION CONSTANT TYPE` | highlight other occurrences of the caret token, for these kinds | `Components` + `TokenMarker.TokenTypes` (java) |
 | `completions res:path` or `completions https://...` | keyword list for `KeywordCompletionProvider` | `Completion.Providers` + `ItemsURL` (lua) |
 | `completions class com.x.Provider` | explicit provider class, overrides autodetect | `Completion.Providers` |
 | `completions:` block | inline completion words and quoted phrases | bundled keyword files |

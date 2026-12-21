@@ -53,7 +53,7 @@ import jsyntaxpane.util.Configuration;
  */
 public class TokenMarker implements SyntaxComponent, CaretListener, PropertyChangeListener {
 
-    public static final String DEFAULT_TOKENTYPES = "IDENTIFIER, FUNCTION, TYPE, TYPE2, TYPE3";
+    public static final String DEFAULT_TOKENTYPES = "IDENTIFIER, FUNCTION, CONSTANT, TYPE, TYPE2, TYPE3";
     public static final String PROPERTY_COLOR = "TokenMarker.Color";
     public static final String PROPERTY_TOKENTYPES = "TokenMarker.TokenTypes";
     private static final Color DEFAULT_COLOR = new Color(0xFFEE66);

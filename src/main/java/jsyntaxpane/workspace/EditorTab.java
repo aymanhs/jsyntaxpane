@@ -41,6 +41,7 @@ final class EditorTab {
     private static final String[][] DOCKED_COMPONENTS = {
         {"toggle-outline", OutlineComponent.class.getName()},
         {"toggle-breadcrumbs", BreadcrumbComponent.class.getName()},
+        {"toggle-sticky-scroll", jsyntaxpane.components.StickyScrollComponent.class.getName()},
         {"toggle-minimap", MinimapComponent.class.getName()}
     };
 

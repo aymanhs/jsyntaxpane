@@ -163,6 +163,16 @@ public final class ToolIcons {
         });
     }
 
+    public static Icon stickyScroll() {
+        return of(g -> {
+            g.drawRect(2, 2, 13, 5);
+            g.drawLine(4, 4, 9, 4);
+            g.drawLine(5, 10, 12, 10);
+            g.drawLine(5, 12, 10, 12);
+            g.drawLine(5, 14, 12, 14);
+        });
+    }
+
     public static Icon minimap() {
         return of(g -> {
             g.drawRect(2, 2, 13, 14);

@@ -244,8 +244,7 @@ public final class FoldBuilder {
         int lastLine = -1;
         for (int i = 0; i < tokens.size(); i++) {
             Token t = tokens.get(i);
-            if (t.type() != TokenType.KEYWORD && t.type() != TokenType.KEYWORD2 && t.type() != TokenType.IDENTIFIER
-                    && t.type() != TokenType.FUNCTION) {
+            if (t.type() != TokenType.KEYWORD && t.type() != TokenType.KEYWORD2 && !TokenType.isIdentifier(t.type())) {
                 continue;
             }
             if (t.length() > longest) {

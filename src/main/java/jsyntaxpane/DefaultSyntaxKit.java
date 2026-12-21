@@ -311,6 +311,19 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		return false;
 	}
 
+	/** The installed component of the type on the pane, or null. */
+	public <T extends SyntaxComponent> T getComponent(JEditorPane pane, Class<T> type) {
+		List<SyntaxComponent> list = editorComponents.get(pane);
+		if (list != null) {
+			for (SyntaxComponent c : list) {
+				if (type.isInstance(c)) {
+					return type.cast(c);
+				}
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * Toggles the component with given class-name.  If component is found
 	 * and installed, then it is uninstalled.  Otherwise a new one is

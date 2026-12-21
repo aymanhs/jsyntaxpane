@@ -216,8 +216,8 @@ public class SyntaxStyles {
     public SyntaxStyle getStyle(TokenType type) {
         if (styles != null && styles.containsKey(type)) {
             return styles.get(type);
-        } else if (type == TokenType.FUNCTION) {
-            // themes written before FUNCTION existed colour function names as identifiers
+        } else if (type == TokenType.FUNCTION || type == TokenType.CONSTANT) {
+            // themes written before these existed colour them as identifiers
             return getStyle(TokenType.IDENTIFIER);
         } else if (styles != null && styles.containsKey(TokenType.DEFAULT)) {
             // unstyled types look like default text, also on dark backgrounds

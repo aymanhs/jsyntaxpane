@@ -121,6 +121,7 @@ state CODE:
   /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?'''/ -> STRING, push SQML_STRING
   /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?'/ -> STRING, push SQSTRING
   /(?<!class )[\p{L}_][\p{L}\p{Nd}_]*(?=[ \t]*\()/ -> FUNCTION
+  /[A-Z][A-Z0-9_]+(?![\p{L}\p{Nd}_])(?![ \t]+\p{L})/ -> CONSTANT
   /[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER
   /[$?]/ -> ERROR
   otherwise -> skip

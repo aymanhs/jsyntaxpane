@@ -91,6 +91,7 @@ state CODE:
   /->>|->|::|\|\||<=|>=|<>|!=|[(){}\[\];,.@=><!~?:]/ -> OPERATOR
   "\"" -> STRING, push DQ_STRING
   "'" -> STRING, push SQ_STRING
+  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=[ \t]*\()/ -> FUNCTION
   /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
   otherwise -> skip
 

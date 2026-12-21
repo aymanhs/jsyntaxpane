@@ -63,6 +63,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 	private javax.swing.JToggleButton outlineButton;
 	private javax.swing.JToggleButton breadcrumbsButton;
 	private javax.swing.JToggleButton minimapButton;
+	private javax.swing.JToggleButton stickyButton;
 
 	/** A toolbar toggle that docks or removes one of the editor's components. */
 	private javax.swing.JToggleButton componentToggle(javax.swing.Icon icon, String component) {
@@ -255,6 +256,7 @@ public class SyntaxTester extends javax.swing.JFrame {
 		hint(grammarButton(), null, "Edit the grammar of this language and see changes live");
 		hint(outlineButton, "toggle-outline", "Dock the outline beside the editor");
 		hint(breadcrumbsButton, "toggle-breadcrumbs", "Show where the caret is (class > method)");
+		hint(stickyButton, "toggle-sticky-scroll", "Keep the class and method of the top line in view");
 		hint(minimapButton, "toggle-minimap", "Show a minimap of the document");
 		jButtonLoadFile.setToolTipText("Load a file (Alt+" + (char) jButtonLoadFile.getMnemonic() + ")");
 	}
@@ -456,9 +458,11 @@ public class SyntaxTester extends javax.swing.JFrame {
 			jToolBar1.add(grammarButton());
 			outlineButton = componentToggle(ToolIcons.outline(), "jsyntaxpane.components.OutlineComponent");
 			breadcrumbsButton = componentToggle(ToolIcons.breadcrumbs(), "jsyntaxpane.components.BreadcrumbComponent");
+			stickyButton = componentToggle(ToolIcons.stickyScroll(), "jsyntaxpane.components.StickyScrollComponent");
 			minimapButton = componentToggle(ToolIcons.minimap(), "jsyntaxpane.components.MinimapComponent");
 			jToolBar1.add(outlineButton);
 			jToolBar1.add(breadcrumbsButton);
+			jToolBar1.add(stickyButton);
 			jToolBar1.add(minimapButton);
 			updateHotkeyHints();
 			jToolBar1.validate();

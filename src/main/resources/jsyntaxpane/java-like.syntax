@@ -21,6 +21,7 @@ state CODE:
   /(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9][0-9_]*)(?:[eE][+-]?[0-9_]+)?[fFdDlL]?/ -> NUMBER
   /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=\s*\([^;{}]*\)\s*(?:\{|throws\b))/ -> FUNCTION, symbol DEFINITION FUNCTION
   /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=[ \t]*\()/ -> FUNCTION
+  /[A-Z][A-Z0-9_]+(?![\p{javaJavaIdentifierPart}])(?![ \t]+\p{L})/ -> CONSTANT
   /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
   "(" -> OPERATOR, pair 1
   ")" -> OPERATOR, pair -1

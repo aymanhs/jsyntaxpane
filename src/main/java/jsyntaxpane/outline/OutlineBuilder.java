@@ -686,12 +686,11 @@ public final class OutlineBuilder {
     private static boolean isKeywordLike(Token token) {
         TokenType type = token.type();
         return type == TokenType.KEYWORD || type == TokenType.KEYWORD2 || type == TokenType.TYPE
-                || type == TokenType.TYPE2 || type == TokenType.TYPE3 || type == TokenType.IDENTIFIER
-                || type == TokenType.FUNCTION;
+                || type == TokenType.TYPE2 || type == TokenType.TYPE3 || TokenType.isIdentifier(type);
     }
 
     private static boolean isIdentifier(Token token) {
-        return token.type() == TokenType.IDENTIFIER || token.type() == TokenType.FUNCTION;
+        return TokenType.isIdentifier(token.type());
     }
 
     private static boolean isName(Token token) {
