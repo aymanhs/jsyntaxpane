@@ -70,11 +70,3 @@ What is skipped on error, so the app always starts:
 | two grammars claim the same content type | the first by file name wins, WARNING |
 
 Strict mode for CI or tooling: `Problem.throwIfAny(problems)` throws one exception carrying the whole list.
-
-## Implementation order
-
-1. `Problem` record and collector; `initKit(Path)` reads `config.properties` only.
-2. Grammars folder: read, register, replace bundled by name, fall back on parse error.
-3. Move bundled themes into resources; `Theme` key, `setTheme`, `getThemes`.
-4. Tests: precedence per layer, each row of the error table, replace-bundled and fall-back.
-5. README and GUIDE: replace the manual theme and `registerSyntax` recipes with this page.

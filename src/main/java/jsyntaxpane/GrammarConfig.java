@@ -22,7 +22,7 @@ import jsyntaxpane.util.Configuration;
 
 /**
  * Turns the header of a grammar ({@link Header}) into kit properties, the keys a kit's configuration has
- * always used ({@code Action.*}, {@code PopupMenu}, {@code Components}, ...). See docs/SYNTAX-HEADER.md.
+ * always used ({@code Action.*}, {@code PopupMenu}, {@code Components}, ...). See docs/SYNTAX.md.
  */
 final class GrammarConfig {
     private static final Logger LOG = Logger.getLogger(GrammarConfig.class.getName());

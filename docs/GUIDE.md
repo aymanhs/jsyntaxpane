@@ -6,7 +6,7 @@ For the overview see the [README](../README.md); for building the project see
 
 Contents: [Basics](#basics) · [Completion](#completion) · [Snippets and abbreviations](#snippets-and-abbreviations)
 · [Workspace](#workspace-folder-and-tabs) · [Actions and keys](#actions-and-keys) · [Configuration](#configuration-reference)
-· [Recipes](#recipes)
+· [Your own config](#your-own-config-themes-and-languages) · [Gutter, find and indentation](#gutter-markers) · [Localization](#localization) · [Recipes](#recipes)
 
 ## Basics
 
@@ -18,7 +18,9 @@ frame.add(new JScrollPane(editor));              // line numbers need the scroll
 ```
 
 - `DefaultSyntaxKit.getContentTypes()` lists the supported types.
-- A language declares its own settings in the header of its `.syntax` file ([SYNTAX-HEADER.md](SYNTAX-HEADER.md)); they sit on
+- To customize without code, point `initKit` at a folder of config, themes and grammars:
+  [Your own config](#your-own-config-themes-and-languages).
+- A language declares its own settings in the header of its `.syntax` file ([SYNTAX.md](SYNTAX.md)); they sit on
   top of `defaultsyntaxkit/config.properties`; see [Configuration](#configuration-reference).
 - Per-editor switches: `DefaultSyntaxKit.setWordWrap(editor, bool)`, `setRainbowBrackets(editor, bool)`;
   `editor.getDocument().putProperty(SyntaxDocument.USE_TABS_PROPERTY, true)` for tabs instead of spaces
@@ -32,6 +34,24 @@ frame.add(new JScrollPane(editor));              // line numbers need the scroll
   (`Workspace.setDark(boolean)` does this for you.)
 - **Show Key Bindings** (F1) lists every key the editor has, with descriptions. Toolbar tooltips from
   `ActionUtils.tooltipWithKey(action)` include the key.
+
+## Your own config, themes and languages
+
+```java
+List<Problem> problems = DefaultSyntaxKit.initKit(Path.of(System.getProperty("user.home"), ".myapp", "syntax"));
+if (!problems.isEmpty()) JOptionPane.showMessageDialog(null, Problem.format(problems));   // never throws, never prints
+```
+
+```
+myconfig/
+  config.properties         settings, same keys as the reference below; Theme = monokai
+  themes/<name>.properties  Style.* / DarkStyle.* colours
+  grammars/<name>.syntax    a complete language (or a replacement for a bundled one)
+```
+
+Your files override the bundled defaults. Bundled themes: `monokai`, `solarized-light`
+(`DefaultSyntaxKit.setTheme(name)`, `getThemes()`). A grammar is one file: [SYNTAX.md](SYNTAX.md).
+Precedence, error handling and details: [CONFIG-FOLDER.md](CONFIG-FOLDER.md).
 
 ## Completion
 
@@ -166,6 +186,8 @@ line ending → LF/CRLF/CR used when saving. `ws.getStatusBar(file).addLeading/a
 | `checkExternalChanges()` | open files changed on disk are reloaded when the window regains focus (asks first if you have unsaved edits) |
 | `addWorkspaceListener(l)` | `WorkspaceListener`: `fileOpened`, `editorReplaced`, `fileSaved`, `fileClosed`, `selectedFileChanged` |
 
+The toolbar toggles the outline, breadcrumbs and minimap for the selected tab (outline and breadcrumbs when the language has an outline). The wrap, rainbow and indentation buttons apply to all open files and set defaults for new ones. Theme and language changes keep the selection and undo history; switching to an incompatible kit is refused rather than discarding it.
+
 `editorReplaced` fires when a tab gets a new document (language change, dark mode): re-apply per-editor settings there
 together with `fileOpened`:
 
@@ -214,16 +236,102 @@ Write your own action: extend `DefaultSyntaxAction`, override
 
 ## Configuration reference
 
-| Key | |
-| --- | --- |
-| `Components` | components installed in the editor (`CurrentLineMarker`, `PairsMarker`, `LineNumbersRuler`, `TokenMarker`, ...) |
-| `Action.<name>` | `class, keystroke[, keystroke...]` |
-| `PopupMenu` | right-click menu: action names, `-` separator, `>Title` ... `<` sub menu, `${EDIT_TOOLS_MENU}` the line/whitespace tools, `${DEFAULT_EDIT_MENU}` cut/copy/paste/... |
-| `Completion.Providers`, `Completion.Provider.<Class>.<prop>` | providers from config |
-| `Action.complete.TriggerChars` | characters that open completion automatically |
-| `Style.<TOKEN>`, `DarkStyle.<TOKEN>` | `color, fontStyle` per token type (see README "Colors and themes") |
-| `Zoom.Enabled`, `Zoom.MinSize`, `Zoom.MaxSize` | |
-| `RightMarginColumn` | vertical guide line |
+Per-language settings live in the grammar header ([SYNTAX.md](SYNTAX.md)). Everything else, and the defaults, is in
+`META-INF/services/jsyntaxpane/defaultsyntaxkit/config.properties`. Set keys in your `config.properties`
+([config folder](CONFIG-FOLDER.md)) or in code before creating editors:
+
+```java
+DefaultSyntaxKit.initKit();
+Configuration all = DefaultSyntaxKit.getConfig(DefaultSyntaxKit.class); // every kit
+all.put("Zoom.Enabled", "false");
+all.put("DefaultFont", "Consolas-PLAIN-14");
+DefaultSyntaxKit.getConfig("java").put("RightMarginColumn", "100");     // one language
+```
+
+| Key | Default | |
+| --- | --- | --- |
+| `DefaultFont` | first of Cascadia Mono, Consolas, JetBrains Mono, DejaVu Sans Mono, Menlo, else `Monospaced` | editor font |
+| `Zoom.Enabled`, `Zoom.MinSize`, `Zoom.MaxSize` | `true`, 6, 72 | zoom |
+| `MultiCaret.Enabled` | `true` | multiple carets and block selection |
+| `RightMarginColumn`, `RightMarginColor` | off | vertical guide line at a column |
+| `WordWrap` | `false` | wrap long lines at word boundaries; `DefaultSyntaxKit.setWordWrap(pane, bool)` toggles at runtime (Java kit: Alt+Z) |
+| `RainbowBrackets`, `RainbowBrackets.Colors`, `RainbowBrackets.DarkColors` | `true` | color brackets by nesting depth (comma separated colors, cycled) |
+| `Components` | current line, pairs, line numbers | comma separated component classes (`CurrentLineMarker`, `PairsMarker`, `LineNumbersRuler`, `TokenMarker`, ...); remove one to disable it |
+| `Action.<name>` | | key bindings, see the config file |
+| `Style.*`, `DarkStyle.*` | | token colors and font styles |
+| `PopupMenu` | | right-click menu: action names, `-` separator, `>Title` ... `<` sub menu, `${EDIT_TOOLS_MENU}` the line/whitespace tools, `${DEFAULT_EDIT_MENU}` cut/copy/paste/... |
+| `Completion.Providers`, `Completion.Provider.<Class>.<prop>` | | providers from config |
+| `Action.complete.TriggerChars` | | characters that open completion automatically |
+| `Theme` | none | name of a bundled or folder theme (config folder only) |
+| `CaretColor`, `SelectionColor`, `DarkCaretColor`, `DarkSelectionColor` | | editor colours; set them here, a theme file holds token colours only |
+
+A kit that defines its own `Style.*` keys wins over the default ones. Token colours: `color, style` where style is 0 plain,
+1 bold, 2 italic, 3 bold italic, for every [`TokenType`](../src/main/java/jsyntaxpane/TokenType.java).
+
+## Gutter markers
+
+Put the editor in a `JScrollPane` before installing its syntax kit. An
+application can then opt in to a marker lane beside the line numbers:
+
+```java
+GutterMarkers markers = GutterMarkers.get(editor);
+markers.setMarker(1, new GutterMarkers.Marker(GutterMarkers.Shape.CIRCLE, Color.RED));
+markers.addClickListener((line, event) -> {
+    // Handle a click on the marker lane.
+});
+```
+
+Import `jsyntaxpane.components.GutterMarkers` and `java.awt.Color`. Lines are
+one-based; `SQUARE` is also available. The app can replace or remove a marker
+with `setMarker`, `removeMarker`, or `clear`, inspect `getMarkers`, and listen
+for changes with `addChangeListener`. Clicks on line numbers still open Go to
+Line.
+
+Markers follow edits. Deleting a marked line removes its marker; merging two
+marked lines keeps the first marker. Replacing the document clears markers.
+Removing a marker is not undone when a text edit is undone. If an app adjusts
+markers in response to a document event, use `SwingUtilities.invokeLater` so
+automatic tracking finishes first.
+
+Quick Find displays the current and total match counts. Find and Replace shares
+the case, regular-expression, and wrap settings with Quick Find. Applications
+can also open Quick Find with preset options using
+`DocumentSearchData.showQuickFindDialog(editor, ignoreCase, regularExpression)`.
+
+## Indentation
+
+Indentation uses spaces by default. To use tab characters instead, set the
+preference on the document:
+
+```java
+editor.getDocument().putProperty(SyntaxDocument.USE_TABS_PROPERTY, Boolean.TRUE);
+```
+
+Import `jsyntaxpane.SyntaxDocument`. The existing
+`PlainDocument.tabSizeAttribute` still controls tab width (four by default;
+supported values are 1 through 16).
+The preference applies to Tab, block indentation, and automatic indentation;
+it belongs to the document, so set it again if the document is replaced. The
+tester also has a **Use tabs** toggle.
+
+## Localization
+
+The interface follows the Java default locale at startup. English, German,
+Czech (`cs`), French (`fr`), Spanish (`es`), Portuguese (`pt`, Brazilian
+wording), and Russian (`ru`) resources are included. Missing translations
+fall back to English. Set the locale before initializing the editor kits;
+existing editors and dialogs do not update when the locale changes.
+
+To try a language in the tester, for example:
+
+```sh
+java -Duser.language=fr -jar target/jsyntaxpane-<version>.jar
+```
+
+Translations use `src/main/resources/jsyntaxpane/Bundle_<language>.properties`
+for dialogs and `config_<language>.properties` beside the editor kit's
+configuration for menus and tooltips. Bundle files use Unicode escapes;
+configuration files use UTF-8.
 
 ## Recipes
 

@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What a grammar file declares about its language besides the lexer states (see docs/SYNTAX-HEADER.md):
+ * What a grammar file declares about its language besides the lexer states (see docs/SYNTAX.md):
  * names, content types, comment syntax, typing helpers, actions, popup menu, completions and raw kit
  * properties. This is plain data; {@code jsyntaxpane.GrammarConfig} turns it into kit configuration.
  *
