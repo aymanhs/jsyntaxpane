@@ -323,6 +323,9 @@ final class RuleLexerParser {
                 } else if (c.take("word")) {
                     form = "word";
                     expression = c.quoted();
+                } else if (c.take("symbols")) {
+                    form = "regex";
+                    expression = FollowedBy.symbolAlternation(c.quoted());
                 } else if (c.take("name")) {
                     form = "regex";
                     expression = patterns.expand("{{name}}");
@@ -333,6 +336,14 @@ final class RuleLexerParser {
                     form = "regex";
                     expression = patterns.expand(c.regex());
                     ignoreCase = c.regexIgnoreCase();
+                }
+                if (c.take("to")) {
+                    c.require("eol");
+                    if (!form.equals("literal")) {
+                        throw new IllegalArgumentException("to eol follows a quoted literal");
+                    }
+                    expression = FollowedBy.escape(expression) + ".*";
+                    form = "regex";
                 }
                 boolean not = c.take("not");
                 if (not || c.take("followed")) {

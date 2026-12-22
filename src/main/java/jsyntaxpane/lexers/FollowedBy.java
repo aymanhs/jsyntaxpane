@@ -91,6 +91,20 @@ final class FollowedBy {
         return out.append(')').toString();
     }
 
+    /** Space-separated literals as one alternation, the longest first so that {@code >>=} wins over {@code >}. */
+    static String symbolAlternation(String list) {
+        List<String> symbols = new ArrayList<>(List.of(list.trim().split("\\s+")));
+        if (symbols.get(0).isEmpty()) {
+            throw new IllegalArgumentException("symbols needs at least one symbol");
+        }
+        symbols.sort((a, b) -> b.length() - a.length());
+        StringBuilder out = new StringBuilder("(?:");
+        for (int i = 0; i < symbols.size(); i++) {
+            out.append(i == 0 ? "" : "|").append(escape(symbols.get(i)));
+        }
+        return out.append(')').toString();
+    }
+
     static void checkWords(List<String> words, IdChars ids) {
         for (String word : words) {
             if (!ids.isWord(word)) {

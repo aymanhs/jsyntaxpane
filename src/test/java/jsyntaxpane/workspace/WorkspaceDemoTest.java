@@ -43,6 +43,7 @@ class WorkspaceDemoTest {
         Path plain = Files.writeString(dir.resolve("notes.txt"), "notes");
         Path config = dir.resolve("settings");
         SwingUtilities.invokeAndWait(() -> {
+            var lookAndFeel = javax.swing.UIManager.getLookAndFeel();
             JFrame frame = WorkspaceDemo.createFrame(dir, new DemoSettings(config));
             Workspace ws = find(frame, Workspace.class, null);
             try {
@@ -72,6 +73,11 @@ class WorkspaceDemoTest {
                 ws.dispose();
                 frame.dispose();
                 DefaultSyntaxKit.setTheme(null);
+                try {
+                    javax.swing.UIManager.setLookAndFeel(lookAndFeel); // the Dark toggle switched it
+                } catch (javax.swing.UnsupportedLookAndFeelException ex) {
+                    throw new AssertionError(ex);
+                }
             }
         });
     }

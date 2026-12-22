@@ -370,6 +370,12 @@ name followed by "(" -> FUNCTION
 (`/[A-Z]+/ not followed by name -> CONSTANT`). The text checked is not part of the token. It compiles to a regex lookahead, so a `words` match keeps its
 identifier boundaries.
 
+**Symbols.** `symbols "<= >= == = < >" -> OPERATOR` matches any of the listed punctuation. Write them in any
+order: the longest one that fits wins (`>>=` before `>`). The symbols are literal text, not regexes.
+
+**To the end of the line.** `"//" to eol -> COMMENT` matches the literal and everything after it on the line
+(the regex `//.*`). It follows a quoted literal only.
+
 **State exits.** Put an `exits:` section first in a state to collect the rules that return to its
 parent:
 

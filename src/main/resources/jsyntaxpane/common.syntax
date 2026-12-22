@@ -1,5 +1,23 @@
-# Reusable regex patterns. These names describe Java's character properties, not a language grammar.
+# Reusable regex patterns for C-family languages: identifiers, numbers, escapes in strings.
 patterns:
   javaIdentifierStart /[\p{javaJavaIdentifierStart}]/
   javaIdentifierPart /[\p{javaJavaIdentifierPart}]/
   javaIdentifier /{{javaIdentifierStart}}{{javaIdentifierPart}}*/
+
+  unicodeEscape /\\u+[0-9a-fA-F]{4}/            # \u000f
+  octalEscape /\\[0-3]?[0-7]{1,2}/              # \101
+  escape /{{unicodeEscape}}|{{octalEscape}}|\\./    # or any other: \n \" \\
+
+  # MAX_VALUE, PI: all capitals, ending where the name ends
+  constant /[A-Z][A-Z0-9_]+(?!{{javaIdentifierPart}})/
+
+  # digits may have _ between them: 1_000
+  digits /[0-9](?:[0-9_]*[0-9])?/
+  hexDigits /[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?/
+
+  hexFloat /0[xX](?:{{hexDigits}}(?:\.(?:{{hexDigits}})?)?|\.{{hexDigits}})[pP][+-]?{{digits}}[fFdD]?/
+  hexInt /0[xX]{{hexDigits}}[lL]?/
+  binary /0[bB][01](?:[01_]*[01])?[lL]?/
+  longInt /(?:0|[1-9](?:[0-9_]*[0-9])?|0[0-7_]*[0-7])[lL]/
+  decimal /(?:{{digits}}\.(?:{{digits}})?|\.{{digits}}|{{digits}})(?:[eE][+-]?{{digits}})?[fFdD]?/
+  number /{{hexFloat}}|{{hexInt}}|{{binary}}|{{longInt}}|{{decimal}}/

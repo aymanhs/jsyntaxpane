@@ -176,24 +176,6 @@ config:
   SingleColorSelect = true
 identchars "$"
 import "common" as common
-patterns:
-  unicodeEscape /\\u+[0-9a-fA-F]{4}/            # \u000f
-  octalEscape /\\[0-3]?[0-7]{1,2}/              # \101
-  escape /{{unicodeEscape}}|{{octalEscape}}|\\./    # or any other: \n \" \\
-
-  # MAX_VALUE, PI: all capitals, ending where the name ends
-  constant /[A-Z][A-Z0-9_]+(?!{{common.javaIdentifierPart}})/
-
-  # digits may have _ between them: 1_000
-  digits /[0-9](?:[0-9_]*[0-9])?/
-  hexDigits /[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?/
-
-  hexFloat /0[xX](?:{{hexDigits}}(?:\.(?:{{hexDigits}})?)?|\.{{hexDigits}})[pP][+-]?{{digits}}[fFdD]?/
-  hexInt /0[xX]{{hexDigits}}[lL]?/
-  binary /0[bB][01](?:[01_]*[01])?[lL]?/
-  longInt /(?:0|[1-9](?:[0-9_]*[0-9])?|0[0-7_]*[0-7])[lL]/
-  decimal /(?:{{digits}}\.(?:{{digits}})?|\.{{digits}}|{{digits}})(?:[eE][+-]?{{digits}})?[fFdD]?/
-  number /{{hexFloat}}|{{hexInt}}|{{binary}}|{{longInt}}|{{decimal}}/
 outline braces:
   class       keyword class
   interface   keyword interface
@@ -225,19 +207,19 @@ state CODE:
     "(" ")"
     "{" "}"
     "[" "]"
-  /\/\/.*/ -> COMMENT
-  /\/\*\*+\// -> COMMENT
+  "//" to eol -> COMMENT
+  "/**/" -> COMMENT
   "/**" -> COMMENT, push JAVADOC
   "/*" -> COMMENT, push BLOCK_COMMENT
   /"""{{ws}}?$/ -> STRING, push TEXT_BLOCK
   "\"" -> STRING, push DOUBLE_QUOTED
   "'" -> STRING, push SINGLE_QUOTED
-  /{{number}}/ -> NUMBER
+  /{{common.number}}/ -> NUMBER
   name followed by "(" -> FUNCTION
   # but not a type such as URL in `URL url`
-  /{{constant}}/ not followed by name -> CONSTANT
+  /{{common.constant}}/ not followed by name -> CONSTANT
   name -> IDENTIFIER
-  />>>=|<<=|>>=|\.\.\.|>>>|==|<=|>=|!=|&&|\|\||\+\+|--|[+\-*\/&|^%]=|<<|>>|->|::|[;,.=><!~?:+\-*\/&|^%]/ -> OPERATOR
+  symbols ">>>= <<= >>= ... >>> == <= >= != && || ++ -- += -= *= /= &= |= ^= %= << >> -> :: ; , . = > < ! ~ ? : + - * / & | ^ %" -> OPERATOR
   otherwise -> skip
 
 # A "string": ends at the closing quote, or at the end of the line if it is not closed.
@@ -245,7 +227,7 @@ state DOUBLE_QUOTED:
   exits:
     "\"" -> STRING
     eol
-  /{{escape}}/ -> STRING2
+  /{{common.escape}}/ -> STRING2
   /[^\\"]+/ -> STRING
   otherwise -> STRING
 
@@ -254,7 +236,7 @@ state SINGLE_QUOTED:
   exits:
     "'" -> STRING
     eol
-  /{{escape}}/ -> STRING2
+  /{{common.escape}}/ -> STRING2
   /[^\\']+/ -> STRING
   otherwise -> STRING
 
@@ -262,7 +244,7 @@ state SINGLE_QUOTED:
 state TEXT_BLOCK:
   exits:
     "\"\"\"" -> STRING
-  /{{escape}}/ -> STRING2
+  /{{common.escape}}/ -> STRING2
   /[^\\"]+/ -> STRING
   otherwise -> STRING
 

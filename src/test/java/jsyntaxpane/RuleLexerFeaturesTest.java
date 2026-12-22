@@ -237,11 +237,14 @@ public class RuleLexerFeaturesTest {
                 assertNotNull(input);
                 source = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             }
-            String expanded = source.replace("import \"common\" as common\n", "")
-                    .replace("{{common.javaIdentifier}}",
-                            "[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*")
-                    .replace("{{common.javaIdentifierStart}}", "[\\p{javaJavaIdentifierStart}]")
-                    .replace("{{common.javaIdentifierPart}}", "[\\p{javaJavaIdentifierPart}]");
+            String common;
+            try (var input = RuleLexer.class.getResourceAsStream("/jsyntaxpane/common.syntax")) {
+                assertNotNull(input);
+                common = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+            // the same grammar with the shared patterns written into it instead of imported
+            String expanded = source.replace("import \"common\" as common\n", common + "\n")
+                    .replace("{{common.", "{{");
             assertEquals(lex(read(expanded), text), lex(read(source), text), name);
         }
     }
@@ -732,5 +735,31 @@ public class RuleLexerFeaturesTest {
                 """);
         assertEquals(List.of("KEYWORD:MAX", "OPERATOR:=", "KEYWORD:PI"), lex(definition, "MAX = PI"));
         assertEquals(List.of("IDENTIFIER:URL", "IDENTIFIER:url"), lex(definition, "URL url"));
+    }
+
+    @Test
+    public void symbolsMatchTheLongestListedSymbol() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  /[ \\t]+/ -> skip
+                  symbols "> >= >>= . ... + ++ ||" -> OPERATOR
+                  name -> IDENTIFIER
+                  otherwise -> skip
+                """);
+        assertEquals(List.of("OPERATOR:>>=", "IDENTIFIER:a", "OPERATOR:...", "OPERATOR:||", "OPERATOR:+++"),
+                lex(definition, ">>= a ... || +++").subList(0, 5));
+    }
+
+    @Test
+    public void toEolTakesTheRestOfTheLine() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  /[ \\t]+/ -> skip
+                  "//" to eol -> COMMENT
+                  name -> IDENTIFIER
+                  otherwise -> skip
+                """);
+        assertEquals(List.of("IDENTIFIER:a", "COMMENT:// b c", "IDENTIFIER:d"), lex(definition, "a // b c\nd"));
+        assertThrows(IllegalArgumentException.class, () -> read("state S:\n  name to eol -> COMMENT\n"));
     }
 }
