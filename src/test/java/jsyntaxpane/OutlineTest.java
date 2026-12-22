@@ -628,4 +628,32 @@ public class OutlineTest {
                 def last(): pass
                 """));
     }
+
+    @Test
+    public void followedByDescribesWhatComesAfterTheName() throws Exception {
+        RuleLexer.Definition definition = RuleLexer.read(new StringReader("""
+                outline braces:
+                  struct keyword struct  followed by "{" or ":" or word "final" or end
+                  alias keyword type  followed by generics "="
+                  function token IDENTIFIER  followed by "(" ")"
+                initial CODE
+                state CODE:
+                  /[ \\t]+/ -> skip
+                  words "struct type" -> KEYWORD
+                  name -> IDENTIFIER
+                  otherwise -> OPERATOR
+                """));
+        assertEquals("struct A\nstruct B\nstruct C\nalias Id\nalias Pair\nfunction run",
+                render(doc(definition, """
+                        struct A {
+                        struct B : base
+                        struct C
+                        struct D(int x)
+                        type Id = int
+                        type Pair<K, V> = Map
+                        type NotAnAlias int
+                        run ( )
+                        call(1)
+                        """).getOutline()));
+    }
 }

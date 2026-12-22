@@ -334,12 +334,16 @@ final class RuleLexerParser {
                     expression = patterns.expand(c.regex());
                     ignoreCase = c.regexIgnoreCase();
                 }
-                if (c.take("followed")) {
+                boolean not = c.take("not");
+                if (not || c.take("followed")) {
+                    if (not) {
+                        c.require("followed");
+                    }
                     c.require("by");
                     if (eol || form.equals("otherwise")) {
                         throw new IllegalArgumentException("followed by needs a literal, word, words, name or regex");
                     }
-                    expression = followedBy(form, expression, ignoreCase, c, patterns, ids);
+                    expression = followedBy(form, expression, ignoreCase, not, c, patterns, ids);
                     if (form.startsWith("word")) {
                         ignoreCase = false;
                     }
@@ -478,71 +482,20 @@ final class RuleLexerParser {
         return patterns.exports();
     }
 
-    /**
-     * Compiles {@code <match> followed by <what>} to one regex: the match, then a lookahead for what
-     * comes next on the line after optional blanks. Words keep their identifier boundaries.
-     */
-    private static String followedBy(String form, String match, boolean ignoreCase, Cursor c,
+    /** Compiles {@code <match> followed by <what>} to one regex: the match, then a lookahead for what follows. */
+    private static String followedBy(String form, String match, boolean ignoreCase, boolean not, Cursor c,
             PatternExpander patterns, IdChars ids) {
         String part = ids.partClass();
         String head = switch (form) {
-            case "literal" -> escape(match);
+            case "literal" -> FollowedBy.escape(match);
             case "regex" -> match;
             case "word" -> {
-                checkWords(List.of(match), ids);
-                yield "(?<!" + part + ")" + escape(match) + "(?!" + part + ")";
+                FollowedBy.checkWords(List.of(match), ids);
+                yield "(?<!" + part + ")" + FollowedBy.escape(match) + "(?!" + part + ")";
             }
-            default -> {
-                yield "(?<!" + part + ")" + wordAlternation(match, ids, ignoreCase) + "(?!" + part + ")";
-            }
+            default -> "(?<!" + part + ")" + FollowedBy.wordAlternation(match, ids, ignoreCase) + "(?!" + part + ")";
         };
-        String next;
-        if (c.take("name")) {
-            next = patterns.expand("{{name}}");
-        } else if (c.take("words")) {
-            next = wordAlternation(c.quoted(), ids, false) + "(?!" + part + ")";
-        } else if (c.take("word")) {
-            String word = c.quoted();
-            checkWords(List.of(word), ids);
-            next = escape(word) + "(?!" + part + ")";
-        } else if (c.peek('"')) {
-            next = escape(c.quoted());
-        } else if (c.peek('/')) {
-            next = patterns.expand(c.regex());
-        } else {
-            throw new IllegalArgumentException("followed by needs a literal, word, words, name or regex");
-        }
-        return head + "(?=[ \\t\\f]*(?:" + next + "))";
-    }
-
-    private static String wordAlternation(String list, IdChars ids, boolean ignoreCase) {
-        List<String> words = new ArrayList<>(List.of(list.trim().split("\\s+")));
-        checkWords(words, ids);
-        words.sort((a, b) -> b.length() - a.length());
-        StringBuilder out = new StringBuilder(ignoreCase ? "(?i:" : "(?:");
-        for (int i = 0; i < words.size(); i++) {
-            out.append(i == 0 ? "" : "|").append(escape(words.get(i)));
-        }
-        return out.append(')').toString();
-    }
-
-    private static void checkWords(List<String> words, IdChars ids) {
-        for (String word : words) {
-            if (!ids.isWord(word)) {
-                throw new IllegalArgumentException("Invalid word: " + word);
-            }
-        }
-    }
-
-    private static String escape(String text) {
-        StringBuilder out = new StringBuilder();
-        text.codePoints().forEach(cp -> {
-            if (cp < 128 && !Character.isLetterOrDigit(cp)) {
-                out.append('\\');
-            }
-            out.appendCodePoint(cp);
-        });
-        return out.toString();
+        return FollowedBy.lookahead(head, FollowedBy.parse(c, ids, patterns::expand, true), not);
     }
 
     private static String qualify(String reference, String prefix, Map<String, String> aliasInitial) {
@@ -589,6 +542,7 @@ final class RuleLexerParser {
 
         Map<String, String> exports() {
             resolve("name", new ArrayList<>());
+            resolve("ws", new ArrayList<>());
             return Map.copyOf(resolved);
         }
 
@@ -609,6 +563,12 @@ final class RuleLexerParser {
                 return value;
             }
             PatternDefinition definition = definitions.get(name);
+            if (definition == null && name.equals("ws")) {
+                // predefined: blanks within a line
+                value = "(?:[ \\t\\f]+)";
+                resolved.put(name, value);
+                return value;
+            }
             if (definition == null && name.equals("name")) {
                 // predefined: an identifier, as the grammar's identchars define it
                 value = "(?:" + ids.startClass() + ids.partClass() + "*)";

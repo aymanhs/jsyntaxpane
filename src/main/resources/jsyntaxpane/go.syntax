@@ -76,8 +76,8 @@ comment "//"
 dedent
 outline braces:
   function    keyword func
-  struct      keyword type  when /[ \t]+[\p{L}_][\p{L}\p{Nd}_]*(?:\[[^\]\r\n]*\])?[ \t]+struct(?![\p{L}\p{Nd}_])/
-  interface   keyword type  when /[ \t]+[\p{L}_][\p{L}\p{Nd}_]*(?:\[[^\]\r\n]*\])?[ \t]+interface(?![\p{L}\p{Nd}_])/
+  struct      keyword type  followed by generics word "struct"
+  interface   keyword type  followed by generics word "interface"
   alias       keyword type
 fold:
   braces

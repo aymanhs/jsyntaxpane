@@ -112,7 +112,7 @@ outline braces:
   interface   keyword interface
   enum        keyword enum
   trait       keyword trait
-  function    keyword def  when /[ \t]+[\p{L}_$][\p{L}\p{Nd}_$]*[ \t]*\(/
+  function    keyword def  followed by "("
 fold:
   braces
   comments

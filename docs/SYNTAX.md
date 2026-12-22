@@ -344,7 +344,8 @@ pops the balanced state. Strings and comments pushed inside it keep their own
 state, so their braces don't alter its depth. Mark paired delimiters separately
 with `pair` for the editor's matching-bracket actions.
 
-**Names and `followed by`.** `name` is predefined: an identifier, as the grammar's `identchars` define
+**Names and `followed by`.** `{{ws}}` is predefined too: blanks within a line (`/{{ws}}/ -> skip`).
+`name` is predefined: an identifier, as the grammar's `identchars` define
 it. It is a rule on its own (`name -> IDENTIFIER`) and a pattern (`{{name}}`); define a pattern called `name`
 to replace it. Any rule except `otherwise` and `eol` can end its match side with `followed by`, a check on
 what comes next on the same line (blanks skipped, comments not):
@@ -356,8 +357,18 @@ word "open" followed by word "module" -> KEYWORD
 /(?:sealed|non-sealed)/ followed by words "class interface" -> KEYWORD
 ```
 
-What follows can be a quoted literal, `name`, `word "x"`, `words "x y"` or a `/regex/`. The text checked is
-not part of the token. It compiles to a regex lookahead, so a `words` match keeps its identifier boundaries.
+What follows is one or more alternatives separated by `or`. An alternative is a sequence (blanks allowed
+between its parts) of: a quoted literal, `word "x"`, `words "x y"`, `name`, `generics` (an optional `<...>` or
+`[...]` group), `end` (end of line) or a `/regex/`:
+
+```text
+name followed by "(" -> FUNCTION
+/\b(?:if|while)\b/ followed by "(" or "{" or end -> KEYWORD
+```
+
+`not followed by` is the opposite: the rule applies only if that text does not come next
+(`/[A-Z]+/ not followed by name -> CONSTANT`). The text checked is not part of the token. It compiles to a regex lookahead, so a `words` match keeps its
+identifier boundaries.
 
 **State exits.** Put an `exits:` section first in a state to collect the rules that return to its
 parent:

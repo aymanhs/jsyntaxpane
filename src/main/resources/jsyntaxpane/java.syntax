@@ -176,6 +176,24 @@ config:
   SingleColorSelect = true
 identchars "$"
 import "common" as common
+patterns:
+  unicodeEscape /\\u+[0-9a-fA-F]{4}/            # \u000f
+  octalEscape /\\[0-3]?[0-7]{1,2}/              # \101
+  escape /{{unicodeEscape}}|{{octalEscape}}|\\./    # or any other: \n \" \\
+
+  # MAX_VALUE, PI: all capitals, ending where the name ends
+  constant /[A-Z][A-Z0-9_]+(?!{{common.javaIdentifierPart}})/
+
+  # digits may have _ between them: 1_000
+  digits /[0-9](?:[0-9_]*[0-9])?/
+  hexDigits /[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?/
+
+  hexFloat /0[xX](?:{{hexDigits}}(?:\.(?:{{hexDigits}})?)?|\.{{hexDigits}})[pP][+-]?{{digits}}[fFdD]?/
+  hexInt /0[xX]{{hexDigits}}[lL]?/
+  binary /0[bB][01](?:[01_]*[01])?[lL]?/
+  longInt /(?:0|[1-9](?:[0-9_]*[0-9])?|0[0-7_]*[0-7])[lL]/
+  decimal /(?:{{digits}}\.(?:{{digits}})?|\.{{digits}}|{{digits}})(?:[eE][+-]?{{digits}})?[fFdD]?/
+  number /{{hexFloat}}|{{hexInt}}|{{binary}}|{{longInt}}|{{decimal}}/
 outline braces:
   class       keyword class
   interface   keyword interface
@@ -191,12 +209,12 @@ fold:
 initial CODE
 
 state CODE:
-  /[ \t\f]+/ -> skip
+  /{{ws}}/ -> skip
   words "record var module requires transitive exports opens uses provides to with" followed by name -> KEYWORD
   /(?:sealed|non-sealed)/ followed by words "class interface abstract public protected private static final strictfp" -> KEYWORD
   word "permits" followed by name -> KEYWORD
   word "open" followed by word "module" -> KEYWORD
-  /@interface(?![\p{L}\p{Nd}_$])/ -> KEYWORD
+  /@interface(?!{{common.javaIdentifierPart}})/ -> KEYWORD
   /@{{common.javaIdentifier}}(?:\.{{common.javaIdentifier}})*/ -> ANNOTATION
   words "abstract boolean break byte case catch char class const continue do double enum else extends final finally float for default implements import instanceof int interface long native new goto if public short super switch synchronized package private protected transient return void static while this throw throws try volatile strictfp _ true false null" -> KEYWORD
   words "Boolean Byte Character Double Float Integer Object Short Void Class Number Package StringBuffer StringBuilder CharSequence Thread String Throwable Cloneable Comparable Serializable Runnable" -> TYPE
@@ -211,39 +229,44 @@ state CODE:
   /\/\*\*+\// -> COMMENT
   "/**" -> COMMENT, push JAVADOC
   "/*" -> COMMENT, push BLOCK_COMMENT
-  /"""[ \t\f]*$/ -> STRING, push TEXT_BLOCK
-  "\"" -> STRING, push STRING
-  "'" -> STRING, push CHARACTER
-  /0[xX](?:[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?(?:\.(?:[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?)?)?|\.[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?)[pP][+-]?[0-9](?:[0-9_]*[0-9])?[fFdD]?|0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?[lL]?|0[bB][01](?:[01_]*[01])?[lL]?|(?:0|[1-9](?:[0-9_]*[0-9])?|0[0-7_]*[0-7])[lL]|(?:[0-9](?:[0-9_]*[0-9])?\.(?:[0-9](?:[0-9_]*[0-9])?)?|\.[0-9](?:[0-9_]*[0-9])?|[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?[fFdD]?/ -> NUMBER
+  /"""{{ws}}?$/ -> STRING, push TEXT_BLOCK
+  "\"" -> STRING, push DOUBLE_QUOTED
+  "'" -> STRING, push SINGLE_QUOTED
+  /{{number}}/ -> NUMBER
   name followed by "(" -> FUNCTION
-  /[A-Z][A-Z0-9_]+(?!{{common.javaIdentifierPart}})(?![ \t]+\p{L})/ -> CONSTANT
+  # but not a type such as URL in `URL url`
+  /{{constant}}/ not followed by name -> CONSTANT
   name -> IDENTIFIER
   />>>=|<<=|>>=|\.\.\.|>>>|==|<=|>=|!=|&&|\|\||\+\+|--|[+\-*\/&|^%]=|<<|>>|->|::|[;,.=><!~?:+\-*\/&|^%]/ -> OPERATOR
   otherwise -> skip
 
-state STRING:
+# A "string": ends at the closing quote, or at the end of the line if it is not closed.
+state DOUBLE_QUOTED:
   exits:
     "\"" -> STRING
     eol
-  /\\./ -> STRING
+  /{{escape}}/ -> STRING2
   /[^\\"]+/ -> STRING
   otherwise -> STRING
 
-state CHARACTER:
+# A 'c' character literal, ended the same way.
+state SINGLE_QUOTED:
   exits:
     "'" -> STRING
     eol
-  /\\./ -> STRING
+  /{{escape}}/ -> STRING2
   /[^\\']+/ -> STRING
   otherwise -> STRING
 
+# A """ text block: ends only at the closing """, so it can span lines.
 state TEXT_BLOCK:
   exits:
     "\"\"\"" -> STRING
-  /\\./ -> STRING
+  /{{escape}}/ -> STRING2
   /[^\\"]+/ -> STRING
   otherwise -> STRING
 
+# A /* comment */: ends only at the closing */.
 state BLOCK_COMMENT:
   exits:
     "*/" -> COMMENT
@@ -253,6 +276,7 @@ state BLOCK_COMMENT:
 state JAVADOC:
   exits:
     "*/" -> COMMENT
-  /@\p{L}*:?(?!\*\/)/ -> COMMENT2
+  # a tag such as @param or @return
+  /@{{name}}/ -> COMMENT2
   /[^@*]+/ -> COMMENT
   otherwise -> COMMENT

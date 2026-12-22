@@ -402,6 +402,9 @@ final class HeaderBuilder {
             }
         }
 
+        /** The outline sees no identchars of the grammar: a name may contain {@code $}. */
+        private static final IdChars OUTLINE_IDS = new IdChars("$");
+
         @Override
         public void line(int indent, Cursor c, String raw) {
             if (c.take("member")) {
@@ -455,7 +458,7 @@ final class HeaderBuilder {
                 words = new ArrayList<>();
                 do {
                     words.add(c.word());
-                } while (!c.atEnd() && !c.ahead("when") && !c.ahead("after"));
+                } while (!c.atEnd() && !c.ahead("when") && !c.ahead("after") && !c.ahead("followed"));
             } else if (c.take("token")) {
                 String typeName = c.word();
                 try {
@@ -470,16 +473,20 @@ final class HeaderBuilder {
                 throw new IllegalArgumentException("Expected 'keyword' or 'token' after " + kind.grammarName());
             }
             java.util.regex.Pattern when = null;
+            String followedBy = null;
             List<String> after = new ArrayList<>();
             int level = 0;
             int name = -1;
             while (!c.atEnd()) {
-                if (c.take("when")) {
+                if (c.take("followed")) {
+                    c.require("by");
+                    followedBy = FollowedBy.parse(c, OUTLINE_IDS, regex -> regex, false);
+                } else if (c.take("when")) {
                     when = pattern(c, java.util.regex.Pattern.MULTILINE);
                 } else if (c.take("after")) {
                     do {
                         after.add(c.word());
-                    } while (!c.atEnd() && !c.ahead("when") && !c.ahead("level") && !c.ahead("name"));
+                    } while (!c.atEnd() && !c.ahead("when") && !c.ahead("followed") && !c.ahead("level") && !c.ahead("name"));
                 } else if (c.take("level")) {
                     level = Integer.parseInt(c.integer());
                 } else if (c.take("name")) {
@@ -487,6 +494,14 @@ final class HeaderBuilder {
                 } else {
                     throw new IllegalArgumentException("Unexpected text in outline rule: " + raw);
                 }
+            }
+            if (followedBy != null) {
+                if (when != null) {
+                    throw new IllegalArgumentException("Use either 'followed by' or 'when' in a rule");
+                }
+                // a keyword is followed by the name, which is then followed by the text; a token is the name
+                String gap = words != null ? "[ \\t]+" + FollowedBy.outlineName(OUTLINE_IDS) + "[ \\t]*" : "[ \\t]*";
+                when = java.util.regex.Pattern.compile(gap + "(?:" + followedBy + ")", java.util.regex.Pattern.MULTILINE);
             }
             if (words != null && (level != 0 || name >= 0)) {
                 throw new IllegalArgumentException("'level' and 'name' belong to token rules");

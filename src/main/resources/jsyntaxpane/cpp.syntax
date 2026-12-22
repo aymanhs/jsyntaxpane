@@ -68,10 +68,10 @@ abbreviations:
   once "#pragma once"
 identchars "$"
 outline braces:
-  class       keyword class  when /[ \t]+[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*[ \t]*(?:\{|:|<|final|\r|\n|$)/
-  struct      keyword struct union  when /[ \t]+[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*[ \t]*(?:\{|:|<|final|\r|\n|$)/
-  enum        keyword enum  when /[ \t]+[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*[ \t]*(?:\{|:|<|final|\r|\n|$)/
-  module      keyword namespace  when /[ \t]+[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*[ \t]*(?:\{|:|<|final|\r|\n|$)/
+  class       keyword class  followed by "{" or ":" or "<" or word "final" or end
+  struct      keyword struct union  followed by "{" or ":" or "<" or word "final" or end
+  enum        keyword enum  followed by "{" or ":" or "<" or word "final" or end
+  module      keyword namespace  followed by "{" or ":" or "<" or word "final" or end
   member function
   skip /^[ \t]*#/
   ignore name /[A-Z][A-Z0-9_]*/

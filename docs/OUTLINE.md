@@ -32,7 +32,12 @@ Lines of the block:
 - **`<kind> token TYPE [/regex/]`** an entry when a token of that type matches. The name and level are groups
   of the regex (`name N`, `level N`; without a regex the whole token is the name). For `levels` the level is
   the length of the `level` group.
-- Both forms accept **`when /regex/`** (matched against the text after the token, so a keyword can
+- Both forms accept **`followed by ...`**, what comes after the name (the same alternatives as in a state
+  rule: literals, `word`, `words`, `generics`, `end`, `/regex/`, joined by `or`). For a keyword rule the name is
+  the identifier after the keyword; for a token rule the token is the name:
+  `struct keyword struct union  followed by "{" or ":" or end`, `alias keyword type  followed by generics "="`.
+  A name may contain `$`. Use it instead of `when` whenever you can.
+- Both forms also accept **`when /regex/`** (matched against the text after the token, so a keyword can
   require more than itself, like Go's `type X struct`) and **`after w1 w2 ...`** (the token before must be one
   of these, like SQL's `create or replace function`). Rules are tried in order; `ignorecase` after the
   strategy compares keywords ignoring case.

@@ -707,4 +707,30 @@ public class RuleLexerFeaturesTest {
         assertThrows(IllegalArgumentException.class, () -> read("state CODE:\n  otherwise followed by name -> skip\n"));
         assertThrows(IllegalArgumentException.class, () -> read("state CODE:\n  name followed by -> IDENTIFIER\n"));
     }
+
+    @Test
+    public void javaNumbersAndEscapesAreOneTokenEach() throws Exception {
+        RuleLexer.Definition java = RuleLexer.bundled("java");
+        for (String number : List.of("0", "42", "1_000L", "0x1F", "0xFFL", "0b1010_1010", "017L", "1.5", ".5", "1e10",
+                "1.5e-3f", "2D", "0x1.8p3", "0x.8p-1f")) {
+            assertEquals(List.of("NUMBER:" + number), lex(java, number), number);
+        }
+        assertEquals(List.of("CONSTANT:MAX_VALUE", "OPERATOR:+", "CONSTANT:PI", "OPERATOR:;"), lex(java, "MAX_VALUE + PI;"));
+        assertEquals(List.of("IDENTIFIER:URL", "IDENTIFIER:url", "IDENTIFIER:FOOBar"), lex(java, "URL url FOOBar"));
+        assertEquals(List.of("STRING:\"a ", "STRING2:\\u000f", "STRING: b ", "STRING2:\\n\\101", "STRING:\""),
+                lex(java, "\"a \\u000f b \\n\\101\""));
+    }
+
+    @Test
+    public void notFollowedByIsTheOppositeLookahead() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  /[ \\t]+/ -> skip
+                  /[A-Z]+/ not followed by name -> KEYWORD
+                  name -> IDENTIFIER
+                  otherwise -> OPERATOR
+                """);
+        assertEquals(List.of("KEYWORD:MAX", "OPERATOR:=", "KEYWORD:PI"), lex(definition, "MAX = PI"));
+        assertEquals(List.of("IDENTIFIER:URL", "IDENTIFIER:url"), lex(definition, "URL url"));
+    }
 }

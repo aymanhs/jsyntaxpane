@@ -74,7 +74,7 @@ outline braces:
   class       keyword class
   function    keyword function
   interface   keyword interface
-  alias       keyword type  when /[ \t]+[\p{L}_$][\p{L}\p{Nd}_$]*[ \t]*(?:<[^\r\n]*>)?[ \t]*=/
+  alias       keyword type  followed by generics "="
   module      keyword namespace module
   enum        keyword enum
   member function body

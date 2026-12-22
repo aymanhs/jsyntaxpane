@@ -71,8 +71,8 @@ dedent
 semicolon
 identchars "$"
 outline braces:
-  struct      keyword struct union  when /[ \t]+[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*[ \t]*(?:\{|:|<|final|\r|\n|$)/
-  enum        keyword enum  when /[ \t]+[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*[ \t]*(?:\{|:|<|final|\r|\n|$)/
+  struct      keyword struct union  followed by "{" or ":" or "<" or word "final" or end
+  enum        keyword enum  followed by "{" or ":" or "<" or word "final" or end
   member function
   skip /^[ \t]*#/
   ignore name /[A-Z][A-Z0-9_]*/

@@ -73,7 +73,7 @@ action toggle-comments:
   key control NUMBER_SIGN
 outline braces:
   function    keyword function  when /[ \t]+[A-Za-z_]/
-  function    token IDENTIFIER  when /[ \t]*\([ \t]*\)/
+  function    token IDENTIFIER  followed by "(" ")"
 fold:
   braces
 initial CODE
