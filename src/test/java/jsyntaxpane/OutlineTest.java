@@ -315,7 +315,7 @@ public class OutlineTest {
         assertError("Expected 'keyword' or 'token'", "outline flat:\n  class word x\n" + tail);
         assertError("Unknown token type", "outline flat:\n  class token NOPE\n" + tail);
         assertError("has only 0 groups", "outline flat:\n  class token IDENTIFIER /x/ name 2\n" + tail);
-        assertError("Invalid regex", "outline flat:\n  class keyword x when /(/\n" + tail);
+        assertError("Unclosed group", "outline flat:\n  class keyword x followed by /(/\n" + tail);
         assertError("only for 'outline levels'", "outline flat:\n  heading token KEYWORD /(a)/ level 1\n" + tail);
     }
 

@@ -13,7 +13,7 @@ reads the token stream and the text, and the header says what to look for.
 ```
 outline braces:                       # how entries nest: braces | indent | levels | flat
   class       keyword class           # the name is the next identifier
-  struct      keyword type  when /[ \t]+\w+[ \t]+struct\b/
+  struct      keyword type  followed by generics word "struct"
   function    keyword func
   heading     token KEYWORD /^ {0,3}(#{1,6})[ \t]+(.*?)[ \t#]*$/  level 1  name 2
   member                              # methods and fields by the shape of the statement
@@ -36,7 +36,7 @@ Lines of the block:
   rule: literals, `word`, `words`, `generics`, `end`, `/regex/`, joined by `or`). For a keyword rule the name is
   the identifier after the keyword; for a token rule the token is the name:
   `struct keyword struct union  followed by "{" or ":" or end`, `alias keyword type  followed by generics "="`.
-  A name may contain `$`. Use it instead of `when` whenever you can.
+  A name may contain `$`.
 - **Preferred for keywords: the `outline` action on a lexer rule.** The rule that highlights the keyword says
   it makes an entry (the header's `outline` block then only holds `member`, `skip`, `ignore`):
   ```text
@@ -47,8 +47,7 @@ Lines of the block:
   In `followed by`, the leading `name` is the entry's own name and what follows is what must come after it.
   Without `followed by` any following identifier is the name. If the guard fails the rule is skipped and the
   plain keyword rule highlights the word, with no entry. Needs an `outline braces|indent|levels|flat:` block.
-- Both forms also accept **`when /regex/`** (matched against the text after the token, so a keyword can
-  require more than itself, like Go's `type X struct`) and **`after w1 w2 ...`** (the token before must be one
+- Both forms also accept **`after w1 w2 ...`** (the token before must be one
   of these, like SQL's `create or replace function`). Rules are tried in order; `ignorecase` after the
   strategy compares keywords ignoring case.
 - **`member [function] [field] [body]`** finds declarations that have no keyword. Statements start after

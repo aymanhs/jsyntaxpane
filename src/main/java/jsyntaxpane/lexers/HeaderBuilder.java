@@ -458,7 +458,7 @@ final class HeaderBuilder {
                 words = new ArrayList<>();
                 do {
                     words.add(c.word());
-                } while (!c.atEnd() && !c.ahead("when") && !c.ahead("after") && !c.ahead("followed"));
+                } while (!c.atEnd() && !c.ahead("after") && !c.ahead("followed"));
             } else if (c.take("token")) {
                 String typeName = c.word();
                 try {
@@ -481,12 +481,10 @@ final class HeaderBuilder {
                 if (c.take("followed")) {
                     c.require("by");
                     followedBy = FollowedBy.parse(c, OUTLINE_IDS, regex -> regex, false);
-                } else if (c.take("when")) {
-                    when = pattern(c, java.util.regex.Pattern.MULTILINE);
                 } else if (c.take("after")) {
                     do {
                         after.add(c.word());
-                    } while (!c.atEnd() && !c.ahead("when") && !c.ahead("followed") && !c.ahead("level") && !c.ahead("name"));
+                    } while (!c.atEnd() && !c.ahead("followed") && !c.ahead("level") && !c.ahead("name"));
                 } else if (c.take("level")) {
                     level = Integer.parseInt(c.integer());
                 } else if (c.take("name")) {
@@ -496,9 +494,6 @@ final class HeaderBuilder {
                 }
             }
             if (followedBy != null) {
-                if (when != null) {
-                    throw new IllegalArgumentException("Use either 'followed by' or 'when' in a rule");
-                }
                 // a keyword is followed by the name, which is then followed by the text; a token is the name
                 String gap = words != null ? "[ \\t]+" + FollowedBy.outlineName(OUTLINE_IDS) + "[ \\t]*" : "[ \\t]*";
                 when = java.util.regex.Pattern.compile(gap + "(?:" + followedBy + ")", java.util.regex.Pattern.MULTILINE);
