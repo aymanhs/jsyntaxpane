@@ -58,97 +58,109 @@ comment "//"
 dedent
 identchars "$"
 outline braces:
-  class       keyword class
-  trait       keyword trait
-  module      keyword object
-  enum        keyword enum
-  function    keyword def
-  alias       keyword type
 fold:
   braces
   comments
   imports import collapsed
+import "common" as common
+patterns:
+  hexDigits /[0-9a-fA-F][0-9a-fA-F_]*/
+  decimal /(?:{{common.digits}}\.{{common.digits}}|\.{{common.digits}}|{{common.digits}})(?:[eE][+-]?{{common.digits}})?[fFdDlL]?/
+  number /0[xX]{{hexDigits}}[lL]?|{{decimal}}/
 initial CODE
 
 state CODE:
-  "{" -> OPERATOR, pair 3
-  "}" -> OPERATOR, pair -3
+  pairs OPERATOR:
+    "{" "}"
   include BODY
 
 state BODY:
-  /[ \t\f]+/ -> skip
-  /[\p{L}_][\p{L}\p{Nd}_]*"""/ -> STRING, push ITSQ
-  /[\p{L}_][\p{L}\p{Nd}_]*"/ -> STRING, push ITDQ
-  /(?:given|using|extension|opaque|inline|transparent|infix|open|derives|end)(?=[ \t]+[\p{L}_`\[(])/ -> KEYWORD2
+  /{{ws}}/ -> skip
+  /[\p{L}_][\p{L}\p{Nd}_]*"""/ -> STRING, enter ITSQ
+  /[\p{L}_][\p{L}\p{Nd}_]*"/ -> STRING, enter ITDQ
+  words "given using extension opaque inline transparent infix open derives end" followed by /{{ws}}[\p{L}_`\[(]/ -> KEYWORD2
+  word "class" followed by name -> KEYWORD, outline class
+  word "trait" followed by name -> KEYWORD, outline trait
+  word "object" followed by name -> KEYWORD, outline module
+  word "enum" followed by name -> KEYWORD, outline enum
+  word "def" followed by name -> KEYWORD, outline function
+  word "type" followed by name -> KEYWORD, outline alias
   words "abstract case catch class def do else enum export extends final finally for forSome given if implicit import lazy macro match new object override package private protected return sealed super then this throw trait try type val var while with yield" -> KEYWORD
   words "true false null" -> KEYWORD
   words "_" -> KEYWORD
   words "Unit Boolean Byte Char Short Int Long Float Double Any AnyRef AnyVal Nothing Null String" -> TYPE
   /@[\p{L}_$][\p{L}\p{Nd}_$]*(?:\.[\p{L}_$][\p{L}\p{Nd}_$]*)*/ -> ANNOTATION
   /`[^`\r\n]+`?/ -> IDENTIFIER
-  /(?<!class )[\p{L}_$][\p{L}\p{Nd}_$]*(?=[ \t]*\()/ -> FUNCTION
+  /(?<!class ){{name}}/ followed by "(" -> FUNCTION
   /[A-Z][A-Z0-9_]+(?![\p{L}\p{Nd}_$])(?![ \t]+\p{L})/ -> CONSTANT
-  /[\p{L}_$][\p{L}\p{Nd}_$]*/ -> IDENTIFIER
-  /0[xX][0-9a-fA-F][0-9a-fA-F_]*[lL]?|(?:[0-9](?:[0-9_]*[0-9])?\.[0-9](?:[0-9_]*[0-9])?|\.[0-9](?:[0-9_]*[0-9])?|[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?[fFdDlL]?/ -> NUMBER
-  /\/\/.*/ -> COMMENT
+  name -> IDENTIFIER
+  /{{number}}/ -> NUMBER
+  "//" to eol -> COMMENT
   /\/\*\*+\// -> COMMENT
-  "/**" -> COMMENT, push DOC
-  "/*" -> COMMENT, push BLOCK_COMMENT
-  "\"\"\"" -> STRING, push TDQ
-  "\"" -> STRING, push DQ
+  "/**" -> COMMENT, enter DOC
+  "/*" -> COMMENT, enter BLOCK_COMMENT
+  "\"\"\"" -> STRING, enter TDQ
+  "\"" -> STRING, enter DQ
   /'(?:[^'\\\r\n]|\\(?:u+[0-9a-fA-F]{4}|[0-7]{1,3}|.))'/ -> STRING
   /'[\p{L}_][\p{L}\p{Nd}_]*/ -> STRING2
-  "(" -> OPERATOR, pair 1
-  ")" -> OPERATOR, pair -1
-  "[" -> OPERATOR, pair 2
-  "]" -> OPERATOR, pair -2
+  pairs OPERATOR:
+    "(" ")"
+    "[" "]"
   /[-+*\/%<>=!&|^~?:#@\\]+|[;,.]/ -> OPERATOR
   otherwise -> skip
 
 state DQ:
+  exits:
+    "\"" -> STRING
+    eol
   /\\./ -> STRING
-  "\"" -> STRING, pop
   /[^\\"]+/ -> STRING
   otherwise -> STRING
-  eol -> pop
 
 state TDQ:
-  /"{3,}/ -> STRING, pop
+  exits:
+    /"{3,}/ -> STRING
   /[^"]+|"/ -> STRING
 
 # s"..", f"..", raw"..": $name and ${expr} are interpolated
 state ITDQ:
+  exits:
+    "\"" -> STRING
+    eol
   /\\./ -> STRING
-  "\"" -> STRING, pop
-  "${" -> STRING2, push SEXPR
+  "${" -> STRING2, enter SEXPR
   /\$(?:[\p{L}_$][\p{L}\p{Nd}_$]*|\$)/ -> STRING2
   /[^\\"$]+|\$/ -> STRING
-  eol -> pop
 
 state ITSQ:
-  /"{3,}/ -> STRING, pop
-  "${" -> STRING2, push SEXPR
+  exits:
+    /"{3,}/ -> STRING
+  "${" -> STRING2, enter SEXPR
   /\$(?:[\p{L}_$][\p{L}\p{Nd}_$]*|\$)/ -> STRING2
   /[^"$]+|["$]/ -> STRING
 
 state SEXPR:
-  "{" -> OPERATOR, push SBLOCK
-  "}" -> STRING2, pop
+  exits:
+    "}" -> STRING2
+  "{" -> OPERATOR, enter SBLOCK
   include BODY
 
 state SBLOCK:
-  "{" -> OPERATOR, push SBLOCK
-  "}" -> OPERATOR, pop
+  exits:
+    "}" -> OPERATOR
+  "{" -> OPERATOR, enter SBLOCK
   include BODY
 
 state BLOCK_COMMENT:
-  "/*" -> COMMENT, push BLOCK_COMMENT
-  "*/" -> COMMENT, pop
+  exits:
+    "*/" -> COMMENT
+  "/*" -> COMMENT, enter BLOCK_COMMENT
   /[^*\/]+/ -> COMMENT
   otherwise -> COMMENT
 
 state DOC:
-  "*/" -> COMMENT, pop
+  exits:
+    "*/" -> COMMENT
   /\{?@\p{L}+/ -> COMMENT2
   /[^@{*]+/ -> COMMENT
   otherwise -> COMMENT

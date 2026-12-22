@@ -36,81 +36,93 @@ state CODE:
 
 state MARKUP:
   /&(?:[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*|#[0-9]+|#x[0-9a-fA-F]+);/ -> KEYWORD2
-  "<!--" -> COMMENT2, pair 4, push COMMENT
-  "<![CDATA[" -> COMMENT2, pair 3, push CDATA
-  /<\?[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*/ -> TYPE2, pair 2, push INSTR
-  /<!DOCTYPE/ -> TYPE2, pair 2, push DOCTYPE
+  "<!--" -> COMMENT2, pair 4, enter COMMENT
+  "<![CDATA[" -> COMMENT2, pair 3, enter CDATA
+  /<\?[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*/ -> TYPE2, pair 2, enter INSTR
+  /<!DOCTYPE/ -> TYPE2, pair 2, enter DOCTYPE
   /<\/[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*[ \t\r\n]*>/ -> TYPE, pair -1
-  /<\/[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*[ \t]*$/ -> TYPE, pair -1, push CLOSE_TAG
-  /<[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*/ -> TYPE, pair 1, push TAG
+  /<\/[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*[ \t]*$/ -> TYPE, pair -1, enter CLOSE_TAG
+  /<[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*/ -> TYPE, pair 1, enter TAG
 
 state INSTR:
+  exits:
+    "?>" -> TYPE2, pair -2
   /[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*[ \t]*=/ -> IDENTIFIER
-  "\"" -> STRING, push DQ
-  "'" -> STRING, push SQ
-  "?>" -> TYPE2, pair -2, pop
+  "\"" -> STRING, enter DQ
+  "'" -> STRING, enter SQ
   otherwise -> skip
 
 state TAG:
+  exits:
+    "/>" -> TYPE, pair -1
+    ">" -> TYPE
   /[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*[ \t]*=/ -> IDENTIFIER
-  "\"" -> STRING, push ADQ
-  "'" -> STRING, push ASQ
-  "/>" -> TYPE, pair -1, pop
-  ">" -> TYPE, pop
+  "\"" -> STRING, enter ADQ
+  "'" -> STRING, enter ASQ
   otherwise -> skip
 
 state CLOSE_TAG:
-  /[ \t]*>/ -> TYPE, pop
+  exits:
+    /[ \t]*>/ -> TYPE
+    unmatched -> retry
   /[ \t]+/ -> skip
-  otherwise -> pop, retry
 
 state DOCTYPE:
-  "\"" -> STRING, push DQ
-  "'" -> STRING, push SQ
-  "[" -> OPERATOR, push SUBSET
-  ">" -> TYPE2, pair -2, pop
+  exits:
+    ">" -> TYPE2, pair -2
+  "\"" -> STRING, enter DQ
+  "'" -> STRING, enter SQ
+  "[" -> OPERATOR, enter SUBSET
   /[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*/ -> KEYWORD
   otherwise -> skip
 
 state SUBSET:
-  "<!--" -> COMMENT2, push COMMENT
-  /<!(?:ELEMENT|ATTLIST|ENTITY|NOTATION)/ -> TYPE2, push DECL
-  /<\?[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*/ -> TYPE2, push INSTR
+  exits:
+    "]" -> OPERATOR
+  "<!--" -> COMMENT2, enter COMMENT
+  /<!(?:ELEMENT|ATTLIST|ENTITY|NOTATION)/ -> TYPE2, enter DECL
+  /<\?[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*/ -> TYPE2, enter INSTR
   /%[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*;/ -> KEYWORD2
-  "]" -> OPERATOR, pop
   otherwise -> skip
 
 state DECL:
-  "\"" -> STRING, push DQ
-  "'" -> STRING, push SQ
+  exits:
+    ">" -> TYPE2
+  "\"" -> STRING, enter DQ
+  "'" -> STRING, enter SQ
   /#[A-Z]+/ -> KEYWORD2
   /[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*/ -> IDENTIFIER
   /%[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*;/ -> KEYWORD2
-  ">" -> TYPE2, pop
   otherwise -> skip
 
 state DQ:
-  "\"" -> STRING, pop
+  exits:
+    "\"" -> STRING
   /[^"]+/ -> STRING
 
 state SQ:
-  "'" -> STRING, pop
+  exits:
+    "'" -> STRING
   /[^']+/ -> STRING
 
 state ADQ:
-  "\"" -> STRING, pop
+  exits:
+    "\"" -> STRING
   /&(?:[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*|#[0-9]+|#x[0-9a-fA-F]+);/ -> KEYWORD2
   /[^"&]+|&/ -> STRING
 
 state ASQ:
-  "'" -> STRING, pop
+  exits:
+    "'" -> STRING
   /&(?:[:_\p{L}][:_\p{L}\p{Nd}.\-\u00B7]*|#[0-9]+|#x[0-9a-fA-F]+);/ -> KEYWORD2
   /[^'&]+|&/ -> STRING
 
 state COMMENT:
-  "-->" -> COMMENT2, pair -4, pop
+  exits:
+    "-->" -> COMMENT2, pair -4
   otherwise -> COMMENT
 
 state CDATA:
-  "]]>" -> COMMENT2, pair -3, pop
+  exits:
+    "]]>" -> COMMENT2, pair -3
   otherwise -> COMMENT

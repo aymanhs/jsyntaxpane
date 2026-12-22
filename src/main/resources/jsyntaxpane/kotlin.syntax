@@ -72,99 +72,113 @@ comment "//"
 dedent
 semicolon
 outline braces:
-  class       keyword class
-  interface   keyword interface
-  module      keyword object
-  function    keyword fun
-  alias       keyword typealias
 fold:
   braces
   comments
   imports import collapsed
+patterns:
+  digits /[0-9][0-9_]*/
+  hexDigits /[0-9a-fA-F][0-9a-fA-F_]*/
+  binDigits /[01][01_]*/
+  decimal /{{digits}}(?:\.{{digits}})?(?:[eE][+-]?{{digits}})?/
+  suffix /[uU][lL]?|[lL]|[fF]/
+  number /(?:0[xX]{{hexDigits}}|0[bB]{{binDigits}}|{{decimal}}){{suffix}}?/
 initial CODE
 
 state CODE:
-  /[ \t\f]+/ -> skip
+  /{{ws}}/ -> skip
+  word "class" followed by name -> KEYWORD, outline class
+  word "interface" followed by name -> KEYWORD, outline interface
+  word "object" followed by name -> KEYWORD, outline module
+  word "fun" -> KEYWORD, outline function
+  word "typealias" followed by name -> KEYWORD, outline alias
   words "as break class continue do else false for fun if import in interface is null object package return super this throw true try typealias typeof val var when while" -> KEYWORD
   words "actual abstract annotation companion const crossinline data enum expect external final infix inline inner internal lateinit noinline open operator out override private protected public reified sealed suspend tailrec vararg" -> KEYWORD2
   words "Any Boolean Byte Char Double Float Int Long Nothing Short String UByte UInt ULong UShort Unit" -> TYPE
   /@[\p{L}_][\p{L}\p{Nd}_]*/ -> ANNOTATION
   /`[^`\r\n]+`?/ -> IDENTIFIER
-  /(?<!class )[\p{L}_][\p{L}\p{Nd}_]*(?=[ \t]*\()/ -> FUNCTION
+  /(?<!class ){{name}}/ followed by "(" -> FUNCTION
   /[A-Z][A-Z0-9_]+(?![\p{L}\p{Nd}_])(?![ \t]+\p{L})/ -> CONSTANT
-  /[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER
-  /(?:0[xX][0-9a-fA-F][0-9a-fA-F_]*|0[bB][01][01_]*|[0-9][0-9_]*(?:\.[0-9][0-9_]*)?(?:[eE][+-]?[0-9][0-9_]*)?)(?:[uU][lL]?|[lL]|[fF])?/ -> NUMBER
-  /\/\/.*/ -> COMMENT
-  "/*" -> COMMENT, push BLOCK_COMMENT
-  "\"\"\"" -> STRING, push RAW
-  "\"" -> STRING, push STRING
-  "'" -> STRING, push CHARACTER
-  "(" -> OPERATOR, pair 1
-  ")" -> OPERATOR, pair -1
-  "[" -> OPERATOR, pair 2
-  "]" -> OPERATOR, pair -2
-  "{" -> OPERATOR, pair 3
-  "}" -> OPERATOR, pair -3
-  /!==|===|\.\.<|!in|!is|\?\.|\?:|!!|::|->|\.\.|==|!=|<=|>=|&&|\|\||\+\+|--|[+\-*\/%]=|[+\-*\/%<>=!.,;:?@]/ -> OPERATOR
+  name -> IDENTIFIER
+  /{{number}}/ -> NUMBER
+  "//" to eol -> COMMENT
+  "/*" -> COMMENT, enter BLOCK_COMMENT
+  "\"\"\"" -> STRING, enter RAW
+  "\"" -> STRING, enter STRING
+  "'" -> STRING, enter CHARACTER
+  pairs OPERATOR:
+    "(" ")"
+    "[" "]"
+    "{" "}"
+  symbols "!== === ..< !in !is ?. ?: !! :: -> .. == != <= >= && || ++ -- += -= *= /= %= + - * / % < > = ! . , ; : ? @" -> OPERATOR
   otherwise -> skip
 
 state STRING:
+  exits:
+    "\"" -> STRING
+    eol
   /\\./ -> STRING
-  "${" -> STRING, push TEMPLATE
-  "\"" -> STRING, pop
+  "${" -> STRING, enter TEMPLATE
   /[^\\"$]+/ -> STRING
   otherwise -> STRING
-  eol -> pop
 
 state CHARACTER:
+  exits:
+    "'" -> STRING
+    eol
   /\\./ -> STRING
-  "'" -> STRING, pop
   /[^\\']+/ -> STRING
   otherwise -> STRING
-  eol -> pop
 
 state RAW:
-  "\"\"\"" -> STRING, pop
+  exits:
+    "\"\"\"" -> STRING
   /[^"]+/ -> STRING
   otherwise -> STRING
 
 state BLOCK_COMMENT:
-  "/*" -> COMMENT, push BLOCK_COMMENT
-  "*/" -> COMMENT, pop
+  exits:
+    "*/" -> COMMENT
+  "/*" -> COMMENT, enter BLOCK_COMMENT
   /[^*\/]+/ -> COMMENT
   otherwise -> COMMENT
 
 # the expression of a ${ } template: everything stays STRING
 state TEMPLATE:
-  "\"\"\"" -> STRING, push TRAW
-  "\"" -> STRING, push TSTRING
-  "'" -> STRING, push TCHAR
-  "/*" -> STRING, push TCOMMENT
+  exits:
+    "}" -> STRING
+  "\"\"\"" -> STRING, enter TRAW
+  "\"" -> STRING, enter TSTRING
+  "'" -> STRING, enter TCHAR
+  "/*" -> STRING, enter TCOMMENT
   /\/\/.*/ -> STRING
-  "{" -> STRING, push TEMPLATE
-  "}" -> STRING, pop
+  "{" -> STRING, enter TEMPLATE
   /[^"'\/{}]+/ -> STRING
   otherwise -> STRING
 
 state TSTRING:
+  exits:
+    "\"" -> STRING
   /\\./ -> STRING
-  "\"" -> STRING, pop
   /[^\\"]+/ -> STRING
   otherwise -> STRING
 
 state TCHAR:
+  exits:
+    "'" -> STRING
   /\\./ -> STRING
-  "'" -> STRING, pop
   /[^\\']+/ -> STRING
   otherwise -> STRING
 
 state TRAW:
-  "\"\"\"" -> STRING, pop
+  exits:
+    "\"\"\"" -> STRING
   /[^"]+/ -> STRING
   otherwise -> STRING
 
 state TCOMMENT:
-  "/*" -> STRING, push TCOMMENT
-  "*/" -> STRING, pop
+  exits:
+    "*/" -> STRING
+  "/*" -> STRING, enter TCOMMENT
   /[^*\/]+/ -> STRING
   otherwise -> STRING

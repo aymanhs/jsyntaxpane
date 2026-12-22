@@ -21,3 +21,20 @@ patterns:
   longInt /(?:0|[1-9](?:[0-9_]*[0-9])?|0[0-7_]*[0-7])[lL]/
   decimal /(?:{{digits}}\.(?:{{digits}})?|\.{{digits}}|{{digits}})(?:[eE][+-]?{{digits}})?[fFdD]?/
   number /{{hexFloat}}|{{hexInt}}|{{binary}}|{{longInt}}|{{decimal}}/
+
+  # C and C++: 1'000'000, 0x1.8p3f, 0b101u, 10UL
+  cDigits /[0-9](?:'?[0-9])*/
+  cHexDigits /[0-9a-fA-F](?:'?[0-9a-fA-F])*/
+  cBinDigits /[01](?:'?[01])*/
+  cHexFloat /0[xX](?:{{cHexDigits}}(?:\.(?:{{cHexDigits}})?)?|\.{{cHexDigits}})[pP][+-]?{{cDigits}}[fFlL]?/
+  cHexInt /0[xX](?:{{cHexDigits}})?[uU]?[lL]{0,2}[uU]?/
+  cBinary /0[bB]{{cBinDigits}}[uU]?[lL]{0,2}[uU]?/
+  cDecimalFloat /(?:{{cDigits}}\.(?:{{cDigits}})?|\.{{cDigits}})(?:[eE][+-]?{{cDigits}})?[fFlLdD]?/
+  cExponentFloat /{{cDigits}}[eE][+-]?{{cDigits}}[fFlLdD]?/
+  cInteger /{{cDigits}}(?:[uU]?[lL]{0,2}[uU]?|[fFdD])/
+  cNumber /{{cHexFloat}}|{{cHexInt}}|{{cBinary}}|{{cDecimalFloat}}|{{cExponentFloat}}|{{cInteger}}/
+
+  # JavaScript and TypeScript: 0xFF, 0b1010, 0o17, with _ between digits
+  hexLiteral /0[xX]{{hexDigits}}/
+  binaryLiteral /0[bB][01](?:[01_]*[01])?/
+  octalLiteral /0[oO][0-7](?:[0-7_]*[0-7])?/

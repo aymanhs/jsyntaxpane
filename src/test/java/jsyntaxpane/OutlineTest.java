@@ -656,4 +656,40 @@ public class OutlineTest {
                         call(1)
                         """).getOutline()));
     }
+
+    @Test
+    public void contextualKeywordsAsNamesMakeNoEntries() throws Exception {
+        assertEquals("class A\n  field record\n  method with\n  record P",
+                java("class A { int record = 5; void with() {} record P(int x) {} }"));
+    }
+
+    @Test
+    public void outlineActionOnALexerRuleMakesTheEntry() throws Exception {
+        RuleLexer.Definition definition = RuleLexer.read(new StringReader("""
+                outline braces:
+                  ignore statement import
+                initial CODE
+                state CODE:
+                  /{{ws}}/ -> skip
+                  word "class" followed by name -> KEYWORD, outline class
+                  words "struct union" followed by name /[{:]|final|$/ -> KEYWORD, outline struct
+                  word "fn" followed by name "(" -> KEYWORD, outline function
+                  words "class struct union fn" -> KEYWORD
+                  name -> IDENTIFIER
+                  pairs OPERATOR:
+                    "{" "}"
+                    "(" ")"
+                  otherwise -> OPERATOR
+                """));
+        assertEquals("class A\nstruct S\nstruct U\nfunction f\nclass B",
+                render(doc(definition, """
+                        class A { Object o = Foo.class; }
+                        struct S { }
+                        union U : base { }
+                        struct Other x;
+                        fn f() { }
+                        fn (int x);
+                        class B { }
+                        """).getOutline()));
+    }
 }

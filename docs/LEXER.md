@@ -44,7 +44,7 @@ Lexing a line, at each position:
    - `ident(?=\s*\()`-like lookahead rules: `LookaheadGuard` answers "no match possible" cheaply, and only
      "maybe" falls through to the real regex;
    - any other regex: `Matcher.lookingAt` on a reused matcher (one per rule, repointed at each line).
-3. apply the rule's action to the stack (`push`, `pop`, `switch`, balanced push, `retry`) and emit the token.
+3. apply the rule's action to the stack (`enter`, `pop`, `switch`, balanced enter, `retry`) and emit the token.
    Empty matches are rejected. Text no rule matches becomes one unstyled run.
 4. at the end of the line, `eol` rules of the current state fire (after the others, subject to their conditions), repeatedly if they pop.
 

@@ -15,14 +15,14 @@ initial CODE
 
 state CODE:
   /[ \t]+/ -> skip
-  /#.*/ -> COMMENT
+  "#" to eol -> COMMENT
   /^(?:language|extends|type|files|comment|autoclose|dedent|semicolon|mark|completions|abbreviations|outline|blocks|fold|action|popup|config|initial|identchars|kind|import|patterns)(?![\p{L}\p{Nd}_])/ -> KEYWORD
-  /^state(?![\p{L}\p{Nd}_])/ -> KEYWORD, push STATE_NAME
-  /(?:include)(?![\p{L}\p{Nd}_])/ -> KEYWORD, push NAME_REF
-  /pairs(?![\p{L}\p{Nd}_])/ -> KEYWORD, push PAIR_TYPE
+  /^state(?![\p{L}\p{Nd}_])/ -> KEYWORD, enter STATE_NAME
+  /(?:include)(?![\p{L}\p{Nd}_])/ -> KEYWORD, enter NAME_REF
+  /pairs(?![\p{L}\p{Nd}_])/ -> KEYWORD, enter PAIR_TYPE
   words "otherwise symbols to eol exits unmatched not followed by or generics end word words ignorecase as class key text tooltip icon off set submenu none braces indent levels flat" -> KEYWORD
-  "->" -> OPERATOR, push ACTIONS
-  "\"\"\"" -> STRING, push ABB_TEMPLATE
+  "->" -> OPERATOR, enter ACTIONS
+  "\"\"\"" -> STRING, enter ABB_TEMPLATE
   /"(?:[^"\\\r\n]|\\.)*"?/ -> STRING
   /\/(?:[^\/\\\r\n\[]|\\.|\[(?:[^\]\\\r\n]|\\.)*\]?)+\/?i?/ -> REGEX
   /-?[0-9]+/ -> NUMBER
@@ -31,39 +31,44 @@ state CODE:
   otherwise -> skip
 
 state ABB_TEMPLATE:
-  /^[ \t]*"""/ -> STRING, pop
+  exits:
+    /^[ \t]*"""/ -> STRING
   otherwise -> STRING
 
 # the state name of "state NAME:"
 state STATE_NAME:
+  exits:
+    ":" -> OPERATOR
+    unmatched -> retry
   /[ \t]+/ -> skip
   /[A-Za-z_][A-Za-z0-9_.]*/ -> TYPE
-  ":" -> OPERATOR, pop
-  otherwise -> pop, retry
 
 state PAIR_TYPE:
+  exits:
+    ":" -> OPERATOR
+    eol
+    unmatched -> retry
   /[ \t]+/ -> skip
   /[A-Z][A-Z0-9_]*/ -> KEYWORD2
-  ":" -> OPERATOR, pop
-  otherwise -> pop, retry
-  eol -> pop
 
-# a state named by include, push or switch
+# a state named by include, enter or switch
 state NAME_REF:
+  exits:
+    /[A-Za-z_][A-Za-z0-9_.]*/ -> TYPE
+    unmatched -> retry
   /[ \t]+/ -> skip
-  /[A-Za-z_][A-Za-z0-9_.]*/ -> TYPE, pop
-  otherwise -> pop, retry
 
 # everything after "->" up to the end of the line
 state ACTIONS:
+  exits:
+    eol
   /[ \t]+/ -> skip
-  /#.*/ -> COMMENT
-  /(?:push|switch)(?![\p{L}\p{Nd}_])/ -> KEYWORD, push NAME_REF
-  /(?:skip|pop|retry|balanced|balanceOpen|balanceClose|pair|symbol|kind|after|unless)(?![\p{L}\p{Nd}_])/ -> KEYWORD
+  "#" to eol -> COMMENT
+  /(?:enter|switch)(?![\p{L}\p{Nd}_])/ -> KEYWORD, enter NAME_REF
+  /(?:skip|pop|retry|balanced|balanceOpen|balanceClose|pair|symbol|kind|after|unless|outline)(?![\p{L}\p{Nd}_])/ -> KEYWORD
   /[A-Z][A-Z0-9_]*(?![\p{L}\p{Nd}_])/ -> KEYWORD2
   /"(?:[^"\\\r\n]|\\.)*"?/ -> STRING
   /\^?-?[0-9]+/ -> NUMBER
   /[,()]/ -> OPERATOR
   /[A-Za-z_][A-Za-z0-9_.]*/ -> IDENTIFIER
   otherwise -> skip
-  eol -> pop

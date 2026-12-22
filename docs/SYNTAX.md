@@ -23,8 +23,8 @@ comment "#"
 # Rules are tried in order at the current position; the first match wins.
 state CODE:
   /[ \t]+/ -> skip
-  "#" -> COMMENT, push LINE_COMMENT
-  "\"" -> STRING, push STRING
+  "#" -> COMMENT, enter LINE_COMMENT
+  "\"" -> STRING, enter STRING
   words "if else while return function" -> KEYWORD
   /[A-Za-z_]\w*/ -> IDENTIFIER
   /[0-9]+(?:\.[0-9]+)?/ -> NUMBER
@@ -259,10 +259,10 @@ initial CODE
 
 # Rules are tried in order.
 state CODE:
-  word "function" -> KEYWORD, push FUNCTION_NAME
+  word "function" -> KEYWORD, enter FUNCTION_NAME
   word "if" -> KEYWORD
-  "/*" -> COMMENT, push DOC_COMMENT
-  "\"" -> STRING, push STRING
+  "/*" -> COMMENT, enter DOC_COMMENT
+  "\"" -> STRING, enter STRING
   "{" -> OPERATOR, pair 3, balanceOpen
   "}" -> OPERATOR, pair -3, balanceClose
   /[A-Za-z_]\w*/ -> IDENTIFIER
@@ -282,7 +282,7 @@ state DOC_COMMENT: # Highlight tags inside comments.
 state STRING: # Interpolations temporarily return to CODE.
   "\"" -> STRING, pop
   /\\./ -> STRING2
-  "${" -> STRING2, push CODE balanced
+  "${" -> STRING2, enter CODE balanced
   otherwise -> STRING
 ```
 
@@ -336,9 +336,19 @@ across lines and incremental edits. Empty matches are rejected, including
 zero-width matches detected at runtime. Avoid pathological regexes: Java regex
 backtracking has no built-in execution timeout.
 
-`push` and `pop` manage states; `otherwise -> pop, retry` returns without
-consuming the current character. Popping the initial state is an error.
-A balanced push counts braces using rules
+**Outline entries.** A rule can also make a document-outline entry with `outline KIND`
+(`class`, `interface`, `enum`, `function`, ...). The grammar needs an `outline braces|indent|levels|flat:`
+block in its header; see [OUTLINE.md](OUTLINE.md):
+
+```text
+word "class" followed by name -> KEYWORD, outline class
+word "def" -> KEYWORD, outline function
+```
+
+`enter` moves into a state and a state is left by its `exits:` section (or an explicit `pop`);
+`unmatched -> retry` inside `exits:` leaves without consuming the current character (the explicit form is
+`otherwise -> pop, retry`). Popping the initial state is an error.
+A balanced `enter` counts braces using rules
 explicitly marked `balanceOpen` and `balanceClose`: the close at depth zero
 pops the balanced state. Strings and comments pushed inside it keep their own
 state, so their braces don't alter its depth. Mark paired delimiters separately
@@ -439,20 +449,20 @@ state EXPR:                 # a ${...} interpolation: all of CODE, plus its own 
   include CODE
 ```
 
-**Remembering text in a state.** `push NAME(1, 2)` stores regex groups of the rule as the
+**Remembering text in a state.** `enter NAME(1, 2)` stores regex groups of the rule as the
 state's arguments, and rules of that state use them as `${1}`, `${2}` in literals and regexes
 (a regex argument is quoted). The arguments are part of the saved lexer state, so incremental
 edits and multi-line constructs work.
 
 ```text
 state CODE:
-  /r(#*)"/ -> STRING, push RAW(1)          # Rust raw string: r##"..."##
+  /r(#*)"/ -> STRING, enter RAW(1)          # Rust raw string: r##"..."##
 state RAW:
   "\"${1}" -> STRING, pop                  # closes only with the same number of #
   otherwise -> STRING
 ```
 
-`push NAME(^1)` hands on the current state's own argument instead of a group, and
+`enter NAME(^1)` hands on the current state's own argument instead of a group, and
 `switch NAME(...)` replaces the current state rather than stacking on it. Together they let a
 line-level state pass its context along (YAML block scalars carry the indentation of the line that
 opened them).
@@ -469,14 +479,14 @@ state STRING:
 
 **Embedding another grammar.** `import "script" as js` (before the states) loads
 `jsyntaxpane/script.syntax` (or whatever your `RuleLexer.Imports` returns) and adds its states
-under the alias. Refer to them as `js.STATE`, or just `js` for its initial state, in `push` and
-`include`. Each grammar keeps its own kinds and states, so a host can push into an embedded
+under the alias. Refer to them as `js.STATE`, or just `js` for its initial state, in `enter` and
+`include`. Each grammar keeps its own kinds and states, so a host can enter an embedded
 language and leave it with its own closing rule:
 
 ```text
 import "javascript" as js
 state HTML:
-  "<script>" -> KEYWORD2, push SCRIPT
+  "<script>" -> KEYWORD2, enter SCRIPT
 state SCRIPT:
   "</script>" -> KEYWORD2, pop
   include js

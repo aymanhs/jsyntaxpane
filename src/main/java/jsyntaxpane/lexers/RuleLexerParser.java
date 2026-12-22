@@ -17,6 +17,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import jsyntaxpane.Token;
 import jsyntaxpane.TokenType;
+import jsyntaxpane.outline.OutlineKind;
+import jsyntaxpane.outline.OutlineSpec;
 
 /** Parser for the resource form of {@link RuleLexer}. */
 final class RuleLexerParser {
@@ -36,7 +38,11 @@ final class RuleLexerParser {
         }
         builder.identChars(main.identChars());
         builder.header(main.header());
-        emit(main, "", builder, imports, new ArrayList<>());
+        List<OutlineSpec.Rule> outlineRules = new ArrayList<>();
+        emit(main, "", builder, imports, new ArrayList<>(), outlineRules);
+        if (!outlineRules.isEmpty() || main.header().outline() != null) {
+            builder.header(withOutlineRules(main.header(), outlineRules));
+        }
         return builder.build();
     }
 
@@ -176,7 +182,7 @@ final class RuleLexerParser {
      * (or just {@code alias} for their initial state).
      */
     private static Map<String, String> emit(Grammar grammar, String prefix, RuleLexer.Builder builder, RuleLexer.Imports imports,
-            List<String> loading) throws IOException {
+            List<String> loading, List<OutlineSpec.Rule> outlineRules) throws IOException {
         Map<String, String> aliasInitial = new LinkedHashMap<>();
         Map<String, String> importedPatterns = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : grammar.imports().entrySet()) {
@@ -194,7 +200,7 @@ final class RuleLexerParser {
             builder.identChars(imported.identChars());
             String importedPrefix = prefix + entry.getKey() + ".";
             loading.add(name);
-            Map<String, String> exports = emit(imported, importedPrefix, builder, imports, loading);
+            Map<String, String> exports = emit(imported, importedPrefix, builder, imports, loading, outlineRules);
             loading.remove(loading.size() - 1);
             aliasInitial.put(entry.getKey(), imported.initial() == null ? null : importedPrefix + imported.initial());
             exports.forEach((pattern, value) -> importedPatterns.put(entry.getKey() + "." + pattern, value));
@@ -337,6 +343,9 @@ final class RuleLexerParser {
                     expression = patterns.expand(c.regex());
                     ignoreCase = c.regexIgnoreCase();
                 }
+                String rawForm = form;
+                String rawExpression = expression;
+                List<List<FollowedBy.Atom>> followedAlternatives = null;
                 if (c.take("to")) {
                     c.require("eol");
                     if (!form.equals("literal")) {
@@ -354,7 +363,12 @@ final class RuleLexerParser {
                     if (eol || form.equals("otherwise")) {
                         throw new IllegalArgumentException("followed by needs a literal, word, words, name or regex");
                     }
-                    expression = followedBy(form, expression, ignoreCase, not, c, patterns, ids);
+                    if (not) {
+                        expression = followedBy(form, expression, ignoreCase, true, c, patterns, ids, null);
+                    } else {
+                        followedAlternatives = new ArrayList<>();
+                        expression = followedBy(form, expression, ignoreCase, false, c, patterns, ids, followedAlternatives);
+                    }
                     if (form.startsWith("word")) {
                         ignoreCase = false;
                     }
@@ -383,6 +397,7 @@ final class RuleLexerParser {
                     case "literal" -> skip ? state.literalSkip(expression) : state.literal(expression, type);
                     default -> skip ? state.regexSkip(expression, ignoreCase) : state.regex(expression, type, ignoreCase);
                 };
+                OutlineKind outlineKind = null;
                 boolean first = eol && !exitRule; // ordinary eol rules start with their transition
                 while (first || c.take(",")) {
                     first = false;
@@ -423,7 +438,7 @@ final class RuleLexerParser {
                             rule.symbolFlags((byte) flags);
                         }
                         case "pair" -> rule.pair(Byte.parseByte(c.integer()));
-                        case "push", "switch" -> {
+                        case "enter", "switch" -> {
                             String target = qualify(c.qualified(), prefix, aliasInitial);
                             int[] captures = new int[0];
                             if (c.take("(")) {
@@ -467,6 +482,7 @@ final class RuleLexerParser {
                                 rule.after(types, kindIds);
                             }
                         }
+                        case "outline" -> outlineKind = OutlineKind.parse(c.hyphenated());
                         case "pop" -> rule.pop();
                         case "balanceOpen" -> rule.balanceOpen();
                         case "balanceClose" -> rule.balanceClose();
@@ -474,6 +490,9 @@ final class RuleLexerParser {
                     }
                 }
                 c.end();
+                if (outlineKind != null) {
+                    outlineRules.add(outlineRule(outlineKind, rawForm, rawExpression, followedAlternatives, ids));
+                }
                 if (exitRule) {
                     rule.pop();
                 }
@@ -493,12 +512,61 @@ final class RuleLexerParser {
         return patterns.exports();
     }
 
+    /**
+     * The outline rule of an {@code outline KIND} action: the rule's word(s) are the keywords and its
+     * {@code followed by name ...} says what must follow the name (no {@code followed by}: any name).
+     */
+    private static OutlineSpec.Rule outlineRule(OutlineKind kind, String form, String expression,
+            List<List<FollowedBy.Atom>> alternatives, IdChars ids) {
+        List<String> words = switch (form) {
+            case "word", "literal" -> List.of(expression);
+            case "words" -> List.of(expression.trim().split("\\s+"));
+            default -> throw new IllegalArgumentException("outline needs a word, words or quoted literal");
+        };
+        java.util.regex.Pattern when = null;
+        if (alternatives != null) {
+            List<String> rests = new ArrayList<>();
+            boolean optional = false;
+            for (List<FollowedBy.Atom> alternative : alternatives) {
+                if (!alternative.get(0).name()) {
+                    throw new IllegalArgumentException("outline needs 'followed by name ...': the entry's name comes first");
+                }
+                List<FollowedBy.Atom> rest = alternative.subList(1, alternative.size());
+                if (rest.isEmpty()) {
+                    optional = true;
+                } else {
+                    rests.add(FollowedBy.sequence(rest));
+                }
+            }
+            String after = rests.isEmpty() ? "" : "[ \\t]*(?:" + String.join("|", rests) + ")" + (optional ? "?" : "");
+            when = java.util.regex.Pattern.compile("[ \\t]+" + FollowedBy.outlineName(ids) + after,
+                    java.util.regex.Pattern.MULTILINE);
+        }
+        return new OutlineSpec.Rule(kind, words, null, null, when, List.of(), 0, 0);
+    }
+
+    /** The header's outline with the rules of the {@code outline} actions added. */
+    private static Header withOutlineRules(Header header, List<OutlineSpec.Rule> derived) {
+        OutlineSpec spec = header.outline();
+        if (spec == null) {
+            throw new IllegalArgumentException("The outline actions need an 'outline braces:' (or indent, levels, flat) block");
+        }
+        List<OutlineSpec.Rule> rules = new ArrayList<>(spec.rules());
+        rules.addAll(derived);
+        if (rules.isEmpty() && spec.member() == null) {
+            throw new IllegalArgumentException("The outline has no rules");
+        }
+        return header.withOutline(new OutlineSpec(spec.strategy(), spec.ignoreCase(), rules, spec.member(),
+                spec.skipLines(), spec.ignoreNames(), spec.ignoreStatements()));
+    }
+
     /** Compiles {@code <match> followed by <what>} to one regex: the match, then a lookahead for what follows. */
     private static String followedBy(String form, String match, boolean ignoreCase, boolean not, Cursor c,
-            PatternExpander patterns, IdChars ids) {
+            PatternExpander patterns, IdChars ids, List<List<FollowedBy.Atom>> collect) {
         String part = ids.partClass();
         String head = switch (form) {
-            case "literal" -> FollowedBy.escape(match);
+            case "literal" -> FollowedBy.escape(match)
+                    + (ids.part(match.codePointBefore(match.length())) ? "(?!" + part + ")" : "");
             case "regex" -> match;
             case "word" -> {
                 FollowedBy.checkWords(List.of(match), ids);
@@ -506,7 +574,11 @@ final class RuleLexerParser {
             }
             default -> "(?<!" + part + ")" + FollowedBy.wordAlternation(match, ids, ignoreCase) + "(?!" + part + ")";
         };
-        return FollowedBy.lookahead(head, FollowedBy.parse(c, ids, patterns::expand, true), not);
+        List<List<FollowedBy.Atom>> alternatives = FollowedBy.alternatives(c, ids, patterns::expand, true);
+        if (collect != null) {
+            collect.addAll(alternatives);
+        }
+        return FollowedBy.lookahead(head, FollowedBy.join(alternatives), not);
     }
 
     private static String qualify(String reference, String prefix, Map<String, String> aliasInitial) {

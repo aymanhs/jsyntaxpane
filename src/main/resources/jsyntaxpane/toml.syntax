@@ -12,33 +12,41 @@ abbreviations:
 comment "#"
 outline flat:
   section     token TYPE2 /^[ \t]*\[+[ \t]*([^\]]*?)[ \t]*\]+/
+patterns:
+  date /[0-9]{4}-[0-9]{2}-[0-9]{2}/
+  time /[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?/
+  dateTime /{{date}}(?:[Tt ]{{time}}(?:[Zz]|[+-][0-9]{2}:[0-9]{2})?)?/
+  digits /[0-9](?:_?[0-9])*/
+  decimal /[+-]?{{digits}}(?:\.{{digits}})?(?:[eE][+-]?{{digits}})?/
+  number /(?:{{dateTime}}|{{time}})|0x[0-9a-fA-F_]+|0o[0-7_]+|0b[01_]+|[+-]?(?:inf|nan)|{{decimal}}/
 initial CODE
 
 state CODE:
-  /#.*/ -> COMMENT
+  "#" to eol -> COMMENT
   /^[ \t]*\[\[[A-Za-z0-9_. \t"'-]+\]\]/ -> TYPE2
   /^[ \t]*\[[A-Za-z0-9_. \t"'-]+\]/ -> TYPE2
-  /[ \t\f]+/ -> skip
+  /{{ws}}/ -> skip
   /(?:[A-Za-z0-9_-]++|"(?:[^"\\\r\n]++|\\[^\r\n])*+"|'[^'\r\n]*+')(?:[ \t]*\.[ \t]*(?:[A-Za-z0-9_-]++|"(?:[^"\\\r\n]++|\\[^\r\n])*+"|'[^'\r\n]*+'))*+(?=[ \t]*=)/ -> TYPE
-  "\"\"\"" -> STRING, push ML_BASIC
-  "'''" -> STRING, push ML_LITERAL
+  "\"\"\"" -> STRING, enter ML_BASIC
+  "'''" -> STRING, enter ML_LITERAL
   /"(?:[^"\\\r\n]++|\\[^\r\n])*+"?|'[^'\r\n]*+'?/ -> STRING
   words "true false" -> KEYWORD
-  /(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[Tt ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2})?)?|[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?)|0x[0-9a-fA-F_]+|0o[0-7_]+|0b[01_]+|[+-]?(?:inf|nan)|[+-]?[0-9](?:_?[0-9])*(?:\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?/ -> NUMBER
-  "[" -> OPERATOR, pair 1
-  "]" -> OPERATOR, pair -1
-  "{" -> OPERATOR, pair 2
-  "}" -> OPERATOR, pair -2
+  /{{number}}/ -> NUMBER
+  pairs OPERATOR:
+    "[" "]"
+    "{" "}"
   /[=,.]/ -> OPERATOR
   otherwise -> skip
 
 state ML_BASIC:
-  /"{3}"{0,2}/ -> STRING, pop
+  exits:
+    /"{3}"{0,2}/ -> STRING
   /\\./ -> STRING
   /[^"\\]+/ -> STRING
   otherwise -> STRING
 
 state ML_LITERAL:
-  /'{3}'{0,2}/ -> STRING, pop
+  exits:
+    /'{3}'{0,2}/ -> STRING
   /[^']+/ -> STRING
   otherwise -> STRING

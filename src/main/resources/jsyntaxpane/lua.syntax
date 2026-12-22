@@ -53,50 +53,58 @@ config:
   Style.COMMENT = 0x339933, 2
 kind "cont" = 1
 outline flat:
-  function    keyword function  when /[ \t]+[\p{L}_]/
+patterns:
+  digits /[0-9]+/
+  hexDigits /[0-9a-fA-F]+/
+  hex /0[xX](?:{{hexDigits}}(?:\.[0-9a-fA-F]*)?|\.{{hexDigits}})(?:[pP][+-]?{{digits}})?/
+  decimal /(?:{{digits}}(?:\.[0-9]*)?|\.{{digits}})(?:[eE][+-]?{{digits}})?/
+  number /{{hex}}|{{decimal}}/
 initial CODE
 
 state CODE:
-  /[ \t\f]+/ -> skip
+  /{{ws}}/ -> skip
   /^#!.*/ -> COMMENT2
-  /--\[(=*)\[/ -> COMMENT, push LONG_COMMENT(1)
-  /--.*/ -> COMMENT
-  /\[(=*)\[/ -> STRING, push LONG_STRING(1)
+  /--\[(=*)\[/ -> COMMENT, enter LONG_COMMENT(1)
+  "--" to eol -> COMMENT
+  /\[(=*)\[/ -> STRING, enter LONG_STRING(1)
   words "true false nil" -> KEYWORD
+  word "function" followed by name -> KEYWORD, outline function
   words "and break do else elseif end for function goto if in local not or repeat return then until while" -> KEYWORD
   /<(?:const|close)>/ -> KEYWORD2
-  /[\p{L}_][\p{L}\p{Nd}_]*(?=[ \t]*\()/ -> FUNCTION
-  /[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER
-  /0[xX](?:[0-9a-fA-F]+(?:\.[0-9a-fA-F]*)?|\.[0-9a-fA-F]+)(?:[pP][+-]?[0-9]+)?|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/ -> NUMBER
-  "\"" -> STRING, push DQ
-  "'" -> STRING, push SQ
-  "(" -> OPERATOR, pair 1
-  ")" -> OPERATOR, pair -1
-  "[" -> OPERATOR, pair 2
-  "]" -> OPERATOR, pair -2
-  "{" -> OPERATOR, pair 3
-  "}" -> OPERATOR, pair -3
-  /\.\.\.|\.\.|==|~=|<=|>=|\/\/|<<|>>|::|[+\-*\/%^#&~|<>=;:,.]/ -> OPERATOR
+  name followed by "(" -> FUNCTION
+  name -> IDENTIFIER
+  /{{number}}/ -> NUMBER
+  "\"" -> STRING, enter DQ
+  "'" -> STRING, enter SQ
+  pairs OPERATOR:
+    "(" ")"
+    "[" "]"
+    "{" "}"
+  symbols "... .. == ~= <= >= // << >> :: + - * / % ^ # & ~ | < > = ; : , ." -> OPERATOR
   otherwise -> skip
 
 state DQ:
+  exits:
+    "\"" -> STRING
+    eol, unless after kind "cont"
   /\\./ -> STRING2
   /\\$/ -> STRING, kind "cont"
-  "\"" -> STRING, pop
   /[^\\"]+/ -> STRING
-  eol -> pop, unless after kind "cont"
 
 state SQ:
+  exits:
+    "'" -> STRING
+    eol, unless after kind "cont"
   /\\./ -> STRING2
   /\\$/ -> STRING, kind "cont"
-  "'" -> STRING, pop
   /[^\\']+/ -> STRING
-  eol -> pop, unless after kind "cont"
 
 state LONG_STRING:
-  "]${1}]" -> STRING, pop
+  exits:
+    "]${1}]" -> STRING
   /[^\]]+|\]/ -> STRING
 
 state LONG_COMMENT:
-  "]${1}]" -> COMMENT, pop
+  exits:
+    "]${1}]" -> COMMENT
   /[^\]]+|\]/ -> COMMENT

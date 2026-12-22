@@ -31,23 +31,23 @@ fold:
 initial CODE
 
 state CODE:
-  /[ \t\f]+/ -> skip
+  /{{ws}}/ -> skip
   /"(?:[^"\\\r\n]++|\\[^\r\n])*+"(?=[ \t\r\n]*:)/ -> TYPE
   /"(?:[^"\\\r\n]++|\\[^\r\n])*+"/ -> STRING
-  "\"" -> STRING, push STRING
+  "\"" -> STRING, enter STRING
   words "true false null" -> KEYWORD
   /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/ -> NUMBER
   /[\p{L}_$][\p{L}\p{Nd}_$]*/ -> skip
-  "{" -> OPERATOR, pair 1
-  "}" -> OPERATOR, pair -1
-  "[" -> OPERATOR, pair 2
-  "]" -> OPERATOR, pair -2
+  pairs OPERATOR:
+    "{" "}"
+    "[" "]"
   /[:,]/ -> OPERATOR
   otherwise -> skip
 
 # an unterminated string ends with its line
 state STRING:
+  exits:
+    eol
   /\\./ -> STRING
   /[^\\"]+/ -> STRING
   otherwise -> STRING
-  eol -> pop

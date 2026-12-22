@@ -34,8 +34,8 @@ public class RuleLexerFeaturesTest {
                     "{" "}"
                   "<" -> OPERATOR, pair 1
                   ">" -> OPERATOR, pair -1
-                  "@" -> DEFAULT, push INNER
-                  "\\"" -> STRING, push STRING
+                  "@" -> DEFAULT, enter INNER
+                  "\\"" -> STRING, enter STRING
                   otherwise -> skip
                 state INNER:
                   "!" -> DEFAULT, pop
@@ -78,7 +78,7 @@ public class RuleLexerFeaturesTest {
                   pairs OPERATOR:
                     "(" ")"
                     "{" "}"
-                  "@" -> DEFAULT, push INNER
+                  "@" -> DEFAULT, enter INNER
                   otherwise -> skip
                 state INNER:
                   "!" -> DEFAULT, pop
@@ -122,7 +122,7 @@ public class RuleLexerFeaturesTest {
                   word /{{letter}}+/
                   letter /a|b/i
                 state CODE:
-                  /({{word}})(#*)"/ -> STRING, push RAW(2)
+                  /({{word}})(#*)"/ -> STRING, enter RAW(2)
                   otherwise -> skip
                 state RAW:
                   "\\"${1}" -> STRING, pop
@@ -135,7 +135,7 @@ public class RuleLexerFeaturesTest {
                 patterns:
                   body /[a-z]+/
                 state CODE:
-                  /r(#*)"/ -> STRING, push RAW(1)
+                  /r(#*)"/ -> STRING, enter RAW(1)
                 state RAW:
                   /{{body}}"${1}/ -> STRING, pop
                   otherwise -> STRING
@@ -237,14 +237,11 @@ public class RuleLexerFeaturesTest {
                 assertNotNull(input);
                 source = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             }
-            String common;
-            try (var input = RuleLexer.class.getResourceAsStream("/jsyntaxpane/common.syntax")) {
-                assertNotNull(input);
-                common = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            }
-            // the same grammar with the shared patterns written into it instead of imported
-            String expanded = source.replace("import \"common\" as common\n", common + "\n")
-                    .replace("{{common.", "{{");
+            // the same grammar with the identifier patterns written out instead of shared
+            String expanded = source
+                    .replace("{{common.javaIdentifier}}", "[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*")
+                    .replace("{{common.javaIdentifierStart}}", "[\\p{javaJavaIdentifierStart}]")
+                    .replace("{{common.javaIdentifierPart}}", "[\\p{javaJavaIdentifierPart}]");
             assertEquals(lex(read(expanded), text), lex(read(source), text), name);
         }
     }
@@ -254,8 +251,8 @@ public class RuleLexerFeaturesTest {
         RuleLexer.Definition definition = read("""
                 state CODE:
                   /[a-z]+/ -> IDENTIFIER
-                  "\\"" -> STRING, push STRING
-                  "/*" -> COMMENT, push COMMENT
+                  "\\"" -> STRING, enter STRING
+                  "/*" -> COMMENT, enter COMMENT
                   otherwise -> skip
                 state STRING:
                   exits:
@@ -285,9 +282,9 @@ public class RuleLexerFeaturesTest {
         String code = """
                 state CODE:
                   /[a-z]+/ -> IDENTIFIER
-                  "\\"" -> STRING, push STRING
-                  "/**" -> COMMENT, push DOC
-                  "/*" -> COMMENT, push COMMENT
+                  "\\"" -> STRING, enter STRING
+                  "/**" -> COMMENT, enter DOC
+                  "/*" -> COMMENT, enter COMMENT
                   otherwise -> skip
                 """;
         RuleLexer.Definition explicit = read(code + """
@@ -332,7 +329,7 @@ public class RuleLexerFeaturesTest {
         RuleLexer.Definition definition = read("""
                 kind "cont" = 1
                 state CODE:
-                  "\\"" -> STRING, push STRING
+                  "\\"" -> STRING, enter STRING
                   /[a-z]+/ -> IDENTIFIER
                   otherwise -> skip
                 state STRING:
@@ -355,7 +352,7 @@ public class RuleLexerFeaturesTest {
     public void unmatchedExitRetriesAfterOrdinaryRules() throws Exception {
         RuleLexer.Definition definition = read("""
                 state CODE:
-                  "@" -> OPERATOR, push NAME
+                  "@" -> OPERATOR, enter NAME
                   /[a-z]+/ -> IDENTIFIER
                   otherwise -> OPERATOR
                 state NAME:
@@ -374,7 +371,7 @@ public class RuleLexerFeaturesTest {
         RuleLexer.Definition definition = read("""
                 kind "end" = 1
                 state CODE:
-                  "@" -> OPERATOR, push NAME
+                  "@" -> OPERATOR, enter NAME
                 state NAME:
                   exits:
                     /end/i -> TYPE, kind "end", symbol DEFINITION CLASS, pair -4
@@ -411,7 +408,7 @@ public class RuleLexerFeaturesTest {
         RuleLexer.Definition definition = read("""
                 state CODE:
                   /[ \\t]+/ -> skip
-                  "(" -> OPERATOR, push INNER
+                  "(" -> OPERATOR, enter INNER
                   include COMMON
                   otherwise -> skip
                 state INNER:
@@ -450,7 +447,7 @@ public class RuleLexerFeaturesTest {
 
     private static final String RAW = """
             state CODE:
-              /r(#*)"/ -> STRING, push RAW(1)
+              /r(#*)"/ -> STRING, enter RAW(1)
               /[a-z]+/ -> IDENTIFIER
               otherwise -> skip
             state RAW:
@@ -484,7 +481,7 @@ public class RuleLexerFeaturesTest {
     public void capturedArgumentsWorkForHeredocsAndLiterals() throws Exception {
         RuleLexer.Definition definition = read("""
                 state CODE:
-                  /<<-?(["']?)([A-Za-z_]+)\\1/ -> OPERATOR, push HEREDOC(2)
+                  /<<-?(["']?)([A-Za-z_]+)\\1/ -> OPERATOR, enter HEREDOC(2)
                   /[a-z]+/ -> IDENTIFIER
                   otherwise -> skip
                 state HEREDOC:
@@ -493,8 +490,8 @@ public class RuleLexerFeaturesTest {
                 """);
         assertEquals(List.of("IDENTIFIER:cat", "OPERATOR:<<'EOS'", "STRING:body EOS stays", "STRING:EOSX",
                 "OPERATOR:  EOS", "IDENTIFIER:after"), lex(definition, "cat <<'EOS'\nbody EOS stays\nEOSX\n  EOS\nafter"));
-        assertThrows(IllegalArgumentException.class, () -> read("state A:\n /x/ -> KEYWORD, push A(2)\n"));
-        assertThrows(IllegalArgumentException.class, () -> read("state A:\n \"x\" -> KEYWORD, push A(1)\n"));
+        assertThrows(IllegalArgumentException.class, () -> read("state A:\n /x/ -> KEYWORD, enter A(2)\n"));
+        assertThrows(IllegalArgumentException.class, () -> read("state A:\n \"x\" -> KEYWORD, enter A(1)\n"));
     }
 
     @Test
@@ -548,7 +545,7 @@ public class RuleLexerFeaturesTest {
                 state CODE:
                   /[ \\t]+/ -> skip
                   words "var function" -> KEYWORD, kind "fn"
-                  "\\"" -> STRING, push STR
+                  "\\"" -> STRING, enter STR
                   /[a-z]+/ -> IDENTIFIER
                   otherwise -> skip
                 state STR:
@@ -559,7 +556,7 @@ public class RuleLexerFeaturesTest {
                 import "script" as js
                 kind "tag" = 1
                 state HTML:
-                  "<script>" -> KEYWORD2, kind "tag", push SCRIPT
+                  "<script>" -> KEYWORD2, kind "tag", enter SCRIPT
                   /[a-z]+/ -> DEFAULT
                   otherwise -> skip
                 state SCRIPT:
@@ -621,7 +618,7 @@ public class RuleLexerFeaturesTest {
                 kind "cont" = 1
                 state CODE:
                   /[ \\t]+/ -> skip
-                  "\\"" -> STRING, push STR
+                  "\\"" -> STRING, enter STR
                   /[a-z]+/ -> IDENTIFIER
                   otherwise -> skip
                 state STR:
@@ -761,5 +758,25 @@ public class RuleLexerFeaturesTest {
                 """);
         assertEquals(List.of("IDENTIFIER:a", "COMMENT:// b c", "IDENTIFIER:d"), lex(definition, "a // b c\nd"));
         assertThrows(IllegalArgumentException.class, () -> read("state S:\n  name to eol -> COMMENT\n"));
+    }
+
+    @Test
+    public void enterAndUnmatchedWork() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  /[ \\t]+/ -> skip
+                  "(" -> OPERATOR, enter ARGS
+                  name -> IDENTIFIER
+                  otherwise -> skip
+                state ARGS:
+                  exits:
+                    ")" -> OPERATOR
+                    unmatched -> retry
+                  /[0-9]+/ -> NUMBER
+                """);
+        assertEquals(List.of("OPERATOR:(", "NUMBER:12", "OPERATOR:)", "IDENTIFIER:x"), lex(definition, "(12) x"));
+        // push was renamed to enter
+        assertThrows(IllegalArgumentException.class, () -> read(
+                "state CODE:\n  \"(\" -> OPERATOR, push A\nstate A:\n  otherwise -> skip\n"));
     }
 }

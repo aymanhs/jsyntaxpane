@@ -60,6 +60,12 @@ public record Header(String language, String extendsName, List<String> types, Li
                 actions, popup, outline, blocks, fold, config, Map.of());
     }
 
+    /** The same header with another outline. */
+    public Header withOutline(jsyntaxpane.outline.OutlineSpec other) {
+        return new Header(language, extendsName, types, comment, autoclose, dedent, semicolon, mark, completions,
+                actions, popup, other, blocks, fold, config, abbreviations, files, completionItems);
+    }
+
     public Header {
         types = List.copyOf(types);
         mark = List.copyOf(mark);

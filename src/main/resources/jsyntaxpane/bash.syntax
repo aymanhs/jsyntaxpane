@@ -72,43 +72,41 @@ comment "#"
 action toggle-comments:
   key control NUMBER_SIGN
 outline braces:
-  function    keyword function  when /[ \t]+[A-Za-z_]/
   function    token IDENTIFIER  followed by "(" ")"
 fold:
   braces
 initial CODE
 
 state CODE:
-  /[ \t\f]+/ -> skip
+  /{{ws}}/ -> skip
   # a here-string (<<<) is not a here-document
   "<<<" -> skip
   # here-documents: the delimiter is remembered; a quoted one means no expansions in the body
-  /<<-?[ \t]*(?:"([^"\r\n]+)"|'([^'\r\n]+)')/ -> OPERATOR, push HEREDOC_RAW(1, 2)
-  /<<-?[ \t]*\\?([A-Za-z_][A-Za-z0-9_]*)/ -> OPERATOR, push HEREDOC(1)
-  /#!.*/ -> COMMENT2
-  /#.*/ -> COMMENT
-  "$((" -> KEYWORD, pair 6
-  "))" -> KEYWORD, pair -6
+  /<<-?[ \t]*(?:"([^"\r\n]+)"|'([^'\r\n]+)')/ -> OPERATOR, enter HEREDOC_RAW(1, 2)
+  /<<-?[ \t]*\\?([A-Za-z_][A-Za-z0-9_]*)/ -> OPERATOR, enter HEREDOC(1)
+  "#!" to eol -> COMMENT2
+  "#" to eol -> COMMENT
+  pairs KEYWORD:
+    "$((" "))"
   words "if" -> KEYWORD, pair 5
   words "fi" -> KEYWORD, pair -5
   words "do" -> KEYWORD, pair 4
   words "done" -> KEYWORD, pair -4
   words "case" -> KEYWORD, pair 5
   words "esac" -> KEYWORD, pair -5
-  "(" -> OPERATOR, pair 1
-  ")" -> OPERATOR, pair -1
-  "{" -> OPERATOR, pair 3
-  "}" -> OPERATOR, pair -3
-  "[" -> OPERATOR, pair 2
-  "]" -> OPERATOR, pair -2
+  pairs OPERATOR:
+    "(" ")"
+    "{" "}"
+    "[" "]"
   /\$\{[^}\r\n]*\}|\$[A-Za-z_][A-Za-z0-9_]*/ -> STRING2
-  /-eq|-ne|-lt|-gt|-ge|-le|>=|<=|==|!=|-z|-n|=~|\+\+|[$#&.;+\-=\/@]/ -> OPERATOR
+  symbols "-eq -ne -lt -gt -ge -le >= <= == != -z -n =~ ++ $ # & . ; + - = / @" -> OPERATOR
   words "continue yes" -> KEYWORD
   words "then else elif for in until while break local continue" -> KEYWORD
   words "alias apropos apt aspell awk bash basename bc bg builtin bzip2 cal cat cd cfdisk chgrp chmod chown" -> KEYWORD
   words "chroot chkconfig cksum clear cmp comm command continue cp cron crontab csplit cut date dc dd" -> KEYWORD
   words "ddrescue declare df diff diff3 dig dir dircolors dirname dirs dmesg du echo egrep eject enable env" -> KEYWORD
   words "ethtool eval exec exit expect expand export expr false fdformat fdisk fg fgrep file find fmt fold" -> KEYWORD
+  word "function" followed by name -> KEYWORD, outline function
   words "format free fsck ftp function gawk getopts grep groups gzip hash head history hostname id ifconfig" -> KEYWORD
   words "ifdown ifup import install join kill killall less let ln locate logname logout look lpc lpr lprint" -> KEYWORD
   words "lprintd lprintq lprm ls lsof man mkdir mkfifo mkisofs mknod more mount mtools mv mmv netstat nice" -> KEYWORD
@@ -118,28 +116,32 @@ state CODE:
   words "strace su sudo sum symlink sync tail tar tee test time times touch top traceroute trap tr true" -> KEYWORD
   words "tsort tty type ulimit umask umount unalias uname unexpand uniq units unset unshar useradd usermod" -> KEYWORD
   words "users uuencode uudecode v vdir vi vmstat watch wc whereis which who whoami Wget write xargs yes" -> KEYWORD
-  "\"" -> STRING, push DQ_STRING
-  "'" -> STRING, push SQ_STRING
+  "\"" -> STRING, enter DQ_STRING
+  "'" -> STRING, enter SQ_STRING
   /`[^\r\n`\\]+`/ -> STRING2
   /:[a-zA-Z][a-zA-Z0-9_]*/ -> TYPE
   /[a-zA-Z_][a-zA-Z0-9_]*/ -> IDENTIFIER
   otherwise -> skip
 
 state DQ_STRING:
+  exits:
+    "\"" -> STRING
   /\\./ -> STRING
-  "\"" -> STRING, pop
   otherwise -> STRING
 
 state SQ_STRING:
-  "'" -> STRING, pop
+  exits:
+    "'" -> STRING
   otherwise -> STRING
 
 # the body of an unquoted here-document still expands $variables
 state HEREDOC:
-  /^\t*${1}[ \t]*$/ -> OPERATOR, pop
+  exits:
+    /^\t*${1}[ \t]*$/ -> OPERATOR
   /\$\{[^}\r\n]*\}|\$[A-Za-z_][A-Za-z0-9_]*/ -> STRING2
   otherwise -> STRING
 
 state HEREDOC_RAW:
-  /^\t*${1}${2}[ \t]*$/ -> OPERATOR, pop
+  exits:
+    /^\t*${1}${2}[ \t]*$/ -> OPERATOR
   otherwise -> STRING

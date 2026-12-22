@@ -143,10 +143,10 @@ public class GrammarTest {
     @Test
     public void syntaxFiles() {
         check("syntax", "# c\nlanguage \"X\"\nkind \"v\" = 1\nstate CODE:\n  words ignorecase \"a b\" -> KEYWORD, kind \"v\" # t\n"
-                + "  /re+\\/x/i -> STRING, push OTHER(1, ^2) balanced\n  include BASE\n  eol -> pop, unless after kind \"v\"",
+                + "  /re+\\/x/i -> STRING, enter OTHER(1, ^2) balanced\n  include BASE\n  eol -> pop, unless after kind \"v\"",
                 "COMMENT:# c", "KEYWORD:language", "STRING:\"X\"", "KEYWORD:kind", "NUMBER:1", "KEYWORD:state", "TYPE:CODE",
                 "KEYWORD:words", "KEYWORD:ignorecase", "STRING:\"a b\"", "OPERATOR:->", "KEYWORD2:KEYWORD", "KEYWORD:kind",
-                "COMMENT:# t", "REGEX:/re+\\/x/i", "KEYWORD2:STRING", "KEYWORD:push", "TYPE:OTHER", "NUMBER:1", "NUMBER:^2",
+                "COMMENT:# t", "REGEX:/re+\\/x/i", "KEYWORD2:STRING", "KEYWORD:enter", "TYPE:OTHER", "NUMBER:1", "NUMBER:^2",
                 "KEYWORD:balanced", "KEYWORD:include", "TYPE:BASE", "KEYWORD:eol", "KEYWORD:pop", "KEYWORD:unless");
         check("syntax", "state CODE:\n  pairs OPERATOR:\n    \"(\" \")\"",
                 "KEYWORD:state", "TYPE:CODE", "KEYWORD:pairs", "KEYWORD2:OPERATOR", "STRING:\"(\"", "STRING:\")\"");

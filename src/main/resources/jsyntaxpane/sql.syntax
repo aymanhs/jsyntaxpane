@@ -63,9 +63,9 @@ outline flat ignorecase:
 initial CODE
 
 state CODE:
-  /[ \t\f]+/ -> skip
-  /--.*/ -> COMMENT
-  "/*" -> COMMENT, push BLOCK_COMMENT
+  /{{ws}}/ -> skip
+  "--" to eol -> COMMENT
+  "/*" -> COMMENT, enter BLOCK_COMMENT
   # multi-word keywords win over the single words they start with
   /(?:allow\s+reverse\s+scans|global\s+temporary|is\s+ref\s+cursor|package\s+body)(?![\p{javaJavaIdentifierPart}])/i -> KEYWORD
   words ignorecase "FILTER OVER PARTITION RECURSIVE RETURNING WINDOW" -> KEYWORD
@@ -88,24 +88,28 @@ state CODE:
   words ignorecase "ZEROFILL" -> KEYWORD
   # numbers before operators: .5 is a number, not a dot and a 5
   /(?:[0-9]+\.[0-9]*|\.[0-9]+|[0-9]+)(?:[eE][+-]?[0-9]+)?[fF]?/ -> NUMBER
-  /->>|->|::|\|\||<=|>=|<>|!=|[(){}\[\];,.@=><!~?:]/ -> OPERATOR
-  "\"" -> STRING, push DQ_STRING
-  "'" -> STRING, push SQ_STRING
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=[ \t]*\()/ -> FUNCTION
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
+  symbols "->> -> :: || <= >= <> != ( ) { } [ ] ; , . @ = > < ! ~ ? :" -> OPERATOR
+  "\"" -> STRING, enter DQ_STRING
+  "'" -> STRING, enter SQ_STRING
+  name followed by "(" -> FUNCTION
+  name -> IDENTIFIER
   otherwise -> skip
 
 state BLOCK_COMMENT:
-  "*/" -> COMMENT, pop
+  exits:
+    "*/" -> COMMENT
   otherwise -> COMMENT
 
 # a doubled quote or a backslash escape stays inside the string
+# a doubled quote is an escaped quote: only a quote not followed by another one closes the string
 state DQ_STRING:
+  exits:
+    /"(?!")/ -> STRING
   /""|\\./ -> STRING
-  "\"" -> STRING, pop
   otherwise -> STRING
-
+# a doubled quote is an escaped quote: only a quote not followed by another one closes the string
 state SQ_STRING:
+  exits:
+    /'(?!')/ -> STRING
   /''|\\./ -> STRING
-  "'" -> STRING, pop
   otherwise -> STRING

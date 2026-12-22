@@ -68,10 +68,6 @@ abbreviations:
   once "#pragma once"
 identchars "$"
 outline braces:
-  class       keyword class  followed by "{" or ":" or "<" or word "final" or end
-  struct      keyword struct union  followed by "{" or ":" or "<" or word "final" or end
-  enum        keyword enum  followed by "{" or ":" or "<" or word "final" or end
-  module      keyword namespace  followed by "{" or ":" or "<" or word "final" or end
   member function
   skip /^[ \t]*#/
   ignore name /[A-Z][A-Z0-9_]*/
@@ -79,39 +75,45 @@ outline braces:
 fold:
   braces
   comments
+import "common" as common
 initial CODE
 
 state CODE:
-  /[ \t\f]+/ -> skip
+  /{{ws}}/ -> skip
+  word "class" followed by name /[{:<]/ or name word "final" or name end -> KEYWORD, outline class
+  word "enum" followed by name /[{:<]/ or name word "final" or name end -> KEYWORD, outline enum
+  word "namespace" followed by name /[{:<]/ or name word "final" or name end -> KEYWORD, outline module
   words "break concept consteval constexpr constinit co_await co_return co_yield decltype noexcept nullptr requires static_assert thread_local case catch continue default do else for goto enum if inline mutable noinline return safecast sealed selectany sizeof static_cast switch template this thread throw try typedef typeid typename using uuid value virtual while new delete friend class namespace" -> KEYWORD
+  word "struct" followed by name /[{:<]/ or name word "final" or name end -> TYPE, outline struct
+  word "union" followed by name /[{:<]/ or name word "final" or name end -> TYPE, outline struct
   words "static auto char8_t char16_t char32_t struct union volatile register extern const signed unsigned bool char double int long float short void public protected private explicit export wchar_t" -> TYPE
   words "operator and bitor or xor compl bitand and_eq or_eq xor_eq not not_eq" -> OPERATOR
   words "cin cout" -> TYPE2
-  /(?:u8|u|U|L)?R"([^ ()\\"\t\r\n]{0,16})\(/ -> STRING, push RAW(1)
+  /(?:u8|u|U|L)?R"([^ ()\\"\t\r\n]{0,16})\(/ -> STRING, enter RAW(1)
   /"(?:[^"\\]++|\\.)*+(?:"|\\)?|'(?:[^'\\]++|\\.)*+(?:'|\\)?/ -> STRING
   words "true false" -> NUMBER
-  /0[xX](?:[0-9a-fA-F](?:'?[0-9a-fA-F])*(?:\.(?:[0-9a-fA-F](?:'?[0-9a-fA-F])*)?)?|\.[0-9a-fA-F](?:'?[0-9a-fA-F])*)[pP][+-]?[0-9](?:'?[0-9])*[fFlL]?|0[xX](?:[0-9a-fA-F](?:'?[0-9a-fA-F])*)?[uU]?[lL]{0,2}[uU]?|0[bB][01](?:'?[01])*[uU]?[lL]{0,2}[uU]?|(?:[0-9](?:'?[0-9])*\.(?:[0-9](?:'?[0-9])*)?|\.[0-9](?:'?[0-9])*)(?:[eE][+-]?[0-9](?:'?[0-9])*)?[fFlLdD]?|[0-9](?:'?[0-9])*[eE][+-]?[0-9](?:'?[0-9])*[fFlLdD]?|[0-9](?:'?[0-9])*(?:[uU]?[lL]{0,2}[uU]?|[fFdD])/ -> NUMBER
+  /{{common.cNumber}}/ -> NUMBER
   /#define|#elif|#else|#endif|#error|#ifdef|#ifndef|#if|#import|#include|#line|#pragma|#undef|#using/ -> KEYWORD2
-  "(" -> OPERATOR, pair 1
-  ")" -> OPERATOR, pair -1
-  "{" -> OPERATOR, pair 3
-  "}" -> OPERATOR, pair -3
-  "[" -> OPERATOR, pair 2
-  "]" -> OPERATOR, pair -2
-  /\/\/.*/ -> COMMENT
-  "/*" -> COMMENT, push BLOCK_COMMENT
-  /[=;,.><!~?:+\-*\/&|^%]/ -> OPERATOR
+  pairs OPERATOR:
+    "(" ")"
+    "{" "}"
+    "[" "]"
+  "//" to eol -> COMMENT
+  "/*" -> COMMENT, enter BLOCK_COMMENT
+  symbols "= ; , . > < ! ~ ? : + - * / & | ^ %" -> OPERATOR
   /#[#A-Z0-9_]*+|[A-Z0-9_]++(?![\p{javaJavaIdentifierPart}])/ -> TYPE
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=[ \t]*\()/ -> FUNCTION
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
+  name followed by "(" -> FUNCTION
+  name -> IDENTIFIER
   otherwise -> skip
 
 state BLOCK_COMMENT:
-  "*/" -> COMMENT, pop
+  exits:
+    "*/" -> COMMENT
   /[^*]+/ -> COMMENT
   otherwise -> COMMENT
 
 state RAW:
-  ")${1}\"" -> STRING, pop
+  exits:
+    ")${1}\"" -> STRING
   /[^)]+/ -> STRING
   otherwise -> STRING

@@ -5,59 +5,63 @@ kind "javadoc.tag" = 1
 initial CODE
 
 state CODE:
-  /\/\/.*/ -> COMMENT
+  "//" to eol -> COMMENT
   "/**/" -> COMMENT
-  "/**" -> COMMENT, push JAVADOC
-  "/*" -> COMMENT, push BLOCK_COMMENT
-  "\"\"\"" -> STRING, push TEXT_BLOCK
-  "\"" -> STRING, push STRING
-  "'" -> STRING, push CHARACTER
-  /@[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?:\.[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*)*/ -> ANNOTATION
-  words "class interface enum record" -> KEYWORD, push CLASS_NAME
+  "/**" -> COMMENT, enter JAVADOC
+  "/*" -> COMMENT, enter BLOCK_COMMENT
+  "\"\"\"" -> STRING, enter TEXT_BLOCK
+  "\"" -> STRING, enter STRING
+  "'" -> STRING, enter CHARACTER
+  /@{{name}}(?:\.{{name}})*/ -> ANNOTATION
+  words "class interface enum record" -> KEYWORD, enter CLASS_NAME
   words "abstract assert boolean break byte case catch char const continue default do double else extends final finally float for if implements import instanceof int long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var yield sealed permits" -> KEYWORD
   words "String Object Integer Long Boolean Double Float Character Exception" -> TYPE
   /0[xX][0-9a-fA-F_]+(?:\.[0-9a-fA-F_]*)?[pP][+-]?[0-9_]+[fFdD]?/ -> NUMBER
   /0[xX][0-9a-fA-F_]+[lL]?|0[bB][01_]+[lL]?/ -> NUMBER
   /(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9][0-9_]*)(?:[eE][+-]?[0-9_]+)?[fFdDlL]?/ -> NUMBER
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=\s*\([^;{}]*\)\s*(?:\{|throws\b))/ -> FUNCTION, symbol DEFINITION FUNCTION
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=[ \t]*\()/ -> FUNCTION
+  name followed by /\([^;{}]*\)\s*(?:\{|throws\b)/ -> FUNCTION, symbol DEFINITION FUNCTION
+  name followed by "(" -> FUNCTION
   /[A-Z][A-Z0-9_]+(?![\p{javaJavaIdentifierPart}])(?![ \t]+\p{L})/ -> CONSTANT
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
-  "(" -> OPERATOR, pair 1
-  ")" -> OPERATOR, pair -1
-  "[" -> OPERATOR, pair 2
-  "]" -> OPERATOR, pair -2
-  "{" -> OPERATOR, pair 3
-  "}" -> OPERATOR, pair -3
+  name -> IDENTIFIER
+  pairs OPERATOR:
+    "(" ")"
+    "[" "]"
+    "{" "}"
   /[+\-*%=!<>&|^~?:.,;]+/ -> OPERATOR
   "/" -> OPERATOR
   otherwise -> skip
 
 state CLASS_NAME:
+  exits:
+    name -> IDENTIFIER, symbol DEFINITION CLASS
+    unmatched -> retry
   /[ \t]+/ -> skip
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER, symbol DEFINITION CLASS, pop
-  otherwise -> pop, retry
 
 state BLOCK_COMMENT:
-  "*/" -> COMMENT, pop
+  exits:
+    "*/" -> COMMENT
   otherwise -> COMMENT
 
 state JAVADOC:
-  "*/" -> COMMENT, pop
+  exits:
+    "*/" -> COMMENT
   /@[A-Za-z][A-Za-z0-9]*/ -> COMMENT, kind "javadoc.tag"
   otherwise -> COMMENT
 
 state STRING:
+  exits:
+    "\"" -> STRING
   /\\./ -> STRING2
-  "\"" -> STRING, pop
   otherwise -> STRING
 
 state CHARACTER:
+  exits:
+    "'" -> STRING
   /\\./ -> STRING2
-  "'" -> STRING, pop
   otherwise -> STRING
 
 state TEXT_BLOCK:
+  exits:
+    "\"\"\"" -> STRING
   /\\./ -> STRING2
-  "\"\"\"" -> STRING, pop
   otherwise -> STRING

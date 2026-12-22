@@ -4,10 +4,10 @@ initial CODE
 
 # Rules are tried in order.
 state CODE:
-  word "function" -> KEYWORD, push FUNCTION_NAME
+  word "function" -> KEYWORD, enter FUNCTION_NAME
   word "if" -> KEYWORD
-  "/*" -> COMMENT, push DOC_COMMENT
-  "\"" -> STRING, push STRING
+  "/*" -> COMMENT, enter DOC_COMMENT
+  "\"" -> STRING, enter STRING
   "{" -> OPERATOR, pair 3, balanceOpen
   "}" -> OPERATOR, pair -3, balanceClose
   /[A-Za-z_]\w*/ -> IDENTIFIER
@@ -27,5 +27,5 @@ state DOC_COMMENT: # Highlight tags inside comments.
 state STRING: # Interpolations temporarily return to CODE.
   "\"" -> STRING, pop
   /\\./ -> STRING2
-  "${" -> STRING2, push CODE balanced
+  "${" -> STRING2, enter CODE balanced
   otherwise -> STRING

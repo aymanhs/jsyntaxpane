@@ -24,18 +24,19 @@ fold:
 initial CODE
 
 state CODE:
-  /()[|>](?:[+-][1-9]?|[1-9][+-]?)?[ \t]*(?:#.*)?$/ -> STRING, push BLOCK(1)
-  /^( +)/ -> skip, push LINE(1)
+  /()[|>](?:[+-][1-9]?|[1-9][+-]?)?[ \t]*(?:#.*)?$/ -> STRING, enter BLOCK(1)
+  /^( +)/ -> skip, enter LINE(1)
   include COMMON
 
 state LINE:
+  exits:
+    eol
   /[|>](?:[+-][1-9]?|[1-9][+-]?)?[ \t]*(?:#.*)?$/ -> STRING, switch BLOCK(^1)
   include COMMON
-  eol -> pop
 
 state COMMON:
   /[ \t]+/ -> skip
-  /#.*/ -> COMMENT
+  "#" to eol -> COMMENT
   /"(?:[^"\\\r\n]++|\\[^\r\n])*+"?/ -> STRING
   /'(?:[^'\r\n]++|'')*+'?/ -> STRING
   /[&*!][^ \t\r\n,:\[\]{}#"\'&*!|>%@`]++(?:[:#][^ \t\r\n,:\[\]{}#"\'&*!|>%@`]++)*+/ -> TYPE2
@@ -43,16 +44,16 @@ state COMMON:
   /(?:---|\.\.\.)(?![^ \t\r\n,:\[\]{}#"\'&*!|>%@`]|[:#][^ \t\r\n,:\[\]{}#"\'&*!|>%@`])/ -> KEYWORD
   /(?:true|false|True|False|TRUE|FALSE|null|Null|NULL|~)(?![^ \t\r\n,:\[\]{}#"\'&*!|>%@`]|[:#][^ \t\r\n,:\[\]{}#"\'&*!|>%@`])/ -> KEYWORD
   /[-+]?(?:0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|[0-9][0-9_]*(?:\.[0-9_]*)?(?:[eE][-+]?[0-9]+)?)(?![^ \t\r\n,:\[\]{}#"\'&*!|>%@`]|[:#][^ \t\r\n,:\[\]{}#"\'&*!|>%@`])/ -> NUMBER
-  "[" -> OPERATOR, pair 1
-  "]" -> OPERATOR, pair -1
-  "{" -> OPERATOR, pair 2
-  "}" -> OPERATOR, pair -2
+  pairs OPERATOR:
+    "[" "]"
+    "{" "}"
   /[:,]|[?-](?![^ \t\r\n,:\[\]{}#"\'&*!|>%@`])/ -> OPERATOR
   /[|>]/ -> STRING
   /[^ \t\r\n,:\[\]{}#"\'&*!|>%@`]++(?:[:#][^ \t\r\n,:\[\]{}#"\'&*!|>%@`]++)*+/ -> IDENTIFIER
   otherwise -> skip
 
 state BLOCK:
+  exits:
+    unmatched -> retry
   /^ +$/ -> STRING
   /^${1} +.*/ -> STRING
-  otherwise -> pop, retry

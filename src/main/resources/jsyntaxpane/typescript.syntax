@@ -71,40 +71,47 @@ comment "//"
 dedent
 semicolon
 outline braces:
-  class       keyword class
-  function    keyword function
-  interface   keyword interface
-  alias       keyword type  followed by generics "="
-  module      keyword namespace module
-  enum        keyword enum
   member function body
 fold:
   braces
   brackets
   comments
   imports import collapsed
+import "common" as common
+patterns:
+  pointFloat /(?:{{common.digits}}\.(?:{{common.digits}})?|\.{{common.digits}})(?:[eE][+-]?{{common.digits}})?/
+  exponentFloat /{{common.digits}}[eE][+-]?{{common.digits}}/
+  integer /(?:{{common.hexLiteral}}|{{common.binaryLiteral}}|{{common.octalLiteral}}|{{common.digits}})n?/
+  number /{{pointFloat}}|{{exponentFloat}}|{{integer}}/
 initial CODE
 identchars "$"
 kind "value" = 1
 kind "cont" = 2
 
 state CODE:
-  /[ \t\f]+/ -> skip
-  /(?:interface|type|namespace|module|enum|as|satisfies|extends|implements)(?=[ \t]+[\p{L}_$])/ -> KEYWORD2
+  /{{ws}}/ -> skip
+  word "interface" followed by name -> KEYWORD2, outline interface
+  word "type" followed by name generics "=" -> KEYWORD2, outline alias
+  word "namespace" followed by name -> KEYWORD2, outline module
+  word "module" followed by name -> KEYWORD2, outline module
+  word "enum" followed by name -> KEYWORD2, outline enum
+  words "interface type namespace module enum as satisfies extends implements" followed by name -> KEYWORD2
   words "asserts declare infer keyof override private protected public readonly static unique" -> KEYWORD2
+  word "class" followed by name -> KEYWORD, outline class
+  word "function" followed by name -> KEYWORD, outline function
   words "abstract async await break case catch class const continue debugger default delete do else export finally for function if import in instanceof let new return switch throw try typeof var void while with yield" -> KEYWORD
   words "true false null this super" -> KEYWORD, kind "value"
   words "any bigint boolean never number object string symbol unknown" -> TYPE, kind "value"
-  /[\p{L}_$][\p{L}\p{Nd}_$]*(?=[ \t]*\()/ -> FUNCTION
+  name followed by "(" -> FUNCTION
   /[A-Z][A-Z0-9_]+(?![\p{L}\p{Nd}_$])(?![ \t]+\p{L})/ -> CONSTANT
-  /[\p{L}_$][\p{L}\p{Nd}_$]*/ -> IDENTIFIER, kind "value"
-  /(?:(?:[0-9](?:[0-9_]*[0-9])?\.(?:[0-9](?:[0-9_]*[0-9])?)?|\.[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?|[0-9](?:[0-9_]*[0-9])?[eE][+-]?[0-9](?:[0-9_]*[0-9])?|(?:0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?|0[bB][01](?:[01_]*[01])?|0[oO][0-7](?:[0-7_]*[0-7])?|[0-9](?:[0-9_]*[0-9])?)n?)/ -> NUMBER, kind "value"
-  /\/\/.*/ -> COMMENT
-  "/*" -> COMMENT, push BLOCK_COMMENT
+  name -> IDENTIFIER, kind "value"
+  /{{number}}/ -> NUMBER, kind "value"
+  "//" to eol -> COMMENT
+  "/*" -> COMMENT, enter BLOCK_COMMENT
   /\/(?:[^*\/\\\[\r\n]|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])(?:[^\/\\\[\r\n]+|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])*+\/\p{L}*/ -> REGEX, kind "value", unless after kind "value"
-  "\"" -> STRING, push STRING
-  "'" -> STRING, push SQSTRING
-  "`" -> STRING, push TEMPLATE
+  "\"" -> STRING, enter STRING
+  "'" -> STRING, enter SQSTRING
+  "`" -> STRING, enter TEMPLATE
   "(" -> OPERATOR, pair 1
   ")" -> OPERATOR, pair -1, kind "value"
   "[" -> OPERATOR, pair 2
@@ -112,60 +119,68 @@ state CODE:
   "{" -> OPERATOR, pair 3
   "}" -> OPERATOR, pair -3, kind "value"
   /\+\+|--/ -> OPERATOR, kind "value"
-  />>>=|===|!==|\*\*=|&&=|\|\|=|\?\?=|\.\.\.|<<=|>>=|>>>|=>|\?\.|\?\?|\*\*|==|!=|<=|>=|&&|\|\||<<|>>|[+\-*\/%&|^]=|[+\-*\/%&|^<>=!~.,;:?@]/ -> OPERATOR
+  symbols ">>>= === !== **= &&= ||= ??= ... <<= >>= >>> => ?. ?? ** == != <= >= && || << >> += -= *= /= %= &= |= ^= + - * / % & | ^ < > = ! ~ . , ; : ? @" -> OPERATOR
   otherwise -> skip
 
 state STRING:
+  exits:
+    "\"" -> STRING, kind "value"
+    eol, unless after kind "cont"
   /\\./ -> STRING, kind "value"
   /\\$/ -> STRING, kind "cont"
-  "\"" -> STRING, kind "value", pop
   /[^\\"]+/ -> STRING, kind "value"
-  eol -> pop, unless after kind "cont"
 
 state SQSTRING:
+  exits:
+    "'" -> STRING, kind "value"
+    eol, unless after kind "cont"
   /\\./ -> STRING, kind "value"
   /\\$/ -> STRING, kind "cont"
-  "'" -> STRING, kind "value", pop
   /[^\\']+/ -> STRING, kind "value"
-  eol -> pop, unless after kind "cont"
 
 state BLOCK_COMMENT:
-  "*/" -> COMMENT, pop
+  exits:
+    "*/" -> COMMENT
   /[^*]+/ -> COMMENT
   otherwise -> COMMENT
 
 state TEMPLATE:
+  exits:
+    "`" -> STRING, kind "value"
   /\\./ -> STRING
-  "${" -> STRING, push EXPR
-  "`" -> STRING, kind "value", pop
+  "${" -> STRING, enter EXPR
   /[^\\`$]+/ -> STRING
   otherwise -> STRING
 
 state EXPR:
-  "\"" -> STRING, push XDQ
-  "'" -> STRING, push XSQ
-  "`" -> STRING, push TEMPLATE
+  exits:
+    "}" -> STRING
+  "\"" -> STRING, enter XDQ
+  "'" -> STRING, enter XSQ
+  "`" -> STRING, enter TEMPLATE
   /\/\/.*/ -> STRING
-  "/*" -> STRING, push XCOMMENT
+  "/*" -> STRING, enter XCOMMENT
   /\/(?:[^*\/\\\[\r\n]|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])(?:[^\/\\\[\r\n]+|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])*+\/\p{L}*/ -> STRING
-  "{" -> STRING, push EXPR
-  "}" -> STRING, pop
+  "{" -> STRING, enter EXPR
   /[^"'`\/{}]+/ -> STRING
   otherwise -> STRING
 
 state XDQ:
+  exits:
+    "\"" -> STRING
   /\\./ -> STRING
-  "\"" -> STRING, pop
   /[^\\"]+/ -> STRING
   otherwise -> STRING
 
 state XSQ:
+  exits:
+    "'" -> STRING
   /\\./ -> STRING
-  "'" -> STRING, pop
   /[^\\']+/ -> STRING
   otherwise -> STRING
 
 state XCOMMENT:
-  "*/" -> STRING, pop
+  exits:
+    "*/" -> STRING
   /[^*]+/ -> STRING
   otherwise -> STRING

@@ -97,93 +97,104 @@ popup:
 identchars "$"
 import "common" as common
 outline braces:
-  class       keyword class
-  function    keyword function
   member function body
 fold:
   braces
   brackets
   comments
   imports import collapsed
+patterns:
+  hexLong /0[xX]0*[0-9a-fA-F]{1,16}[lL]/
+  bigInt /(?:{{common.hexLiteral}}|{{common.binaryLiteral}}|{{common.octalLiteral}}|{{common.digits}})n/
+  longInt /(?:0|[1-9][0-9]*)[lL]/
+  number /{{hexLong}}|{{bigInt}}|{{common.hexLiteral}}|{{common.binaryLiteral}}|{{common.octalLiteral}}|{{longInt}}|{{common.decimal}}/
 initial CODE
 kind "cont" = 1
 
 state CODE:
-  /[ \t\f]+/ -> skip
+  /{{ws}}/ -> skip
   /{{common.javaIdentifier}}:/ -> TYPE
+  word "class" followed by name -> KEYWORD, outline class
+  word "function" followed by name -> KEYWORD, outline function
   words "break await case catch continue class const do else export extends finally for default delete new goto if import let switch return super while this try var function with yield in true false null" -> KEYWORD
-  /async(?=[ \t]+function|[ \t]+{{common.javaIdentifier}}[ \t]*=>)/ -> KEYWORD
+  word "async" followed by word "function" or name "=>" -> KEYWORD
   words "Infinity NaN undefined decodeURI encodeURIComponent escape eval isFinite isNaN parseFloat parseInt unescape" -> KEYWORD2
   words "Array Boolean Date Math Number Object RegExp String" -> TYPE
-  "(" -> OPERATOR, pair 1
-  ")" -> OPERATOR, pair -1
-  "{" -> OPERATOR, pair 3
-  "}" -> OPERATOR, pair -3
-  "[" -> OPERATOR, pair 2
-  "]" -> OPERATOR, pair -2
-  "\"" -> STRING, push STRING
-  "'" -> STRING, push SSTRING
-  "`" -> STRING, push TEMPLATE
-  /0[xX]0*[0-9a-fA-F]{1,16}[lL]|(?:0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?|0[bB][01](?:[01_]*[01])?|0[oO][0-7](?:[0-7_]*[0-7])?|[0-9](?:[0-9_]*[0-9])?)n|0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?|0[bB][01](?:[01_]*[01])?|0[oO][0-7](?:[0-7_]*[0-7])?|(?:0|[1-9][0-9]*)[lL]|(?:[0-9](?:[0-9_]*[0-9])?\.(?:[0-9](?:[0-9_]*[0-9])?)?|\.[0-9](?:[0-9_]*[0-9])?|[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?[fFdD]?/ -> NUMBER
-  /\/\/.*/ -> COMMENT
-  "/*" -> COMMENT, push BLOCK_COMMENT
-  />>>=|===|!==|\*\*=|&&=|\|\|=|\?\?=|\.\.\.|<<=|>>=|>>>|=>|\?\.|\?\?|\*\*|==|<=|>=|!=|&&|\|\||\+\+|--|[+\-*\/&|^%]=|<<|>>|[;,.=><!~?:+\-*\/&|^%]/ -> OPERATOR
-  /{{common.javaIdentifier}}(?=[ \t]*\()/ -> FUNCTION
+  pairs OPERATOR:
+    "(" ")"
+    "{" "}"
+    "[" "]"
+  "\"" -> STRING, enter STRING
+  "'" -> STRING, enter SSTRING
+  "`" -> STRING, enter TEMPLATE
+  /{{number}}/ -> NUMBER
+  "//" to eol -> COMMENT
+  "/*" -> COMMENT, enter BLOCK_COMMENT
+  symbols ">>>= === !== **= &&= ||= ??= ... <<= >>= >>> => ?. ?? ** == <= >= != && || ++ -- += -= *= /= &= |= ^= %= << >> ; , . = > < ! ~ ? : + - * / & | ^ %" -> OPERATOR
+  name followed by "(" -> FUNCTION
   /[A-Z][A-Z0-9_]+(?!{{common.javaIdentifierPart}})(?![ \t]+\p{L})/ -> CONSTANT
-  /{{common.javaIdentifier}}/ -> IDENTIFIER
+  name -> IDENTIFIER
   otherwise -> skip
 
 state STRING:
+  exits:
+    "\"" -> STRING
+    eol, unless after kind "cont"
   /\\./ -> STRING
   /\\$/ -> STRING, kind "cont"
-  "\"" -> STRING, pop
   /[^\\"]+/ -> STRING
-  eol -> pop, unless after kind "cont"
 
 state SSTRING:
+  exits:
+    "'" -> STRING
+    eol, unless after kind "cont"
   /\\./ -> STRING
   /\\$/ -> STRING, kind "cont"
-  "'" -> STRING, pop
   /[^\\']+/ -> STRING
-  eol -> pop, unless after kind "cont"
 
 state BLOCK_COMMENT:
-  "*/" -> COMMENT, pop
+  exits:
+    "*/" -> COMMENT
   /[^*]+/ -> COMMENT
   otherwise -> COMMENT
 
 state TEMPLATE:
+  exits:
+    "`" -> STRING
   /\\./ -> STRING
-  "${" -> STRING, push EXPR
-  "`" -> STRING, pop
+  "${" -> STRING, enter EXPR
   /[^\\`$]+/ -> STRING
   otherwise -> STRING
 
 state EXPR:
-  "\"" -> STRING, push XDQ
-  "'" -> STRING, push XSQ
-  "`" -> STRING, push TEMPLATE
+  exits:
+    "}" -> STRING
+  "\"" -> STRING, enter XDQ
+  "'" -> STRING, enter XSQ
+  "`" -> STRING, enter TEMPLATE
   /\/\/.*/ -> STRING
-  "/*" -> STRING, push XCOMMENT
+  "/*" -> STRING, enter XCOMMENT
   /\/(?:[^*\/\\\[\r\n]|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])(?:[^\/\\\[\r\n]+|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])*+\/\p{L}*/ -> STRING
-  "{" -> STRING, push EXPR
-  "}" -> STRING, pop
+  "{" -> STRING, enter EXPR
   /[^"'`\/{}]+/ -> STRING
   otherwise -> STRING
 
 state XDQ:
+  exits:
+    "\"" -> STRING
   /\\./ -> STRING
-  "\"" -> STRING, pop
   /[^\\"]+/ -> STRING
   otherwise -> STRING
 
 state XSQ:
+  exits:
+    "'" -> STRING
   /\\./ -> STRING
-  "'" -> STRING, pop
   /[^\\']+/ -> STRING
   otherwise -> STRING
 
 state XCOMMENT:
-  "*/" -> STRING, pop
+  exits:
+    "*/" -> STRING
   /[^*]+/ -> STRING
   otherwise -> STRING

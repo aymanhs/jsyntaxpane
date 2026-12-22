@@ -75,57 +75,69 @@ abbreviations:
 comment "//"
 dedent
 outline braces:
-  function    keyword func
-  struct      keyword type  followed by generics word "struct"
-  interface   keyword type  followed by generics word "interface"
-  alias       keyword type
 fold:
   braces
   comments
   imports import collapsed
+import "common" as common
+patterns:
+  binDigits /[01](?:[01_]*[01])?/
+  octDigits /[0-7](?:[0-7_]*[0-7])?/
+  hexFloat /0[xX]_?(?:{{common.hexDigits}}(?:\.(?:{{common.hexDigits}})?)?|\.{{common.hexDigits}})[pP][+-]?{{common.digits}}/
+  binary /0[bB]_?{{binDigits}}/
+  octal /0[oO]_?{{octDigits}}/
+  hex /0[xX]_?{{common.hexDigits}}/
+  decimal /(?:{{common.digits}}(?:\.(?:{{common.digits}})?)?|\.{{common.digits}})(?:[eE][+-]?{{common.digits}})?/
+  number /(?:{{hexFloat}}|{{binary}}|{{octal}}|{{hex}}|{{decimal}})i?/
 initial CODE
 
 state CODE:
-  /[ \t\f]+/ -> skip
+  /{{ws}}/ -> skip
+  word "type" followed by name generics word "struct" -> KEYWORD, outline struct
+  word "type" followed by name generics word "interface" -> KEYWORD, outline interface
+  word "type" -> KEYWORD, outline alias
+  word "func" -> KEYWORD, outline function
   words "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var" -> KEYWORD
   words "bool byte complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr" -> TYPE
   words "true false nil" -> KEYWORD2
-  /[\p{L}_][\p{L}\p{Nd}_]*(?=[ \t]*\()/ -> FUNCTION
-  /[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER
-  /(?:0[xX]_?(?:[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?(?:\.(?:[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?)?)?|\.[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?)[pP][+-]?[0-9](?:[0-9_]*[0-9])?|0[bB]_?[01](?:[01_]*[01])?|0[oO]_?[0-7](?:[0-7_]*[0-7])?|0[xX]_?[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?|(?:[0-9](?:[0-9_]*[0-9])?(?:\.(?:[0-9](?:[0-9_]*[0-9])?)?)?|\.[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?)i?/ -> NUMBER
-  /\/\/.*/ -> COMMENT
-  "/*" -> COMMENT, push BLOCK_COMMENT
-  "\"" -> STRING, push STRING
-  "'" -> STRING, push RUNE
-  "`" -> STRING, push RAW
-  "(" -> OPERATOR, pair 1
-  ")" -> OPERATOR, pair -1
-  "[" -> OPERATOR, pair 2
-  "]" -> OPERATOR, pair -2
-  "{" -> OPERATOR, pair 3
-  "}" -> OPERATOR, pair -3
-  /\.\.\.|<<=|>>=|&\^=|:=|<-|\+\+|--|==|!=|<=|>=|&&|\|\||[+\-*\/%&|^]=|<<|>>|&\^|[+\-*\/%&|^<>=!.,;:]/ -> OPERATOR
+  name followed by "(" -> FUNCTION
+  name -> IDENTIFIER
+  /{{number}}/ -> NUMBER
+  "//" to eol -> COMMENT
+  "/*" -> COMMENT, enter BLOCK_COMMENT
+  "\"" -> STRING, enter STRING
+  "'" -> STRING, enter RUNE
+  "`" -> STRING, enter RAW
+  pairs OPERATOR:
+    "(" ")"
+    "[" "]"
+    "{" "}"
+  symbols "... <<= >>= &^= := <- ++ -- == != <= >= && || += -= *= /= %= &= |= ^= << >> &^ + - * / % & | ^ < > = ! . , ; :" -> OPERATOR
   otherwise -> skip
 
 state STRING:
+  exits:
+    "\"" -> STRING
+    eol
   /\\./ -> STRING
-  "\"" -> STRING, pop
   /[^\\"]+/ -> STRING
   otherwise -> STRING
-  eol -> pop
 
 state RUNE:
+  exits:
+    "'" -> STRING
+    eol
   /\\./ -> STRING
-  "'" -> STRING, pop
   /[^\\']+/ -> STRING
   otherwise -> STRING
-  eol -> pop
 
 state RAW:
-  "`" -> STRING, pop
+  exits:
+    "`" -> STRING
   /[^`]+/ -> STRING
 
 state BLOCK_COMMENT:
-  "*/" -> COMMENT, pop
+  exits:
+    "*/" -> COMMENT
   /[^*]+/ -> COMMENT
   otherwise -> COMMENT

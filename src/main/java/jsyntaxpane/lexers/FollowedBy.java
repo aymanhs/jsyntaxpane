@@ -29,45 +29,62 @@ final class FollowedBy {
                 || c.ahead("end") || allowName && c.ahead("name");
     }
 
+    /** One part of a sequence: its regex and whether it is the predefined {@code name}. */
+    record Atom(String regex, boolean name) {}
+
     /** Reads the alternatives and returns them as a regex fragment (no surrounding lookahead). */
     static String parse(Cursor c, IdChars ids, UnaryOperator<String> regexes, boolean allowName) {
-        List<String> alternatives = new ArrayList<>();
-        do {
-            StringBuilder sequence = new StringBuilder();
-            boolean first = true;
-            while (ahead(c, allowName)) {
-                if (!first) {
-                    sequence.append("[ \\t]*");
-                }
-                first = false;
-                sequence.append(atom(c, ids, regexes));
-            }
-            if (first) {
-                throw new IllegalArgumentException("followed by needs a literal, word, words, name, generics, end or regex");
-            }
-            alternatives.add(sequence.toString());
-        } while (c.take("or"));
-        return alternatives.size() == 1 ? alternatives.get(0) : "(?:" + String.join("|", alternatives) + ")";
+        return join(alternatives(c, ids, regexes, allowName));
     }
 
-    private static String atom(Cursor c, IdChars ids, UnaryOperator<String> regexes) {
+    /** The alternatives as sequences of atoms. */
+    static List<List<Atom>> alternatives(Cursor c, IdChars ids, UnaryOperator<String> regexes, boolean allowName) {
+        List<List<Atom>> alternatives = new ArrayList<>();
+        do {
+            List<Atom> sequence = new ArrayList<>();
+            while (ahead(c, allowName)) {
+                sequence.add(atom(c, ids, regexes));
+            }
+            if (sequence.isEmpty()) {
+                throw new IllegalArgumentException("followed by needs a literal, word, words, name, generics, end or regex");
+            }
+            alternatives.add(sequence);
+        } while (c.take("or"));
+        return alternatives;
+    }
+
+    /** A sequence's atoms in order, blanks allowed between them. */
+    static String sequence(List<Atom> atoms) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < atoms.size(); i++) {
+            out.append(i == 0 ? "" : "[ \\t]*").append(atoms.get(i).regex());
+        }
+        return out.toString();
+    }
+
+    static String join(List<List<Atom>> alternatives) {
+        List<String> parts = alternatives.stream().map(FollowedBy::sequence).toList();
+        return parts.size() == 1 ? parts.get(0) : "(?:" + String.join("|", parts) + ")";
+    }
+
+    private static Atom atom(Cursor c, IdChars ids, UnaryOperator<String> regexes) {
         String part = ids.partClass();
         if (c.take("name")) {
-            return regexes.apply("{{name}}");
+            return new Atom(regexes.apply("{{name}}"), true);
         } else if (c.take("generics")) {
-            return GENERICS;
+            return new Atom(GENERICS, false);
         } else if (c.take("end")) {
-            return END;
+            return new Atom(END, false);
         } else if (c.take("words")) {
-            return wordAlternation(c.quoted(), ids, false) + "(?!" + part + ")";
+            return new Atom(wordAlternation(c.quoted(), ids, false) + "(?!" + part + ")", false);
         } else if (c.take("word")) {
             String word = c.quoted();
             checkWords(List.of(word), ids);
-            return escape(word) + "(?!" + part + ")";
+            return new Atom(escape(word) + "(?!" + part + ")", false);
         } else if (c.peek('"')) {
-            return escape(c.quoted());
+            return new Atom(escape(c.quoted()), false);
         }
-        return regexes.apply(c.regex());
+        return new Atom("(?:" + regexes.apply(c.regex()) + ")", false);
     }
 
     /** {@code match} then a lookahead for what follows after optional blanks. */

@@ -40,8 +40,8 @@ final class GrammarPlayground extends JFrame {
             # Rules are tried in order at the current position; the first match wins.
             state CODE:
               /[ \\t]+/ -> skip
-              "#" -> COMMENT, push LINE_COMMENT
-              "\\"" -> STRING, push STRING
+              "#" -> COMMENT, enter LINE_COMMENT
+              "\\"" -> STRING, enter STRING
               words "if else while return function" -> KEYWORD
               /[A-Za-z_]\\w*/ -> IDENTIFIER
               /[0-9]+(?:\\.[0-9]+)?/ -> NUMBER

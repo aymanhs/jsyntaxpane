@@ -15,7 +15,7 @@ initial CODE
 
 state CODE:
   /[ \t\r\n\f]+/ -> skip
-  "(:" -> COMMENT, push COMMENT_BODY
+  "(:" -> COMMENT, enter COMMENT_BODY
   /\$(?:[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*:)?[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*/ -> IDENTIFIER, kind "value"
   /(?:ancestor-or-self|ancestor|attribute|child|descendant-or-self|descendant|following-sibling|following|namespace|parent|preceding-sibling|preceding|self)(?=[ \t]*::)/ -> TYPE
   /(?:comment|text|node|processing-instruction|element|attribute|schema-element|schema-attribute|document-node|namespace-node|item|empty-sequence|function|map|array)(?=[ \t]*[({])/ -> KEYWORD
@@ -25,8 +25,8 @@ state CODE:
   /[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*(?::[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*)?(?=[ \t]*\()/ -> FUNCTION
   /(?:[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*:)?\*|\*:[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*|[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*:[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*|[\p{L}_][\p{L}\p{Nd}_.\-\u00B7]*/ -> IDENTIFIER, kind "value"
   /(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/ -> NUMBER, kind "value"
-  "\"" -> STRING, push DQ
-  "'" -> STRING, push SQ
+  "\"" -> STRING, enter DQ
+  "'" -> STRING, enter SQ
   "(" -> OPERATOR, pair 1
   ")" -> OPERATOR, pair -1, kind "value"
   "[" -> OPERATOR, pair 2
@@ -35,21 +35,24 @@ state CODE:
   "}" -> OPERATOR, pair -3, kind "value"
   /\.\./ -> OPERATOR, kind "value"
   /\.(?![0-9])/ -> OPERATOR, kind "value"
-  /=>|:=|\|\||!=|<=|>=|<<|>>|\/\/|::|[\/|+\-*=<>!?@,:#]/ -> OPERATOR
+  symbols "=> := || != <= >= << >> // :: / | + - * = < > ! ? @ , : #" -> OPERATOR
   otherwise -> skip
 
+# a doubled quote is an escaped quote: only a quote not followed by another one closes the string
 state DQ:
+  exits:
+    /"(?!")/ -> STRING, kind "value"
   "\"\"" -> STRING
-  "\"" -> STRING, kind "value", pop
   /[^"]+/ -> STRING
-
+# a doubled quote is an escaped quote: only a quote not followed by another one closes the string
 state SQ:
+  exits:
+    /'(?!')/ -> STRING, kind "value"
   "''" -> STRING
-  "'" -> STRING, kind "value", pop
   /[^']+/ -> STRING
-
 state COMMENT_BODY:
-  "(:" -> COMMENT, push COMMENT_BODY
-  ":)" -> COMMENT, pop
+  exits:
+    ":)" -> COMMENT
+  "(:" -> COMMENT, enter COMMENT_BODY
   /[^(:]+/ -> COMMENT
   otherwise -> COMMENT

@@ -37,6 +37,16 @@ Lines of the block:
   the identifier after the keyword; for a token rule the token is the name:
   `struct keyword struct union  followed by "{" or ":" or end`, `alias keyword type  followed by generics "="`.
   A name may contain `$`. Use it instead of `when` whenever you can.
+- **Preferred for keywords: the `outline` action on a lexer rule.** The rule that highlights the keyword says
+  it makes an entry (the header's `outline` block then only holds `member`, `skip`, `ignore`):
+  ```text
+  word "class" followed by name -> KEYWORD, outline class
+  word "type" followed by name generics word "struct" -> KEYWORD, outline struct
+  word "struct" followed by name /[{:<]/ or name word "final" or name end -> TYPE, outline struct
+  ```
+  In `followed by`, the leading `name` is the entry's own name and what follows is what must come after it.
+  Without `followed by` any following identifier is the name. If the guard fails the rule is skipped and the
+  plain keyword rule highlights the word, with no entry. Needs an `outline braces|indent|levels|flat:` block.
 - Both forms also accept **`when /regex/`** (matched against the text after the token, so a keyword can
   require more than itself, like Go's `type X struct`) and **`after w1 w2 ...`** (the token before must be one
   of these, like SQL's `create or replace function`). Rules are tried in order; `ignorecase` after the

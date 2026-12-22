@@ -108,15 +108,16 @@ identchars "$"
 kind "value" = 1
 kind "cont" = 2
 outline braces:
-  class       keyword class
-  interface   keyword interface
-  enum        keyword enum
-  trait       keyword trait
-  function    keyword def  followed by "("
 fold:
   braces
   comments
   imports import collapsed
+import "common" as common
+patterns:
+  hexDigits /[0-9a-fA-F][0-9a-fA-F_]*/
+  binDigits /[01][01_]*/
+  decimal /(?:{{common.digits}}\.{{common.digits}}|{{common.digits}})(?:[eE][+-]?{{common.digits}})?[GgLlIiFfDd]?/
+  number /0[xX]{{hexDigits}}[GgLlIi]?|0[bB]{{binDigits}}[GgLlIi]?|{{decimal}}/
 initial CODE
 
 state CODE:
@@ -125,88 +126,102 @@ state CODE:
   include BODY
 
 state BODY:
-  /[ \t\f]+/ -> skip
+  /{{ws}}/ -> skip
   /^#!.*/ -> COMMENT
   words "true false null this super" -> KEYWORD, kind "value"
+  word "class" followed by name -> KEYWORD, outline class
+  word "interface" followed by name -> KEYWORD, outline interface
+  word "enum" followed by name -> KEYWORD, outline enum
+  word "trait" followed by name -> KEYWORD, outline trait
+  word "def" followed by name "(" -> KEYWORD, outline function
   words "abstract as assert boolean break byte case catch char class const continue def default do double else enum extends final finally float for goto if implements import in instanceof int interface long native new package private protected public return short static strictfp switch synchronized threadsafe throw throws trait transient try var void volatile while" -> KEYWORD
   words "Boolean Byte Character Double Float Integer Object Short String Void Class Number Package StringBuffer StringBuilder CharSequence Thread BigDecimal BigInteger List Map Set Closure Script Throwable Cloneable Comparable Serializable Runnable" -> TYPE, kind "value"
   words "ArithmeticException ArrayIndexOutOfBoundsException ClassCastException ClassNotFoundException CloneNotSupportedException Exception IllegalAccessException IllegalArgumentException IllegalStateException IllegalThreadStateException IndexOutOfBoundsException InstantiationException InterruptedException NegativeArraySizeException NoSuchFieldException NoSuchMethodException NullPointerException NumberFormatException RuntimeException SecurityException StringIndexOutOfBoundsException UnsupportedOperationException" -> TYPE2, kind "value"
   /@interface(?![\p{L}\p{Nd}_$])/ -> KEYWORD
   /@[\p{L}_$][\p{L}\p{Nd}_$]*(?:\.[\p{L}_$][\p{L}\p{Nd}_$]*)*/ -> ANNOTATION
-  /(?<!class )[\p{L}_$][\p{L}\p{Nd}_$]*(?=[ \t]*\()/ -> FUNCTION
+  /(?<!class ){{name}}/ followed by "(" -> FUNCTION
   /[A-Z][A-Z0-9_]+(?![\p{L}\p{Nd}_$])(?![ \t]+\p{L})/ -> CONSTANT
-  /[\p{L}_$][\p{L}\p{Nd}_$]*/ -> IDENTIFIER, kind "value"
-  /0[xX][0-9a-fA-F][0-9a-fA-F_]*[GgLlIi]?|0[bB][01][01_]*[GgLlIi]?|(?:[0-9](?:[0-9_]*[0-9])?\.[0-9](?:[0-9_]*[0-9])?|[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?[GgLlIiFfDd]?/ -> NUMBER, kind "value"
-  /\/\/.*/ -> COMMENT
+  name -> IDENTIFIER, kind "value"
+  /{{number}}/ -> NUMBER, kind "value"
+  "//" to eol -> COMMENT
   /\/\*\*+\// -> COMMENT
-  "/**" -> COMMENT, push DOC
-  "/*" -> COMMENT, push BLOCK_COMMENT
-  "$/" -> STRING, push DOLLAR_SLASHY
-  "'''" -> STRING, push TSQ
-  "\"\"\"" -> STRING, push TDQ
-  "'" -> STRING, push SQ
-  "\"" -> STRING, push DQ
+  "/**" -> COMMENT, enter DOC
+  "/*" -> COMMENT, enter BLOCK_COMMENT
+  "$/" -> STRING, enter DOLLAR_SLASHY
+  "'''" -> STRING, enter TSQ
+  "\"\"\"" -> STRING, enter TDQ
+  "'" -> STRING, enter SQ
+  "\"" -> STRING, enter DQ
   /\/(?![*\/=])(?:[^\/\\\r\n]++|\\.)++\// -> REGEX, kind "value", unless after kind "value"
   "(" -> OPERATOR, pair 1
   ")" -> OPERATOR, pair -1, kind "value"
   "[" -> OPERATOR, pair 2
   "]" -> OPERATOR, pair -2, kind "value"
   /\+\+|--/ -> OPERATOR, kind "value"
-  /<=>|===|!==|==~|=~|\*\*=|\.\.\.|\.\.<|<<=|>>=|>>>=|>>>|\?\.|\*\.|\?:|\.&|\.@|->|::|\.\.|\*\*|==|!=|<=|>=|&&|\|\||\+\+|--|<<|>>|[+\-*\/%&|^]=|[;,.=><!~?:+\-*\/%&|^@]/ -> OPERATOR
+  symbols "<=> === !== ==~ =~ **= ... ..< <<= >>= >>>= >>> ?. *. ?: .& .@ -> :: .. ** == != <= >= && || ++ -- << >> += -= *= /= %= &= |= ^= ; , . = > < ! ~ ? : + - * / % & | ^ @" -> OPERATOR
   otherwise -> skip
 
 state SQ:
+  exits:
+    "'" -> STRING, kind "value"
+    eol, unless after kind "cont"
   /\\./ -> STRING, kind "value"
   /\\$/ -> STRING, kind "cont"
-  "'" -> STRING, kind "value", pop
   /[^\\']+/ -> STRING, kind "value"
-  eol -> pop, unless after kind "cont"
 
 state DQ:
+  exits:
+    "\"" -> STRING, kind "value"
+    eol, unless after kind "cont"
   /\\./ -> STRING, kind "value"
   /\\$/ -> STRING, kind "cont"
-  "\"" -> STRING, kind "value", pop
-  "${" -> STRING2, push GEXPR
+  "${" -> STRING2, enter GEXPR
   /\$(?:[\p{L}_$][\p{L}\p{Nd}_$]*)(?:\.[\p{L}_$][\p{L}\p{Nd}_$]*)*/ -> STRING2, kind "value"
   /[^\\"$]+|\$/ -> STRING, kind "value"
-  eol -> pop, unless after kind "cont"
 
 state TSQ:
+  exits:
+    "'''" -> STRING, kind "value"
   /\\./ -> STRING
-  "'''" -> STRING, kind "value", pop
   /[^\\']+|'/ -> STRING
 
 state TDQ:
+  exits:
+    "\"\"\"" -> STRING, kind "value"
   /\\./ -> STRING
-  "\"\"\"" -> STRING, kind "value", pop
-  "${" -> STRING2, push GEXPR
+  "${" -> STRING2, enter GEXPR
   /\$(?:[\p{L}_$][\p{L}\p{Nd}_$]*)(?:\.[\p{L}_$][\p{L}\p{Nd}_$]*)*/ -> STRING2
   /[^\\"$]+|["$]/ -> STRING
 
 state DOLLAR_SLASHY:
-  "/$" -> STRING, kind "value", pop
+  exits:
+    "/$" -> STRING, kind "value"
   /\$[$\/]/ -> STRING
-  "${" -> STRING2, push GEXPR
+  "${" -> STRING2, enter GEXPR
   /\$(?:[\p{L}_$][\p{L}\p{Nd}_$]*)(?:\.[\p{L}_$][\p{L}\p{Nd}_$]*)*/ -> STRING2
   /[^\/$]+|[\/$]/ -> STRING
 
 state GEXPR:
-  "{" -> OPERATOR, push GBLOCK
-  "}" -> STRING2, pop
+  exits:
+    "}" -> STRING2
+  "{" -> OPERATOR, enter GBLOCK
   include BODY
 
 state GBLOCK:
-  "{" -> OPERATOR, push GBLOCK
-  "}" -> OPERATOR, pop
+  exits:
+    "}" -> OPERATOR
+  "{" -> OPERATOR, enter GBLOCK
   include BODY
 
 state BLOCK_COMMENT:
-  "*/" -> COMMENT, pop
+  exits:
+    "*/" -> COMMENT
   /[^*]+/ -> COMMENT
   otherwise -> COMMENT
 
 state DOC:
-  "*/" -> COMMENT, pop
+  exits:
+    "*/" -> COMMENT
   /\{?@\p{L}+/ -> COMMENT2
   /[^@{*]+/ -> COMMENT
   otherwise -> COMMENT

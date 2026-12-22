@@ -26,12 +26,12 @@ fold:
 initial CODE
 
 state CODE:
-  /^ {0,3}(`{3,})[^\r\n]*/ -> STRING, push BACKTICK_FENCE(1)
-  /^ {0,3}(~{3,})[^\r\n]*/ -> STRING, push TILDE_FENCE(1)
+  /^ {0,3}(`{3,})[^\r\n]*/ -> STRING, enter BACKTICK_FENCE(1)
+  /^ {0,3}(~{3,})[^\r\n]*/ -> STRING, enter TILDE_FENCE(1)
   /^ {0,3}#{1,6}[ \t]+.*/ -> KEYWORD
   /^ {0,3}>/ -> KEYWORD2
   /^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+/ -> OPERATOR
-  "<!--" -> COMMENT, push HTML_COMMENT
+  "<!--" -> COMMENT, enter HTML_COMMENT
   /`[^`\r\n]+`/ -> STRING
   /!\[[^\]\r\n]*\]\([^)\r\n]*\)/ -> STRING2
   /\[[^\]\r\n]+\]\([^)\r\n]*\)/ -> STRING2
@@ -40,13 +40,16 @@ state CODE:
   otherwise -> skip
 
 state BACKTICK_FENCE:
-  /^ {0,3}${1}`*[ \t]*$/ -> STRING, pop
+  exits:
+    /^ {0,3}${1}`*[ \t]*$/ -> STRING
   otherwise -> STRING
 
 state TILDE_FENCE:
-  /^ {0,3}${1}~*[ \t]*$/ -> STRING, pop
+  exits:
+    /^ {0,3}${1}~*[ \t]*$/ -> STRING
   otherwise -> STRING
 
 state HTML_COMMENT:
-  "-->" -> COMMENT, pop
+  exits:
+    "-->" -> COMMENT
   otherwise -> COMMENT

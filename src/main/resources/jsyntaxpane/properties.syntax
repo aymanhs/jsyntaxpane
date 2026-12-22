@@ -14,12 +14,13 @@ kind "cont" = 1
 state CODE:
   /^[ \t\f]*[#!].*/ -> COMMENT
   /^[ \t\f]*(?:[^ \t\f\r\n:=\\]++|\\[^\r\n])++[ \t\f]*[=:]?/ -> KEYWORD
-  /\\$/ -> DEFAULT, kind "cont", push CONTINUED
+  /\\$/ -> DEFAULT, kind "cont", enter CONTINUED
   /\\./ -> skip
   otherwise -> skip
 
 state CONTINUED:
+  exits:
+    eol, unless after kind "cont"
   /\\$/ -> DEFAULT, kind "cont"
   /\\./ -> skip
   otherwise -> skip
-  eol -> pop, unless after kind "cont"

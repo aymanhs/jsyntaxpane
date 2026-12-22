@@ -60,7 +60,7 @@ public class RuleLexerTest {
         RuleLexer.Definition definition = RuleLexer.read(new StringReader("""
                 state CODE:
                   /[ \\t]+/ -> skip
-                  "/*" -> COMMENT, push BLOCK
+                  "/*" -> COMMENT, enter BLOCK
                   /[a-z]+/ -> IDENTIFIER
                   otherwise -> skip
                 state BLOCK:
@@ -322,7 +322,7 @@ public class RuleLexerTest {
                 () -> RuleLexer.read(new StringReader("state CODE:\n \"x\" -> STRING, kind \"missing\"\n")));
         assertTrue(unknown.getMessage().contains("Line 2"));
         assertThrows(IllegalArgumentException.class,
-                () -> RuleLexer.read(new StringReader("state CODE:\n \"x\" -> STRING, push MISSING\n")));
+                () -> RuleLexer.read(new StringReader("state CODE:\n \"x\" -> STRING, enter MISSING\n")));
         assertThrows(IllegalArgumentException.class,
                 () -> RuleLexer.read(new StringReader("state CODE:\n otherwise -> DEFAULT\n \"x\" -> STRING\n")));
         assertThrows(IllegalArgumentException.class,

@@ -522,9 +522,6 @@ final class HeaderBuilder {
 
         @Override
         public void end() {
-            if (rules.isEmpty() && member == null) {
-                throw new IllegalArgumentException("The outline has no rules");
-            }
             outline = new jsyntaxpane.outline.OutlineSpec(strategy, ignoreCase, rules, member, skipLines,
                     ignoreNames, ignoreStatements);
         }

@@ -65,12 +65,16 @@ action complete-word:
 kind "value" = 1
 kind "ident" = 2
 outline indent:
-  function    keyword def
-  class       keyword class
-  module      keyword module
 fold:
   indent
   comments
+import "common" as common
+patterns:
+  hexDigits /[0-9a-fA-F][0-9a-fA-F_]*/
+  binDigits /[01][01_]*/
+  octDigits /[0-7][0-7_]*/
+  decimal /(?:{{common.digits}}\.{{common.digits}}|{{common.digits}})(?:[eE][+-]?{{common.digits}})?[ri]*/
+  number /0[xX]{{hexDigits}}|0[bB]{{binDigits}}|0[oO]?{{octDigits}}|{{decimal}}/
 initial CODE
 
 state CODE:
@@ -79,188 +83,210 @@ state CODE:
   include BODY
 
 state BODY:
-  /[ \t\f]+/ -> skip
-  /^=begin\b.*/ -> COMMENT, push BLOCK_COMMENT
-  /^__END__[ \t]*$/ -> COMMENT, push DATA
-  /#.*/ -> COMMENT
-  /<<[~-]?'([A-Za-z_][A-Za-z0-9_]*)'/ -> STRING, push HEREDOC_RAW(1)
-  /<<[~-]?(?:"([A-Za-z_][A-Za-z0-9_]*)"|`([A-Za-z_][A-Za-z0-9_]*)`|([A-Z_][A-Za-z0-9_]*))/ -> STRING, push HEREDOC(1, 2, 3)
+  /{{ws}}/ -> skip
+  /^=begin\b.*/ -> COMMENT, enter BLOCK_COMMENT
+  /^__END__[ \t]*$/ -> COMMENT, enter DATA
+  "#" to eol -> COMMENT
+  /<<[~-]?'([A-Za-z_][A-Za-z0-9_]*)'/ -> STRING, enter HEREDOC_RAW(1)
+  /<<[~-]?(?:"([A-Za-z_][A-Za-z0-9_]*)"|`([A-Za-z_][A-Za-z0-9_]*)`|([A-Z_][A-Za-z0-9_]*))/ -> STRING, enter HEREDOC(1, 2, 3)
   /defined\?/ -> KEYWORD
-  words "def" -> KEYWORD, push DEF_NAME
+  words "def" -> KEYWORD, enter DEF_NAME, outline function
   words "true false nil self super" -> KEYWORD, kind "value"
+  word "class" followed by name -> KEYWORD, outline class
+  word "module" followed by name -> KEYWORD, outline module
   words "BEGIN END alias and begin break case class def do else elsif end ensure for if in module next not or redo rescue retry return then undef unless until when while yield __FILE__ __LINE__ __method__ __dir__" -> KEYWORD
   /@@?[\p{L}_][\p{L}\p{Nd}_]*|\$(?:[\p{L}_][\p{L}\p{Nd}_]*|[0-9]+|[!@&`'+~=\/\\,;.<>_*$?:"])/ -> TYPE2, kind "value"
   /[\p{L}_][\p{L}\p{Nd}_]*[?!](?!=)/ -> IDENTIFIER, kind "ident"
   /[A-Z][\p{L}\p{Nd}_]*(?![\p{L}\p{Nd}_?!])/ -> TYPE, kind "value"
   /[\p{L}_][\p{L}\p{Nd}_]*(?=:(?!:))/ -> STRING2
   /[\p{L}_][\p{L}\p{Nd}_]*(?=\()/ -> FUNCTION, kind "ident"
-  /[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER, kind "ident"
-  /0[xX][0-9a-fA-F][0-9a-fA-F_]*|0[bB][01][01_]*|0[oO]?[0-7][0-7_]*|(?:[0-9](?:[0-9_]*[0-9])?\.[0-9](?:[0-9_]*[0-9])?|[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?[ri]*/ -> NUMBER, kind "value"
+  name -> IDENTIFIER, kind "ident"
+  /{{number}}/ -> NUMBER, kind "value"
   /(?<![:\w]):(?:[\p{L}_][\p{L}\p{Nd}_]*[?!=]?|"(?:[^"\\\r\n]|\\.)*"|\[\]=?|<=>|===?|=~|\*\*|[+\-*\/%<>!~^&|]=?)/ -> STRING2, kind "value"
   /\?[\p{L}\p{Nd}_](?![\p{L}\p{Nd}_])/ -> STRING, kind "value", unless after kind "value" kind "ident"
-  "'" -> STRING, push SQ
-  "\"" -> STRING, push DQ
-  "`" -> STRING, push BQ
+  "'" -> STRING, enter SQ
+  "\"" -> STRING, enter DQ
+  "`" -> STRING, enter BQ
   /\/(?![*=\s])(?:[^\/\\\r\n]++|\\.)++\/[imxounse]*/ -> REGEX, kind "value", unless after kind "value" kind "ident"
   /(?<=\s)\/(?![*=\s])(?:[^\/\\\r\n]++|\\.)++\/[imxounse]*/ -> REGEX, kind "value", after kind "ident"
-  /%[qQwWiIsx]?(?=\()/ -> STRING, push PCT_PAREN_OPEN, unless after kind "value" kind "ident"
-  /%[qQwWiIsx]?(?=\[)/ -> STRING, push PCT_BRACKET_OPEN, unless after kind "value" kind "ident"
-  /%[qQwWiIsx]?(?=\{)/ -> STRING, push PCT_BRACE_OPEN, unless after kind "value" kind "ident"
-  /%[qQwWiIsx]?(?=\<)/ -> STRING, push PCT_ANGLE_OPEN, unless after kind "value" kind "ident"
-  /%r(?=\()/ -> REGEX, push PCTR_PAREN_OPEN
-  /%r(?=\[)/ -> REGEX, push PCTR_BRACKET_OPEN
-  /%r(?=\{)/ -> REGEX, push PCTR_BRACE_OPEN
-  /%r(?=\<)/ -> REGEX, push PCTR_ANGLE_OPEN
-  /%[qQwWiIsx]?([^\p{L}\p{Nd}\s(\[{<])/ -> STRING, push PCTG(1), unless after kind "value" kind "ident"
-  /%r([^\p{L}\p{Nd}\s(\[{<])/ -> REGEX, push PCTRG(1)
+  /%[qQwWiIsx]?(?=\()/ -> STRING, enter PCT_PAREN_OPEN, unless after kind "value" kind "ident"
+  /%[qQwWiIsx]?(?=\[)/ -> STRING, enter PCT_BRACKET_OPEN, unless after kind "value" kind "ident"
+  /%[qQwWiIsx]?(?=\{)/ -> STRING, enter PCT_BRACE_OPEN, unless after kind "value" kind "ident"
+  /%[qQwWiIsx]?(?=\<)/ -> STRING, enter PCT_ANGLE_OPEN, unless after kind "value" kind "ident"
+  /%r(?=\()/ -> REGEX, enter PCTR_PAREN_OPEN
+  /%r(?=\[)/ -> REGEX, enter PCTR_BRACKET_OPEN
+  /%r(?=\{)/ -> REGEX, enter PCTR_BRACE_OPEN
+  /%r(?=\<)/ -> REGEX, enter PCTR_ANGLE_OPEN
+  /%[qQwWiIsx]?([^\p{L}\p{Nd}\s(\[{<])/ -> STRING, enter PCTG(1), unless after kind "value" kind "ident"
+  /%r([^\p{L}\p{Nd}\s(\[{<])/ -> REGEX, enter PCTRG(1)
   "(" -> OPERATOR, pair 1
   ")" -> OPERATOR, pair -1, kind "value"
   "[" -> OPERATOR, pair 2
   "]" -> OPERATOR, pair -2, kind "value"
-  /<=>|===|\*\*=|&&=|\|\|=|<<=|>>=|\.\.\.|&\.|\*\*|=~|!~|==|!=|<=|>=|&&|\|\||\.\.|::|->|=>|<<|>>|[+\-*\/%&|^]=|[;,.=><!~?:+\-*\/%&|^\\]/ -> OPERATOR
+  symbols "<=> === **= &&= ||= <<= >>= ... &. ** =~ !~ == != <= >= && || .. :: -> => << >> += -= *= /= %= &= |= ^= ; , . = > < ! ~ ? : + - * / % & | ^ \\" -> OPERATOR
   otherwise -> skip
 
+# the name after def: `def self.name` has a receiver, so `self.` is not the name
 state DEF_NAME:
-  /[ \t]+/ -> skip
+  exits:
+    /(?!self\.){{name}}[?!=]?/ -> IDENTIFIER
+    /(?:[+\-*\/%<>!~^&|]|\[\]|<=>|===?|=~|\*\*)=?@?/ -> IDENTIFIER
+    unmatched -> retry
+  /{{ws}}/ -> skip
   /self(?=\.)/ -> KEYWORD
   "." -> OPERATOR
-  /[\p{L}_][\p{L}\p{Nd}_]*[?!=]?/ -> IDENTIFIER, pop
-  /(?:[+\-*\/%<>!~^&|]|\[\]|<=>|===?|=~|\*\*)=?@?/ -> IDENTIFIER, pop
-  otherwise -> pop, retry
 
 state BLOCK_COMMENT:
-  /^=end\b.*/ -> COMMENT, pop
+  exits:
+    /^=end\b.*/ -> COMMENT
   otherwise -> COMMENT
 
 state DATA:
   otherwise -> COMMENT
 
 state SQ:
+  exits:
+    "'" -> STRING, kind "value"
   /\\./ -> STRING
-  "'" -> STRING, kind "value", pop
   /[^\\']+/ -> STRING
   otherwise -> STRING
 
 state DQ:
+  exits:
+    "\"" -> STRING, kind "value"
   /\\./ -> STRING
-  "\"" -> STRING, kind "value", pop
-  "#{" -> STRING2, push RINTERP
+  "#{" -> STRING2, enter RINTERP
   /[^\\"#]+|#/ -> STRING
 
 state BQ:
+  exits:
+    "`" -> STRING, kind "value"
   /\\./ -> STRING
-  "`" -> STRING, kind "value", pop
-  "#{" -> STRING2, push RINTERP
+  "#{" -> STRING2, enter RINTERP
   /[^\\`#]+|#/ -> STRING
 
 state HEREDOC:
-  /^[ \t]*${1}${2}${3}[ \t]*$/ -> STRING, pop
-  "#{" -> STRING2, push RINTERP
+  exits:
+    /^[ \t]*${1}${2}${3}[ \t]*$/ -> STRING
+  "#{" -> STRING2, enter RINTERP
   /[^#]+|#/ -> STRING
 
 state HEREDOC_RAW:
-  /^[ \t]*${1}[ \t]*$/ -> STRING, pop
+  exits:
+    /^[ \t]*${1}[ \t]*$/ -> STRING
   otherwise -> STRING
 
 state RINTERP:
-  "{" -> OPERATOR, push RBLOCK
-  "}" -> STRING2, pop
+  exits:
+    "}" -> STRING2
+  "{" -> OPERATOR, enter RBLOCK
   include BODY
 
 state RBLOCK:
-  "{" -> OPERATOR, push RBLOCK
-  "}" -> OPERATOR, pop
+  exits:
+    "}" -> OPERATOR
+  "{" -> OPERATOR, enter RBLOCK
   include BODY
 
 state PCT_PAREN_OPEN:
   "(" -> STRING, switch PCT_PAREN
 
 state PCT_PAREN:
+  exits:
+    ")" -> STRING, kind "value"
   /\\./ -> STRING
-  "(" -> STRING, push PCT_PAREN
-  ")" -> STRING, kind "value", pop
-  "#{" -> STRING2, push RINTERP
+  "(" -> STRING, enter PCT_PAREN
+  "#{" -> STRING2, enter RINTERP
   /[^\\\(\)#]+|#/ -> STRING
 
 state PCT_BRACKET_OPEN:
   "[" -> STRING, switch PCT_BRACKET
 
 state PCT_BRACKET:
+  exits:
+    "]" -> STRING, kind "value"
   /\\./ -> STRING
-  "[" -> STRING, push PCT_BRACKET
-  "]" -> STRING, kind "value", pop
-  "#{" -> STRING2, push RINTERP
+  "[" -> STRING, enter PCT_BRACKET
+  "#{" -> STRING2, enter RINTERP
   /[^\\\[\]#]+|#/ -> STRING
 
 state PCT_BRACE_OPEN:
   "{" -> STRING, switch PCT_BRACE
 
 state PCT_BRACE:
+  exits:
+    "}" -> STRING, kind "value"
   /\\./ -> STRING
-  "{" -> STRING, push PCT_BRACE
-  "}" -> STRING, kind "value", pop
-  "#{" -> STRING2, push RINTERP
+  "{" -> STRING, enter PCT_BRACE
+  "#{" -> STRING2, enter RINTERP
   /[^\\\{\}#]+|#/ -> STRING
 
 state PCT_ANGLE_OPEN:
   "<" -> STRING, switch PCT_ANGLE
 
 state PCT_ANGLE:
+  exits:
+    ">" -> STRING, kind "value"
   /\\./ -> STRING
-  "<" -> STRING, push PCT_ANGLE
-  ">" -> STRING, kind "value", pop
-  "#{" -> STRING2, push RINTERP
+  "<" -> STRING, enter PCT_ANGLE
+  "#{" -> STRING2, enter RINTERP
   /[^\\\<\>#]+|#/ -> STRING
 
 state PCTG:
+  exits:
+    "${1}" -> STRING, kind "value"
   /\\./ -> STRING
-  "${1}" -> STRING, kind "value", pop
-  "#{" -> STRING2, push RINTERP
+  "#{" -> STRING2, enter RINTERP
   /[^\\#]+|#/ -> STRING
 
 state PCTR_PAREN_OPEN:
   "(" -> REGEX, switch PCTR_PAREN
 
 state PCTR_PAREN:
+  exits:
+    /\)[imxounse]*/ -> REGEX, kind "value"
   /\\./ -> REGEX
-  "(" -> REGEX, push PCTR_PAREN
-  /\)[imxounse]*/ -> REGEX, kind "value", pop
-  "#{" -> STRING2, push RINTERP
+  "(" -> REGEX, enter PCTR_PAREN
+  "#{" -> STRING2, enter RINTERP
   /[^\\\(\)#]+|#/ -> REGEX
 
 state PCTR_BRACKET_OPEN:
   "[" -> REGEX, switch PCTR_BRACKET
 
 state PCTR_BRACKET:
+  exits:
+    /\][imxounse]*/ -> REGEX, kind "value"
   /\\./ -> REGEX
-  "[" -> REGEX, push PCTR_BRACKET
-  /\][imxounse]*/ -> REGEX, kind "value", pop
-  "#{" -> STRING2, push RINTERP
+  "[" -> REGEX, enter PCTR_BRACKET
+  "#{" -> STRING2, enter RINTERP
   /[^\\\[\]#]+|#/ -> REGEX
 
 state PCTR_BRACE_OPEN:
   "{" -> REGEX, switch PCTR_BRACE
 
 state PCTR_BRACE:
+  exits:
+    /\}[imxounse]*/ -> REGEX, kind "value"
   /\\./ -> REGEX
-  "{" -> REGEX, push PCTR_BRACE
-  /\}[imxounse]*/ -> REGEX, kind "value", pop
-  "#{" -> STRING2, push RINTERP
+  "{" -> REGEX, enter PCTR_BRACE
+  "#{" -> STRING2, enter RINTERP
   /[^\\\{\}#]+|#/ -> REGEX
 
 state PCTR_ANGLE_OPEN:
   "<" -> REGEX, switch PCTR_ANGLE
 
 state PCTR_ANGLE:
+  exits:
+    /\>[imxounse]*/ -> REGEX, kind "value"
   /\\./ -> REGEX
-  "<" -> REGEX, push PCTR_ANGLE
-  /\>[imxounse]*/ -> REGEX, kind "value", pop
-  "#{" -> STRING2, push RINTERP
+  "<" -> REGEX, enter PCTR_ANGLE
+  "#{" -> STRING2, enter RINTERP
   /[^\\\<\>#]+|#/ -> REGEX
 
 state PCTRG:
+  exits:
+    /${1}[imxounse]*/ -> REGEX, kind "value"
   /\\./ -> REGEX
-  /${1}[imxounse]*/ -> REGEX, kind "value", pop
-  "#{" -> STRING2, push RINTERP
+  "#{" -> STRING2, enter RINTERP
   /[^\\#]+|#/ -> REGEX
 
