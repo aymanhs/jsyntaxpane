@@ -706,6 +706,33 @@ public class RuleLexerFeaturesTest {
     public void followedByRejectsRulesWithoutAMatch() {
         assertThrows(IllegalArgumentException.class, () -> read("state CODE:\n  otherwise followed by name -> skip\n"));
         assertThrows(IllegalArgumentException.class, () -> read("state CODE:\n  name followed by -> IDENTIFIER\n"));
+        assertThrows(IllegalArgumentException.class,
+                () -> read("state CODE:\n  word \"type\" followed by name generics \"=\" -> KEYWORD\n"));
+        assertThrows(IllegalArgumentException.class, () -> read("""
+                outline braces:
+                  alias keyword type followed by generics "="
+                state CODE:
+                  name -> IDENTIFIER
+                """));
+    }
+
+    @Test
+    public void followedByUsesNamedPatternsWithoutConsumingThem() throws Exception {
+        RuleLexer.Definition definition = read("""
+                patterns:
+                  typeParams /(?:\\[[^\\]\\r\\n]*\\])?/
+                state CODE:
+                  /[ \\t]+/ -> skip
+                  word "type" followed by name /{{typeParams}}/ word "struct" -> KEYWORD
+                  name -> IDENTIFIER
+                  otherwise -> OPERATOR
+                """);
+        assertEquals(List.of("KEYWORD:type", "IDENTIFIER:Box", "OPERATOR:[", "IDENTIFIER:T",
+                "IDENTIFIER:any", "OPERATOR:]", "IDENTIFIER:struct"), lex(definition, "type Box[T any] struct"));
+        assertEquals(List.of("KEYWORD:type", "IDENTIFIER:Box", "IDENTIFIER:struct"),
+                lex(definition, "type Box struct"));
+        assertEquals(List.of("IDENTIFIER:type", "IDENTIFIER:Box", "OPERATOR:[", "IDENTIFIER:T",
+                "OPERATOR:]", "IDENTIFIER:interface"), lex(definition, "type Box[T] interface"));
     }
 
     @Test

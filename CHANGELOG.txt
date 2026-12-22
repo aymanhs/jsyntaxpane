@@ -1,4 +1,5 @@
 Version 3.4.0
+    * Remove the .syntax generics lookahead; custom grammars should use a language-specific regex or named pattern (docs/UPGRADING.md).
     * Reuse recently derived fonts during syntax painting to reduce repaint allocations.
     * Avoid copying the whole document for ordinary incremental edits with the bundled grammar lexer.
     * Reduce minimap rendering allocations by writing directly into the image buffer.

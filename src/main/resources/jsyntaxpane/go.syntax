@@ -89,13 +89,14 @@ patterns:
   hex /0[xX]_?{{common.hexDigits}}/
   decimal /(?:{{common.digits}}(?:\.(?:{{common.digits}})?)?|\.{{common.digits}})(?:[eE][+-]?{{common.digits}})?/
   number /(?:{{hexFloat}}|{{binary}}|{{octal}}|{{hex}}|{{decimal}})i?/
+  typeParams /(?:\[[^\]\r\n]*\])?/
 initial CODE
 
 state CODE:
   include COMMENTS
   /{{ws}}/ -> skip
-  word "type" followed by name generics word "struct" -> KEYWORD, outline struct
-  word "type" followed by name generics word "interface" -> KEYWORD, outline interface
+  word "type" followed by name /{{typeParams}}/ word "struct" -> KEYWORD, outline struct
+  word "type" followed by name /{{typeParams}}/ word "interface" -> KEYWORD, outline interface
   word "type" -> KEYWORD, outline alias
   word "func" -> KEYWORD, outline function
   word "struct" -> KEYWORD, enter STRUCT_HEADER

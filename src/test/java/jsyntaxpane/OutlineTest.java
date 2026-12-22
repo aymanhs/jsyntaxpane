@@ -408,6 +408,7 @@ public class OutlineTest {
                 function main
                 struct Stack
                 interface Reader
+                interface Stream
                 alias ID
                 struct Set
                 method Push
@@ -434,6 +435,8 @@ public class OutlineTest {
                 type Reader interface {
                     Read(p []byte) (n int, err error)
                 }
+
+                type Stream[T any] interface { Next() T }
 
                 type ID int
 
@@ -473,11 +476,12 @@ public class OutlineTest {
 
     @Test
     public void typeScriptAndJavaScript() throws Exception {
-        assertEquals("interface Foo\nalias Id\nenum Color\nmodule NS\n  function inner\nclass Svc\n  constructor constructor\n"
+        assertEquals("interface Foo\nalias Id\nalias Box\nenum Color\nmodule NS\n  function inner\nclass Svc\n  constructor constructor\n"
                 + "  method run\nfunction top", outline("typescript", """
                 import type { A } from "a";
                 export interface Foo { bar(x: number): void; }
                 type Id = string;
+                type Box<T> = T;
                 export enum Color { Red, Green }
                 namespace NS { export function inner() {} }
                 export abstract class Svc<T> {
@@ -701,7 +705,7 @@ public class OutlineTest {
         RuleLexer.Definition definition = RuleLexer.read(new StringReader("""
                 outline braces:
                   struct keyword struct  followed by "{" or ":" or word "final" or end
-                  alias keyword type  followed by generics "="
+                  alias keyword type  followed by /(?:<[^\\r\\n]*>)?/ "="
                   function token IDENTIFIER  followed by "(" ")"
                 initial CODE
                 state CODE:

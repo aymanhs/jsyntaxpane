@@ -20,7 +20,7 @@ state CODE:
   /^state(?![\p{L}\p{Nd}_])/ -> KEYWORD, enter STATE_NAME
   /(?:include)(?![\p{L}\p{Nd}_])/ -> KEYWORD, enter NAME_REF
   /pairs(?![\p{L}\p{Nd}_])/ -> KEYWORD, enter PAIR_TYPE
-  words "otherwise symbols to eol exits unmatched not followed by or generics end word words ignorecase as class key text tooltip icon off set submenu none braces indent levels flat" -> KEYWORD
+  words "otherwise symbols to eol exits unmatched not followed by or end word words ignorecase as class key text tooltip icon off set submenu none braces indent levels flat" -> KEYWORD
   "->" -> OPERATOR, enter ACTIONS
   "\"\"\"" -> STRING, enter ABB_TEMPLATE
   /"(?:[^"\\\r\n]|\\.)*"?/ -> STRING

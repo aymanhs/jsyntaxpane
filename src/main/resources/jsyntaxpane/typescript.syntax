@@ -82,6 +82,7 @@ patterns:
   exponentFloat /{{common.digits}}[eE][+-]?{{common.digits}}/
   integer /(?:{{common.hexLiteral}}|{{common.binaryLiteral}}|{{common.octalLiteral}}|{{common.digits}})n?/
   number /{{pointFloat}}|{{exponentFloat}}|{{integer}}/
+  typeParams /(?:<[^\r\n]*>)?/
 initial CODE
 identchars "$"
 kind "value" = 1
@@ -91,7 +92,7 @@ kind "type-cont" = 3
 state CODE:
   /{{ws}}/ -> skip
   word "interface" followed by name -> KEYWORD2, outline interface
-  word "type" followed by name generics "=" -> KEYWORD2, outline alias, enter TYPE_ALIAS
+  word "type" followed by name /{{typeParams}}/ "=" -> KEYWORD2, outline alias, enter TYPE_ALIAS
   word "namespace" followed by name -> KEYWORD2, outline module
   word "module" followed by name -> KEYWORD2, outline module
   word "enum" followed by name -> KEYWORD2, outline enum
@@ -100,7 +101,7 @@ state CODE:
   words "const let var" followed by name /!?[ \t]*:/ -> KEYWORD, enter VARIABLE_ANNOTATION
   word "using" followed by name "=" or name ":" -> KEYWORD, enter VARIABLE_ANNOTATION
   word "class" followed by name -> KEYWORD, outline class
-  word "function" followed by name generics "(" -> KEYWORD, outline function, enter FUNCTION_HEADER
+  word "function" followed by name /{{typeParams}}/ "(" -> KEYWORD, outline function, enter FUNCTION_HEADER
   word "function" followed by name -> KEYWORD, outline function
   words "abstract async await break case catch class const continue debugger default delete do else export finally for function if import in instanceof let new return switch throw try typeof var void while with yield" -> KEYWORD
   words "true false null this super" -> KEYWORD, kind "value"

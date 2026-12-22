@@ -81,6 +81,20 @@ public class GrammarTest {
     }
 
     @Test
+    public void languageSpecificTypeParametersKeepSeparateTokens() {
+        exact("go", "type Box[T any] struct {}", "KEYWORD:type", "IDENTIFIER:Box", "OPERATOR:[",
+                "IDENTIFIER:T", "TYPE:any", "OPERATOR:]", "KEYWORD:struct", "OPERATOR:{}");
+        check("typescript", "type Box<T> = T;", "KEYWORD2:type", "TYPE:Box", "OPERATOR:<",
+                "TYPE:T", "OPERATOR:>", "OPERATOR:=", "TYPE:T");
+        check("typescript", "function f<T>(x: T): T {}", "KEYWORD:function", "FUNCTION:f",
+                "OPERATOR:<", "TYPE:T", "OPERATOR:>(", "IDENTIFIER:x", "TYPE:T");
+        check("typescript", "function f(x: Value): Value {}", "KEYWORD:function", "IDENTIFIER:x", "TYPE:Value");
+        check("rust", "union Box<T> where T: Copy { x: T }", "KEYWORD:union", "IDENTIFIER:Box");
+        check("rust", "union Box { x: i32 }", "KEYWORD:union", "IDENTIFIER:Box");
+        check("rust", "let union = 1;", "IDENTIFIER:union");
+    }
+
+    @Test
     public void groovy() {
         check("groovy", "def x = \"hi $name and ${a + 1} end\"",
                 "KEYWORD:def", "IDENTIFIER:x", "STRING:\"hi ", "STRING2:$name", "STRING: and ", "STRING2:${",
@@ -161,6 +175,7 @@ public class GrammarTest {
 
     @Test
     public void syntaxFiles() {
+        exact("syntax", "generics", "IDENTIFIER:generics");
         check("syntax", "# c\nlanguage \"X\"\nkind \"v\" = 1\nstate CODE:\n  words ignorecase \"a b\" -> KEYWORD, kind \"v\" # t\n"
                 + "  /re+\\/x/i -> STRING, enter OTHER(1, ^2) balanced\n  include BASE\n  eol -> pop, unless after kind \"v\"",
                 "COMMENT:# c", "KEYWORD:language", "STRING:\"X\"", "KEYWORD:kind", "NUMBER:1", "KEYWORD:state", "TYPE:CODE",

@@ -368,12 +368,17 @@ word "sealed" followed by words "class interface" -> KEYWORD
 ```
 
 What follows is one or more alternatives separated by `or`. An alternative is a sequence (blanks allowed
-between its parts) of: a quoted literal, `word "x"`, `words "x y"`, `name`, `generics` (an optional `<...>` or
-`[...]` group), `end` (end of line) or a `/regex/`:
+between its parts) of: a quoted literal, `word "x"`, `words "x y"`, `name`, `end` (end of line) or a
+`/regex/`. Regexes in state rules can use named patterns:
 
 ```text
-name followed by "(" -> FUNCTION
-/\b(?:if|while)\b/ followed by "(" or "{" or end -> KEYWORD
+patterns:
+  typeParams /(?:\[[^\]\r\n]*\])?/
+
+state CODE:
+  word "type" followed by name /{{typeParams}}/ word "struct" -> KEYWORD
+  name followed by "(" -> FUNCTION
+  /\b(?:if|while)\b/ followed by "(" or "{" or end -> KEYWORD
 ```
 
 `not followed by` is the opposite: the rule applies only if that text does not come next

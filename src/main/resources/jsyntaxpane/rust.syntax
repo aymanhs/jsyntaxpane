@@ -101,6 +101,7 @@ patterns:
   decimal /{{digits}}(?:\.{{digits}})?(?:[eE][+-]?{{digits}})?/
   suffix /u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize|f32|f64/
   number /(?:0[xX]{{hexDigits}}|0[oO]{{octDigits}}|0[bB]{{binDigits}}|{{decimal}}){{suffix}}?/
+  typeParams /(?:<[^\r\n]*>)?/
 initial CODE
 kind "borrow" = 1
 
@@ -122,7 +123,7 @@ state CODE:
   word "impl" -> KEYWORD, outline impl
   word "mod" followed by name -> KEYWORD, outline module
   word "type" followed by name -> KEYWORD, outline alias
-  word "union" followed by name generics "{" or name generics word "where" -> KEYWORD
+  word "union" followed by name /{{typeParams}}/ "{" or name /{{typeParams}}/ word "where" -> KEYWORD
   word "safe" followed by words "fn static" -> KEYWORD
   word "raw" followed by words "const mut" -> KEYWORD, after kind "borrow"
   words "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while" -> KEYWORD

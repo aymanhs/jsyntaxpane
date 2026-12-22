@@ -13,7 +13,7 @@ reads the token stream and the text, and the header says what to look for.
 ```
 outline braces:                       # how entries nest: braces | indent | levels | flat
   class       keyword class           # the name is the next identifier
-  struct      keyword type  followed by generics word "struct"
+  struct      keyword type  followed by /(?:\[[^\]\r\n]*\])?/ word "struct"
   function    keyword func
   heading     token KEYWORD /^ {0,3}(#{1,6})[ \t]+(.*?)[ \t#]*$/  level 1  name 2
   member                              # methods and fields by the shape of the statement
@@ -33,16 +33,21 @@ Lines of the block:
   of the regex (`name N`, `level N`; without a regex the whole token is the name). For `levels` the level is
   the length of the `level` group.
 - Both forms accept **`followed by ...`**, what comes after the name (the same alternatives as in a state
-  rule: literals, `word`, `words`, `generics`, `end`, `/regex/`, joined by `or`). For a keyword rule the name is
+  rule: literals, `word`, `words`, `end`, `/regex/`, joined by `or`). For a keyword rule the name is
   the identifier after the keyword; for a token rule the token is the name:
-  `struct keyword struct union  followed by "{" or ":" or end`, `alias keyword type  followed by generics "="`.
+  `struct keyword struct union  followed by "{" or ":" or end`,
+  `alias keyword type  followed by /(?:<[^\r\n]*>)?/ "="`.
   A name may contain `$`.
 - **Preferred for keywords: the `outline` action on a lexer rule.** The rule that highlights the keyword says
   it makes an entry (the header's `outline` block then only holds `member`, `skip`, `ignore`):
   ```text
-  word "class" followed by name -> KEYWORD, outline class
-  word "type" followed by name generics word "struct" -> KEYWORD, outline struct
-  word "struct" followed by name /[{:<]/ or name word "final" or name end -> TYPE, outline struct
+  patterns:
+    typeParams /(?:\[[^\]\r\n]*\])?/
+
+  state CODE:
+    word "class" followed by name -> KEYWORD, outline class
+    word "type" followed by name /{{typeParams}}/ word "struct" -> KEYWORD, outline struct
+    word "struct" followed by name /[{:<]/ or name word "final" or name end -> TYPE, outline struct
   ```
   In `followed by`, the leading `name` is the entry's own name and what follows is what must come after it.
   Without `followed by` any following identifier is the name. If the guard fails the rule is skipped and the
