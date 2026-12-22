@@ -201,7 +201,8 @@ final class RuleLexerParser {
         }
         Map<String, Short> kinds = grammar.kinds();
         kinds.forEach((name, value) -> builder.kind(prefix + name, value));
-        PatternExpander patterns = new PatternExpander(grammar.patterns(), importedPatterns);
+        IdChars ids = new IdChars(grammar.identChars());
+        PatternExpander patterns = new PatternExpander(grammar.patterns(), importedPatterns, ids);
         patterns.validate();
         RuleLexer.StateBuilder state = null;
         TokenType pairType = null;
@@ -322,6 +323,9 @@ final class RuleLexerParser {
                 } else if (c.take("word")) {
                     form = "word";
                     expression = c.quoted();
+                } else if (c.take("name")) {
+                    form = "regex";
+                    expression = patterns.expand("{{name}}");
                 } else if (c.peek('"')) {
                     form = "literal";
                     expression = c.quoted();
@@ -329,6 +333,17 @@ final class RuleLexerParser {
                     form = "regex";
                     expression = patterns.expand(c.regex());
                     ignoreCase = c.regexIgnoreCase();
+                }
+                if (c.take("followed")) {
+                    c.require("by");
+                    if (eol || form.equals("otherwise")) {
+                        throw new IllegalArgumentException("followed by needs a literal, word, words, name or regex");
+                    }
+                    expression = followedBy(form, expression, ignoreCase, c, patterns, ids);
+                    if (form.startsWith("word")) {
+                        ignoreCase = false;
+                    }
+                    form = "regex";
                 }
                 if (!exitRule || !eol) {
                     c.require("->");
@@ -463,6 +478,73 @@ final class RuleLexerParser {
         return patterns.exports();
     }
 
+    /**
+     * Compiles {@code <match> followed by <what>} to one regex: the match, then a lookahead for what
+     * comes next on the line after optional blanks. Words keep their identifier boundaries.
+     */
+    private static String followedBy(String form, String match, boolean ignoreCase, Cursor c,
+            PatternExpander patterns, IdChars ids) {
+        String part = ids.partClass();
+        String head = switch (form) {
+            case "literal" -> escape(match);
+            case "regex" -> match;
+            case "word" -> {
+                checkWords(List.of(match), ids);
+                yield "(?<!" + part + ")" + escape(match) + "(?!" + part + ")";
+            }
+            default -> {
+                yield "(?<!" + part + ")" + wordAlternation(match, ids, ignoreCase) + "(?!" + part + ")";
+            }
+        };
+        String next;
+        if (c.take("name")) {
+            next = patterns.expand("{{name}}");
+        } else if (c.take("words")) {
+            next = wordAlternation(c.quoted(), ids, false) + "(?!" + part + ")";
+        } else if (c.take("word")) {
+            String word = c.quoted();
+            checkWords(List.of(word), ids);
+            next = escape(word) + "(?!" + part + ")";
+        } else if (c.peek('"')) {
+            next = escape(c.quoted());
+        } else if (c.peek('/')) {
+            next = patterns.expand(c.regex());
+        } else {
+            throw new IllegalArgumentException("followed by needs a literal, word, words, name or regex");
+        }
+        return head + "(?=[ \\t\\f]*(?:" + next + "))";
+    }
+
+    private static String wordAlternation(String list, IdChars ids, boolean ignoreCase) {
+        List<String> words = new ArrayList<>(List.of(list.trim().split("\\s+")));
+        checkWords(words, ids);
+        words.sort((a, b) -> b.length() - a.length());
+        StringBuilder out = new StringBuilder(ignoreCase ? "(?i:" : "(?:");
+        for (int i = 0; i < words.size(); i++) {
+            out.append(i == 0 ? "" : "|").append(escape(words.get(i)));
+        }
+        return out.append(')').toString();
+    }
+
+    private static void checkWords(List<String> words, IdChars ids) {
+        for (String word : words) {
+            if (!ids.isWord(word)) {
+                throw new IllegalArgumentException("Invalid word: " + word);
+            }
+        }
+    }
+
+    private static String escape(String text) {
+        StringBuilder out = new StringBuilder();
+        text.codePoints().forEach(cp -> {
+            if (cp < 128 && !Character.isLetterOrDigit(cp)) {
+                out.append('\\');
+            }
+            out.appendCodePoint(cp);
+        });
+        return out.toString();
+    }
+
     private static String qualify(String reference, String prefix, Map<String, String> aliasInitial) {
         if (reference.indexOf('.') >= 0) {
             String alias = reference.substring(0, reference.indexOf('.'));
@@ -487,9 +569,12 @@ final class RuleLexerParser {
         private final Map<String, String> imported;
         private final Map<String, String> resolved = new LinkedHashMap<>();
 
-        PatternExpander(Map<String, PatternDefinition> definitions, Map<String, String> imported) {
+        private final IdChars ids;
+
+        PatternExpander(Map<String, PatternDefinition> definitions, Map<String, String> imported, IdChars ids) {
             this.definitions = definitions;
             this.imported = imported;
+            this.ids = ids;
         }
 
         void validate() {
@@ -503,6 +588,7 @@ final class RuleLexerParser {
         }
 
         Map<String, String> exports() {
+            resolve("name", new ArrayList<>());
             return Map.copyOf(resolved);
         }
 
@@ -523,6 +609,12 @@ final class RuleLexerParser {
                 return value;
             }
             PatternDefinition definition = definitions.get(name);
+            if (definition == null && name.equals("name")) {
+                // predefined: an identifier, as the grammar's identchars define it
+                value = "(?:" + ids.startClass() + ids.partClass() + "*)";
+                resolved.put(name, value);
+                return value;
+            }
             if (definition == null) {
                 throw new IllegalArgumentException("Unknown pattern: " + name);
             }

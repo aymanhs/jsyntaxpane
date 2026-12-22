@@ -37,6 +37,27 @@ final class IdChars {
                 || extra.indexOf(cp) >= 0;
     }
 
+    /** A regex character class of the characters that may start an identifier. */
+    String startClass() {
+        return "[\\p{L}\\p{Nl}_" + escaped() + "]";
+    }
+
+    /** A regex character class of the characters that may continue an identifier. */
+    String partClass() {
+        return "[\\p{L}\\p{Nl}\\p{Nd}\\p{M}\\p{Pc}" + escaped() + "]";
+    }
+
+    private String escaped() {
+        StringBuilder out = new StringBuilder();
+        extra.codePoints().forEach(cp -> {
+            if (cp < 128 && !Character.isLetterOrDigit(cp)) {
+                out.append('\\');
+            }
+            out.appendCodePoint(cp);
+        });
+        return out.toString();
+    }
+
     boolean isWord(String word) {
         return !word.isEmpty() && start(word.codePointAt(0)) && word.codePoints().allMatch(this::part);
     }

@@ -192,10 +192,10 @@ initial CODE
 
 state CODE:
   /[ \t\f]+/ -> skip
-  /(?:record|var|module|requires|transitive|exports|opens|uses|provides|to|with)(?=[ \t\f]+{{common.javaIdentifierStart}})/ -> KEYWORD
-  /(?:sealed|non-sealed)(?=[ \t\f]+(?:class|interface)(?![\p{L}\p{Nd}_$]))/ -> KEYWORD
-  /permits(?=[ \t\f]+{{common.javaIdentifierStart}})/ -> KEYWORD
-  /open(?=[ \t\f]+module)/ -> KEYWORD
+  words "record var module requires transitive exports opens uses provides to with" followed by name -> KEYWORD
+  /(?:sealed|non-sealed)/ followed by words "class interface abstract public protected private static final strictfp" -> KEYWORD
+  word "permits" followed by name -> KEYWORD
+  word "open" followed by word "module" -> KEYWORD
   /@interface(?![\p{L}\p{Nd}_$])/ -> KEYWORD
   /@{{common.javaIdentifier}}(?:\.{{common.javaIdentifier}})*/ -> ANNOTATION
   words "abstract boolean break byte case catch char class const continue do double enum else extends final finally float for default implements import instanceof int interface long native new goto if public short super switch synchronized package private protected transient return void static while this throw throws try volatile strictfp _ true false null" -> KEYWORD
@@ -215,9 +215,9 @@ state CODE:
   "\"" -> STRING, push STRING
   "'" -> STRING, push CHARACTER
   /0[xX](?:[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?(?:\.(?:[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?)?)?|\.[0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?)[pP][+-]?[0-9](?:[0-9_]*[0-9])?[fFdD]?|0[xX][0-9a-fA-F](?:[0-9a-fA-F_]*[0-9a-fA-F])?[lL]?|0[bB][01](?:[01_]*[01])?[lL]?|(?:0|[1-9](?:[0-9_]*[0-9])?|0[0-7_]*[0-7])[lL]|(?:[0-9](?:[0-9_]*[0-9])?\.(?:[0-9](?:[0-9_]*[0-9])?)?|\.[0-9](?:[0-9_]*[0-9])?|[0-9](?:[0-9_]*[0-9])?)(?:[eE][+-]?[0-9](?:[0-9_]*[0-9])?)?[fFdD]?/ -> NUMBER
-  /{{common.javaIdentifier}}(?=[ \t]*\()/ -> FUNCTION
+  name followed by "(" -> FUNCTION
   /[A-Z][A-Z0-9_]+(?!{{common.javaIdentifierPart}})(?![ \t]+\p{L})/ -> CONSTANT
-  /{{common.javaIdentifier}}/ -> IDENTIFIER
+  name -> IDENTIFIER
   />>>=|<<=|>>=|\.\.\.|>>>|==|<=|>=|!=|&&|\|\||\+\+|--|[+\-*\/&|^%]=|<<|>>|->|::|[;,.=><!~?:+\-*\/&|^%]/ -> OPERATOR
   otherwise -> skip
 

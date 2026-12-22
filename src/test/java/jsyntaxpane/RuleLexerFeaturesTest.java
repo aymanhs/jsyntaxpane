@@ -675,4 +675,36 @@ public class RuleLexerFeaturesTest {
         doc.insertString(0, "# c\n", null);
         assertEquals(TokenType.STRING, doc.getTokenAt(doc.getText(0, doc.getLength()).indexOf("body")).type());
     }
+
+    @Test
+    public void nameIsPredefinedAndFollowedByLooksAhead() throws Exception {
+        RuleLexer.Definition definition = read("""
+                identchars "$"
+                state CODE:
+                  /[ \\t]+/ -> skip
+                  words "record var" followed by name -> KEYWORD
+                  words "sealed" followed by words "class interface" -> KEYWORD
+                  word "open" followed by word "module" -> KEYWORD
+                  name followed by "(" -> FUNCTION
+                  name -> IDENTIFIER
+                  /[0-9]+/ followed by /[ \\t]*;/ -> NUMBER
+                  otherwise -> OPERATOR
+                """);
+        assertEquals(List.of("KEYWORD:record", "IDENTIFIER:Point", "OPERATOR:=", "IDENTIFIER:record", "OPERATOR:;"),
+                lex(definition, "record Point = record;"));
+        assertEquals(List.of("KEYWORD:var", "IDENTIFIER:$x", "OPERATOR:=", "NUMBER:1", "OPERATOR:;"),
+                lex(definition, "var $x = 1;"));
+        assertEquals(List.of("KEYWORD:sealed", "IDENTIFIER:class"), lex(definition, "sealed class"));
+        assertEquals(List.of("IDENTIFIER:sealed", "IDENTIFIER:x"), lex(definition, "sealed x"));
+        assertEquals(List.of("KEYWORD:open", "IDENTIFIER:module"), lex(definition, "open module"));
+        assertEquals(List.of("IDENTIFIER:open", "IDENTIFIER:x"), lex(definition, "open x"));
+        assertEquals(List.of("IDENTIFIER:with", "OPERATOR:="), lex(definition, "with ="));
+        assertEquals(List.of("FUNCTION:foo", "OPERATOR:()"), lex(definition, "foo ()"));
+    }
+
+    @Test
+    public void followedByRejectsRulesWithoutAMatch() {
+        assertThrows(IllegalArgumentException.class, () -> read("state CODE:\n  otherwise followed by name -> skip\n"));
+        assertThrows(IllegalArgumentException.class, () -> read("state CODE:\n  name followed by -> IDENTIFIER\n"));
+    }
 }

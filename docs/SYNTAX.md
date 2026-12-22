@@ -344,6 +344,21 @@ pops the balanced state. Strings and comments pushed inside it keep their own
 state, so their braces don't alter its depth. Mark paired delimiters separately
 with `pair` for the editor's matching-bracket actions.
 
+**Names and `followed by`.** `name` is predefined: an identifier, as the grammar's `identchars` define
+it. It is a rule on its own (`name -> IDENTIFIER`) and a pattern (`{{name}}`); define a pattern called `name`
+to replace it. Any rule except `otherwise` and `eol` can end its match side with `followed by`, a check on
+what comes next on the same line (blanks skipped, comments not):
+
+```text
+name followed by "(" -> FUNCTION
+words "record var to with" followed by name -> KEYWORD     # a keyword only before a name: `int record = 1` is not
+word "open" followed by word "module" -> KEYWORD
+/(?:sealed|non-sealed)/ followed by words "class interface" -> KEYWORD
+```
+
+What follows can be a quoted literal, `name`, `word "x"`, `words "x y"` or a `/regex/`. The text checked is
+not part of the token. It compiles to a regex lookahead, so a `words` match keeps its identifier boundaries.
+
 **State exits.** Put an `exits:` section first in a state to collect the rules that return to its
 parent:
 
