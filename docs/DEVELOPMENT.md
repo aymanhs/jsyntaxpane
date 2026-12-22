@@ -55,6 +55,28 @@ grammar should produce for small snippets.
 The initial Java 21 measurements are saved in
 [`benchmarks/jdk21-baseline.txt`](../benchmarks/jdk21-baseline.txt).
 
+## Outstanding syntax and lexer work
+
+These are known limitations to revisit, not a request to change the lexer during grammar-only work.
+
+- `followed by` checks only the current line and does not skip comments. Declarations separated
+  from their names by comments or line breaks can need explicit states instead.
+- `pairs` cannot attach state transitions or different actions to its delimiters. Grammars such as
+  Rust use explicit numeric pairs when a bracket must also enter or leave a state. Implicit and
+  numeric pairs use distinct identities, so rules for the same pair must use the same form.
+- The outline kinds do not include Rust unions. A `union` declaration can be highlighted, but
+  cannot currently be represented as a union in the outline.
+- JavaScript regex literals are not highlighted. TypeScript's regex heuristic can mistake TSX
+  closing tags for regexes, for example `<div>Hello</div><span>more</span>`. The TS and TSX
+  extensions currently share one grammar and content type.
+- TypeScript contextual type highlighting does not yet cover arrow functions, class properties,
+  or all function signatures (including those after a default parameter). Python's `match`/`case`
+  detection is heuristic: an expression such as `match + {x: 1}` can be mistaken for a header.
+- Rust edition is not known to the grammar: `gen` is highlighted as reserved even in editions
+  where it is a valid identifier. The `union` highlighting rule also relies on same-line lookahead.
+- Kotlin's `context` parameter highlighting requires a colon on the same line, and some existing
+  soft modifier keywords are highlighted even when used as ordinary identifiers.
+
 ## The tester
 
 To try the tester, run `java -jar target/jsyntaxpane-3.4.0.jar` on a graphical

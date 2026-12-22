@@ -1,6 +1,5 @@
 # TypeScript. A regex literal is only possible where a value cannot end the previous token,
 # so every token that ends a value carries kind "value" and the regex rule says "unless after".
-# Template literals are one STRING, `${ }` expressions included.
 language "TypeScript"
 type text/typescript
 files ts tsx
@@ -14,9 +13,9 @@ completions:
   null number object of override private protected
   public readonly return satisfies set static string
   super switch symbol this throw true try
-  type typeof undefined unknown var void while
+  type typeof undefined unique unknown using var void while
   yield console Array Promise Record Partial Required
-  Readonly Pick Omit Exclude Extract ReturnType Map
+  Readonly Pick Omit Exclude Extract ReturnType Parameters Awaited Map
   Set
 abbreviations:
   clg "console.log(#{p:});"
@@ -87,21 +86,27 @@ initial CODE
 identchars "$"
 kind "value" = 1
 kind "cont" = 2
+kind "type-cont" = 3
 
 state CODE:
   /{{ws}}/ -> skip
   word "interface" followed by name -> KEYWORD2, outline interface
-  word "type" followed by name generics "=" -> KEYWORD2, outline alias
+  word "type" followed by name generics "=" -> KEYWORD2, outline alias, enter TYPE_ALIAS
   word "namespace" followed by name -> KEYWORD2, outline module
   word "module" followed by name -> KEYWORD2, outline module
   word "enum" followed by name -> KEYWORD2, outline enum
   words "interface type namespace module enum as satisfies extends implements" followed by name -> KEYWORD2
   words "asserts declare infer keyof override private protected public readonly static unique" -> KEYWORD2
+  words "const let var" followed by name /!?[ \t]*:/ -> KEYWORD, enter VARIABLE_ANNOTATION
+  word "using" followed by name "=" or name ":" -> KEYWORD, enter VARIABLE_ANNOTATION
   word "class" followed by name -> KEYWORD, outline class
+  word "function" followed by name generics "(" -> KEYWORD, outline function, enter FUNCTION_HEADER
   word "function" followed by name -> KEYWORD, outline function
   words "abstract async await break case catch class const continue debugger default delete do else export finally for function if import in instanceof let new return switch throw try typeof var void while with yield" -> KEYWORD
   words "true false null this super" -> KEYWORD, kind "value"
   words "any bigint boolean never number object string symbol unknown" -> TYPE, kind "value"
+  /@{{name}}(?:[ \t]*\.[ \t]*{{name}})*/ -> ANNOTATION
+  /#{{name}}/ -> IDENTIFIER, kind "value"
   name followed by "(" -> FUNCTION
   /[A-Z][A-Z0-9_]+(?![\p{L}\p{Nd}_$])(?![ \t]+\p{L})/ -> CONSTANT
   name -> IDENTIFIER, kind "value"
@@ -148,39 +153,128 @@ state TEMPLATE:
   exits:
     "`" -> STRING, kind "value"
   /\\./ -> STRING
-  "${" -> STRING, enter EXPR
+  "${" -> STRING2, enter EXPR
   /[^\\`$]+/ -> STRING
   otherwise -> STRING
 
 state EXPR:
   exits:
-    "}" -> STRING
-  "\"" -> STRING, enter XDQ
-  "'" -> STRING, enter XSQ
+    "}" -> STRING2
+  "{" -> OPERATOR, pair 3, enter EXPR_BRACES
+  include CODE
+
+state EXPR_BRACES:
+  exits:
+    "}" -> OPERATOR, pair -3, kind "value"
+  "{" -> OPERATOR, pair 3, enter EXPR_BRACES
+  include CODE
+
+state VARIABLE_ANNOTATION:
+  exits:
+    unmatched -> retry
+  /{{ws}}/ -> skip
+  name -> IDENTIFIER, kind "value"
+  "!" -> OPERATOR
+  ":" -> OPERATOR, kind "type-cont", switch TYPE_EXPRESSION
+
+state FUNCTION_HEADER:
+  exits:
+    unmatched -> retry
+  /{{ws}}/ -> skip
+  name -> FUNCTION
+  "<" -> OPERATOR, enter TYPE_ARGUMENTS
+  "(" -> OPERATOR, pair 1, switch FUNCTION_PARAMETERS
+
+state FUNCTION_PARAMETERS:
+  exits:
+    unmatched -> retry
+  /{{ws}}/ -> skip
+  "//" to eol -> COMMENT
+  "/*" -> COMMENT, enter BLOCK_COMMENT
+  ")" -> OPERATOR, pair -1, kind "value", switch FUNCTION_RETURN
+  "=" -> OPERATOR, pop
+  /@{{name}}(?:[ \t]*\.[ \t]*{{name}})*/ -> ANNOTATION
+  words "private protected public readonly" -> KEYWORD2
+  word "this" -> KEYWORD
+  /{{name}}(?=[ \t]*\??[ \t]*:)/ -> IDENTIFIER, enter PARAMETER_ANNOTATION
+  name -> IDENTIFIER, kind "value"
+  symbols "... , ?" -> OPERATOR
+
+state PARAMETER_ANNOTATION:
+  exits:
+    unmatched -> retry
+  /{{ws}}/ -> skip
+  "?" -> OPERATOR
+  ":" -> OPERATOR, kind "type-cont", switch TYPE_EXPRESSION
+
+state FUNCTION_RETURN:
+  exits:
+    unmatched -> retry
+  /{{ws}}/ -> skip
+  ":" -> OPERATOR, kind "type-cont", switch TYPE_EXPRESSION
+
+state TYPE_ALIAS:
+  exits:
+    unmatched -> retry
+  /{{ws}}/ -> skip
+  name -> TYPE
+  "<" -> OPERATOR, enter TYPE_ARGUMENTS
+  "=" -> OPERATOR, kind "type-cont", switch TYPE_EXPRESSION
+
+state TYPE_EXPRESSION:
+  exits:
+    eol, unless after kind "type-cont"
+    unmatched -> retry
+  "{" -> OPERATOR, pair 3, enter TYPE_OBJECT, after kind "type-cont"
+  include TYPE_PARTS
+
+state TYPE_ARGUMENTS:
+  exits:
+    ">" -> OPERATOR
+  "{" -> OPERATOR, pair 3, enter TYPE_OBJECT
+  symbols ", =" -> OPERATOR
+  include TYPE_PARTS
+  otherwise -> skip
+
+state TYPE_BRACKETS:
+  exits:
+    "]" -> OPERATOR, pair -2
+  "{" -> OPERATOR, pair 3, enter TYPE_OBJECT
+  symbols ", : ? =" -> OPERATOR
+  include TYPE_PARTS
+  otherwise -> skip
+
+state TYPE_PARENS:
+  exits:
+    ")" -> OPERATOR, pair -1
+  "{" -> OPERATOR, pair 3, enter TYPE_OBJECT
+  name followed by ":" or "?" -> IDENTIFIER
+  symbols ", : ? =" -> OPERATOR
+  include TYPE_PARTS
+  otherwise -> skip
+
+state TYPE_OBJECT:
+  exits:
+    "}" -> OPERATOR, pair -3
+  "{" -> OPERATOR, pair 3, enter TYPE_OBJECT
+  name followed by ":" or "?" or "(" -> IDENTIFIER
+  symbols ", ; : ? =" -> OPERATOR
+  include TYPE_PARTS
+  otherwise -> skip
+
+state TYPE_PARTS:
+  /{{ws}}/ -> skip
+  "//" to eol -> COMMENT
+  "/*" -> COMMENT, enter BLOCK_COMMENT
+  words "abstract as asserts extends in infer is keyof new readonly typeof unique" -> KEYWORD2, kind "type-cont"
+  words "true false null" -> KEYWORD
+  /{{number}}/ -> NUMBER
+  "\"" -> STRING, enter STRING
+  "'" -> STRING, enter SQSTRING
   "`" -> STRING, enter TEMPLATE
-  /\/\/.*/ -> STRING
-  "/*" -> STRING, enter XCOMMENT
-  /\/(?:[^*\/\\\[\r\n]|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])(?:[^\/\\\[\r\n]+|\\[^\r\n]|\[(?:[^\\\]\r\n]|\\[^\r\n])*+\])*+\/\p{L}*/ -> STRING
-  "{" -> STRING, enter EXPR
-  /[^"'`\/{}]+/ -> STRING
-  otherwise -> STRING
-
-state XDQ:
-  exits:
-    "\"" -> STRING
-  /\\./ -> STRING
-  /[^\\"]+/ -> STRING
-  otherwise -> STRING
-
-state XSQ:
-  exits:
-    "'" -> STRING
-  /\\./ -> STRING
-  /[^\\']+/ -> STRING
-  otherwise -> STRING
-
-state XCOMMENT:
-  exits:
-    "*/" -> STRING
-  /[^*]+/ -> STRING
-  otherwise -> STRING
+  "<" -> OPERATOR, enter TYPE_ARGUMENTS
+  "[" -> OPERATOR, pair 2, enter TYPE_BRACKETS
+  "(" -> OPERATOR, pair 1, enter TYPE_PARENS
+  symbols "... ." -> OPERATOR
+  symbols "=> | & ? :" -> OPERATOR, kind "type-cont"
+  name -> TYPE

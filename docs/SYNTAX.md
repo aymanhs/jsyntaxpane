@@ -364,7 +364,7 @@ what comes next on the same line (blanks skipped, comments not):
 name followed by "(" -> FUNCTION
 words "record var to with" followed by name -> KEYWORD     # a keyword only before a name: `int record = 1` is not
 word "open" followed by word "module" -> KEYWORD
-/(?:sealed|non-sealed)/ followed by words "class interface" -> KEYWORD
+word "sealed" followed by words "class interface" -> KEYWORD
 ```
 
 What follows is one or more alternatives separated by `or`. An alternative is a sequence (blanks allowed

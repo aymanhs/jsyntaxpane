@@ -7,8 +7,8 @@ completions:
   as async await break const continue crate
   dyn else enum extern false fn for
   if impl in let loop match mod
-  move mut pub ref return self Self
-  static struct super trait true type unsafe
+  move mut pub raw ref return safe self Self
+  static struct super trait true type union unsafe
   use where while i8 i16 i32 i64
   i128 isize u8 u16 u32 u64 u128
   usize f32 f64 bool char str String
@@ -102,13 +102,19 @@ patterns:
   suffix /u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize|f32|f64/
   number /(?:0[xX]{{hexDigits}}|0[oO]{{octDigits}}|0[bB]{{binDigits}}|{{decimal}}){{suffix}}?/
 initial CODE
+kind "borrow" = 1
 
 state CODE:
   /{{ws}}/ -> skip
+  /\/\/\/(?!\/).*/ -> COMMENT2
+  "//!" to eol -> COMMENT2
+  /\/\*\*(?![*\/])/ -> COMMENT2, enter DOC_BLOCK_COMMENT balanced
+  "/*!" -> COMMENT2, enter DOC_BLOCK_COMMENT balanced
   "/*" -> COMMENT, enter BLOCK_COMMENT balanced
   "//" to eol -> COMMENT
+  /#(?:[ \t]*!)?(?=[ \t]*\[)/ -> ANNOTATION, enter ATTRIBUTE_PREFIX
   # a macro call such as str!(..) or matches!(..) wins over a keyword or type it starts with
-  /[\p{L}_][\p{L}\p{Nd}_]*!(?!=)/ -> KEYWORD2
+  /(?:r#)?{{name}}!(?!=)/ -> KEYWORD2
   word "fn" followed by name -> KEYWORD, outline function
   word "struct" followed by name -> KEYWORD, outline struct
   word "enum" followed by name -> KEYWORD, outline enum
@@ -116,11 +122,15 @@ state CODE:
   word "impl" -> KEYWORD, outline impl
   word "mod" followed by name -> KEYWORD, outline module
   word "type" followed by name -> KEYWORD, outline alias
+  word "union" followed by name generics "{" or name generics word "where" -> KEYWORD
+  word "safe" followed by words "fn static" -> KEYWORD
+  word "raw" followed by words "const mut" -> KEYWORD, after kind "borrow"
   words "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while" -> KEYWORD
+  words "abstract become box do final gen macro override priv try typeof unsized virtual yield" -> KEYWORD2
   words "bool char str u8 u16 u32 u64 u128 usize i8 i16 i32 i64 i128 isize f32 f64" -> TYPE
   # r"..", r#".."#, br"..", cr"..": the closing quote needs the same number of #
   /(?:br|cr|r)(#*)"/ -> STRING, enter RAW(1)
-  /r#[\p{L}_][\p{L}\p{Nd}_]*/ -> IDENTIFIER
+  /r#{{name}}/ -> IDENTIFIER
   /b?'(?:[^\\'\r\n]|\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|[^\r\n]))'/ -> STRING
   /'[\p{L}_][\p{L}\p{Nd}_]*/ -> TYPE2
   /[bc]?"/ -> STRING, enter STRING
@@ -128,12 +138,44 @@ state CODE:
   /[A-Z][A-Z0-9_]+(?![\p{L}\p{Nd}_])(?![ \t]+\p{L})/ -> CONSTANT
   name -> IDENTIFIER
   /{{number}}/ -> NUMBER
-  pairs OPERATOR:
-    "(" ")"
-    "[" "]"
-    "{" "}"
-  symbols "..= ... <<= >>= .. :: -> => == != <= >= && || += -= *= /= %= &= |= ^= << >> + - * / % & | ^ < > = ! . , ; : ? @ #" -> OPERATOR
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3
+  symbols "&& &=" -> OPERATOR
+  "&" -> OPERATOR, kind "borrow"
+  symbols "..= ... <<= >>= .. :: -> => == != <= >= || += -= *= /= %= |= ^= << >> + - * / % | ^ < > = ! . , ; : ? @ #" -> OPERATOR
   otherwise -> skip
+
+state ATTRIBUTE_PREFIX:
+  exits:
+    unmatched -> retry
+  /{{ws}}/ -> skip
+  "[" -> OPERATOR, pair 2, switch ATTRIBUTE_NAME
+
+state ATTRIBUTE_NAME:
+  exits:
+    unmatched -> retry
+  /{{ws}}/ -> skip
+  "//" to eol -> COMMENT
+  "/*" -> COMMENT, enter BLOCK_COMMENT balanced
+  /(?:r#)?{{name}}(?=[ \t]*::)/ -> ANNOTATION
+  "::" -> OPERATOR
+  /(?:r#)?{{name}}/ -> ANNOTATION, switch ATTRIBUTE_BODY
+
+state ATTRIBUTE_BODY:
+  exits:
+    "]" -> OPERATOR, pair -2
+  "[" -> OPERATOR, pair 2, enter ATTRIBUTE_BRACKETS
+  include CODE
+
+state ATTRIBUTE_BRACKETS:
+  exits:
+    "]" -> OPERATOR, pair -2
+  "[" -> OPERATOR, pair 2, enter ATTRIBUTE_BRACKETS
+  include CODE
 
 state STRING:
   exits:
@@ -151,3 +193,9 @@ state BLOCK_COMMENT:
   "/*" -> COMMENT, balanceOpen
   "*/" -> COMMENT, balanceClose
   otherwise -> COMMENT
+
+state DOC_BLOCK_COMMENT:
+  "/*" -> COMMENT2, balanceOpen
+  "*/" -> COMMENT2, balanceClose
+  /[^*\/]+/ -> COMMENT2
+  otherwise -> COMMENT2

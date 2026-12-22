@@ -1,10 +1,10 @@
-# Kotlin. String templates are part of the STRING token, nested comments are supported.
+# Kotlin. String template expressions use code rules; block comments can nest.
 language "Kotlin"
 type text/kotlin
 files kt kts
 completions:
   abstract actual annotation as break by catch
-  class companion const constructor continue crossinline data
+  class companion const constructor context continue crossinline data
   delegate do dynamic else enum expect external
   false final finally for fun get if
   import in infix init inline inner interface
@@ -12,7 +12,7 @@ completions:
   object open operator out override package private
   protected public reified return sealed set super
   suspend tailrec this throw true try typealias
-  val var vararg when where while Int
+  val value var vararg when where while Int
   Long Double Float Boolean Char String Byte
   Short Any Unit Nothing Array List MutableList
   Map MutableMap Set MutableSet println print listOf
@@ -92,25 +92,34 @@ state CODE:
   word "object" followed by name -> KEYWORD, outline module
   word "fun" -> KEYWORD, outline function
   word "typealias" followed by name -> KEYWORD, outline alias
+  word "context" followed by /\([^\r\n()]*:/ -> KEYWORD2
+  word "value" followed by word "class" -> KEYWORD2
+  word "where" followed by name ":" -> KEYWORD2
   words "as break class continue do else false for fun if import in interface is null object package return super this throw true try typealias typeof val var when while" -> KEYWORD
   words "actual abstract annotation companion const crossinline data enum expect external final infix inline inner internal lateinit noinline open operator out override private protected public reified sealed suspend tailrec vararg" -> KEYWORD2
   words "Any Boolean Byte Char Double Float Int Long Nothing Short String UByte UInt ULong UShort Unit" -> TYPE
-  /@[\p{L}_][\p{L}\p{Nd}_]*/ -> ANNOTATION
+  /@(?:(?:file|field|property|get|set|receiver|param|setparam|delegate|all):)?{{name}}(?:\.{{name}})*/ -> ANNOTATION
   /`[^`\r\n]+`?/ -> IDENTIFIER
   /(?<!class ){{name}}/ followed by "(" -> FUNCTION
   /[A-Z][A-Z0-9_]+(?![\p{L}\p{Nd}_])(?![ \t]+\p{L})/ -> CONSTANT
   name -> IDENTIFIER
   /{{number}}/ -> NUMBER
   "//" to eol -> COMMENT
+  /\/\*\*(?!\/)/ -> COMMENT, enter KDOC
   "/*" -> COMMENT, enter BLOCK_COMMENT
+  /(\$+)"""/ -> STRING, enter MULTI_RAW(1)
+  /(\$+)"/ -> STRING, enter MULTI_STRING(1)
   "\"\"\"" -> STRING, enter RAW
   "\"" -> STRING, enter STRING
   "'" -> STRING, enter CHARACTER
-  pairs OPERATOR:
-    "(" ")"
-    "[" "]"
-    "{" "}"
-  symbols "!== === ..< !in !is ?. ?: !! :: -> .. == != <= >= && || ++ -- += -= *= /= %= + - * / % < > = ! . , ; : ? @" -> OPERATOR
+  "(" -> OPERATOR, pair 1
+  ")" -> OPERATOR, pair -1
+  "[" -> OPERATOR, pair 2
+  "]" -> OPERATOR, pair -2
+  "{" -> OPERATOR, pair 3
+  "}" -> OPERATOR, pair -3
+  /!(?:in|is)(?![\p{L}\p{Nd}\p{M}_])/ -> OPERATOR
+  symbols "!== === ..< ?. ?: !! :: -> .. == != <= >= && || ++ -- += -= *= /= %= + - * / % < > = ! . , ; : ? @" -> OPERATOR
   otherwise -> skip
 
 state STRING:
@@ -118,7 +127,8 @@ state STRING:
     "\"" -> STRING
     eol
   /\\./ -> STRING
-  "${" -> STRING, enter TEMPLATE
+  "${" -> STRING2, enter TEMPLATE
+  /\$(?={{name}})/ -> STRING2, enter TEMPLATE_NAME
   /[^\\"$]+/ -> STRING
   otherwise -> STRING
 
@@ -131,9 +141,29 @@ state CHARACTER:
   otherwise -> STRING
 
 state RAW:
+  /"(?=""")/ -> STRING
+  "\"\"\"" -> STRING, pop
+  "${" -> STRING2, enter TEMPLATE
+  /\$(?={{name}})/ -> STRING2, enter TEMPLATE_NAME
+  /[^"$]+/ -> STRING
+  otherwise -> STRING
+
+state MULTI_STRING:
   exits:
-    "\"\"\"" -> STRING
-  /[^"]+/ -> STRING
+    "\"" -> STRING
+    eol
+  /\\./ -> STRING
+  "${1}{" -> STRING2, enter TEMPLATE
+  /${1}(?={{name}})/ -> STRING2, enter TEMPLATE_NAME
+  /[^\\"$]+/ -> STRING
+  otherwise -> STRING
+
+state MULTI_RAW:
+  /"(?=""")/ -> STRING
+  "\"\"\"" -> STRING, pop
+  "${1}{" -> STRING2, enter TEMPLATE
+  /${1}(?={{name}})/ -> STRING2, enter TEMPLATE_NAME
+  /[^"$]+/ -> STRING
   otherwise -> STRING
 
 state BLOCK_COMMENT:
@@ -143,42 +173,27 @@ state BLOCK_COMMENT:
   /[^*\/]+/ -> COMMENT
   otherwise -> COMMENT
 
-# the expression of a ${ } template: everything stays STRING
+state KDOC:
+  exits:
+    "*/" -> COMMENT
+  "/*" -> COMMENT, enter BLOCK_COMMENT
+  /@{{name}}/ -> COMMENT2
+  /[^@*\/]+/ -> COMMENT
+  otherwise -> COMMENT
+
+state TEMPLATE_NAME:
+  exits:
+    unmatched -> retry
+  name -> IDENTIFIER, pop
+
 state TEMPLATE:
   exits:
-    "}" -> STRING
-  "\"\"\"" -> STRING, enter TRAW
-  "\"" -> STRING, enter TSTRING
-  "'" -> STRING, enter TCHAR
-  "/*" -> STRING, enter TCOMMENT
-  /\/\/.*/ -> STRING
-  "{" -> STRING, enter TEMPLATE
-  /[^"'\/{}]+/ -> STRING
-  otherwise -> STRING
+    "}" -> STRING2
+  "{" -> OPERATOR, pair 3, enter TEMPLATE_BRACES
+  include CODE
 
-state TSTRING:
+state TEMPLATE_BRACES:
   exits:
-    "\"" -> STRING
-  /\\./ -> STRING
-  /[^\\"]+/ -> STRING
-  otherwise -> STRING
-
-state TCHAR:
-  exits:
-    "'" -> STRING
-  /\\./ -> STRING
-  /[^\\']+/ -> STRING
-  otherwise -> STRING
-
-state TRAW:
-  exits:
-    "\"\"\"" -> STRING
-  /[^"]+/ -> STRING
-  otherwise -> STRING
-
-state TCOMMENT:
-  exits:
-    "*/" -> STRING
-  "/*" -> STRING, enter TCOMMENT
-  /[^*\/]+/ -> STRING
-  otherwise -> STRING
+    "}" -> OPERATOR, pair -3
+  "{" -> OPERATOR, pair 3, enter TEMPLATE_BRACES
+  include CODE

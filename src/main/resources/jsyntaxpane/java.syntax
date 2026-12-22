@@ -177,6 +177,8 @@ config:
 identchars "$"
 import "common" as common
 outline braces:
+  annotation keyword @interface
+  record keyword record
   member
   ignore statement package import
 fold:
@@ -187,21 +189,18 @@ initial CODE
 
 state CODE:
   /{{ws}}/ -> skip
-  word "class" followed by name -> KEYWORD, outline class
-  word "interface" followed by name -> KEYWORD, outline interface
-  word "enum" followed by name -> KEYWORD, outline enum
-  word "record" followed by name -> KEYWORD, outline record
-  "@interface" followed by name -> KEYWORD, outline annotation
+  word "class" -> KEYWORD, outline class
+  word "interface" -> KEYWORD, outline interface
+  word "enum" -> KEYWORD, outline enum
+  word "record" followed by name -> KEYWORD
   words "var module requires transitive exports opens uses provides to with" followed by name -> KEYWORD
-  /(?:sealed|non-sealed)/ followed by words "class interface abstract public protected private static final strictfp" -> KEYWORD
+  /(?:sealed|non-sealed)(?!{{common.javaIdentifierPart}})/ followed by words "class interface abstract public protected private static final strictfp" -> KEYWORD
   word "permits" followed by name -> KEYWORD
   word "open" followed by word "module" -> KEYWORD
   /@interface(?!{{common.javaIdentifierPart}})/ -> KEYWORD
   /@{{common.javaIdentifier}}(?:\.{{common.javaIdentifier}})*/ -> ANNOTATION
-  words "abstract boolean break byte case catch char class const continue do double enum else extends final finally float for default implements import instanceof int interface long native new goto if public short super switch synchronized package private protected transient return void static while this throw throws try volatile strictfp _ true false null" -> KEYWORD
+  words "abstract assert boolean break byte case catch char class const continue do double enum else extends final finally float for default implements import instanceof int interface long native new goto if public short super switch synchronized package private protected transient return void static while this throw throws try volatile strictfp _ true false null" -> KEYWORD
   words "Boolean Byte Character Double Float Integer Object Short Void Class Number Package StringBuffer StringBuilder CharSequence Thread String Throwable Cloneable Comparable Serializable Runnable" -> TYPE
-  words "WARNING" -> WARNING
-  words "ERROR" -> ERROR
   words "ArithmeticException ArrayIndexOutOfBoundsException ClassCastException ClassNotFoundException CloneNotSupportedException Exception IllegalAccessException IllegalArgumentException IllegalStateException IllegalThreadStateException IndexOutOfBoundsException InstantiationException InterruptedException NegativeArraySizeException NoSuchFieldException NoSuchMethodException NullPointerException NumberFormatException RuntimeException SecurityException StringIndexOutOfBoundsException UnsupportedOperationException" -> TYPE2
   pairs OPERATOR:
     "(" ")"

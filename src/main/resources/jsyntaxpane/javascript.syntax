@@ -116,7 +116,7 @@ state CODE:
   /{{common.javaIdentifier}}:/ -> TYPE
   word "class" followed by name -> KEYWORD, outline class
   word "function" followed by name -> KEYWORD, outline function
-  words "break await case catch continue class const do else export extends finally for default delete new goto if import let switch return super while this try var function with yield in true false null" -> KEYWORD
+  words "break await case catch continue class const debugger do else export extends finally for default delete new goto if import instanceof let switch return super throw typeof void while this try var function with yield in true false null" -> KEYWORD
   word "async" followed by word "function" or name "=>" -> KEYWORD
   words "Infinity NaN undefined decodeURI encodeURIComponent escape eval isFinite isNaN parseFloat parseInt unescape" -> KEYWORD2
   words "Array Boolean Date Math Number Object RegExp String" -> TYPE

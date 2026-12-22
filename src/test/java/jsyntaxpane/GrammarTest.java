@@ -62,6 +62,25 @@ public class GrammarTest {
     }
 
     @Test
+    public void javaKeywordsAndIdentifierBoundaries() {
+        exact("java", "assert ready;", "KEYWORD:assert", "IDENTIFIER:ready", "OPERATOR:;");
+        exact("java", "int sealedclass = 0;", "KEYWORD:int", "IDENTIFIER:sealedclass", "OPERATOR:=",
+                "NUMBER:0", "OPERATOR:;");
+        exact("java", "int record = 1;", "KEYWORD:int", "IDENTIFIER:record", "OPERATOR:=",
+                "NUMBER:1", "OPERATOR:;");
+        exact("java", "@interfaceFoo", "ANNOTATION:@interfaceFoo");
+        exact("java", "@interface$Foo", "ANNOTATION:@interface$Foo");
+        check("java", "sealed class A {}", "KEYWORD:sealed", "KEYWORD:class", "IDENTIFIER:A");
+        check("java", "non-sealed class A {}", "KEYWORD:non-sealed", "KEYWORD:class", "IDENTIFIER:A");
+    }
+
+    @Test
+    public void javaWarningAndErrorNamesAreConstants() {
+        exact("java", "Level.WARNING", "IDENTIFIER:Level", "OPERATOR:.", "CONSTANT:WARNING");
+        exact("java", "Level.ERROR", "IDENTIFIER:Level", "OPERATOR:.", "CONSTANT:ERROR");
+    }
+
+    @Test
     public void groovy() {
         check("groovy", "def x = \"hi $name and ${a + 1} end\"",
                 "KEYWORD:def", "IDENTIFIER:x", "STRING:\"hi ", "STRING2:$name", "STRING: and ", "STRING2:${",
