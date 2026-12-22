@@ -56,7 +56,7 @@ The kinds are the lower-case names of `OutlineKind`, `enum-constant` with a hyph
 The strategy chooses how the tree is built. The builder makes one pass
 over the token list (not `getPairFor` per token, which scans).
 
-- **braces**: a stack of `{ }` frames (pair id 3). A declaration is *pending* until its next `{` (its body) or
+- **braces**: a stack of paired `{ }` frames. A declaration is *pending* until its next `{` (its body) or
   `;` (no body). An anchor is accepted only while nothing is pending and the innermost frame is the top
   level or a container body. So method and field bodies (initializers, lambdas, anonymous classes) swallow the
   anchors inside them, and locals never appear. Names inside parentheses (arguments, annotation arguments,

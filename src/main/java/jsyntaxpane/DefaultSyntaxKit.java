@@ -906,6 +906,9 @@ public class DefaultSyntaxKit extends DefaultEditorKit implements ViewFactory {
 		}
 		parsed.forEach((name, grammar) -> {
 			Path file = paths.get(name);
+			if (grammar.isPatternLibrary()) {
+				return;
+			}
 			List<String> types = grammar.header().types();
 			if (types.isEmpty() && !bundled.contains(name)) {
 				problems.add(new Problem(file, 0, "no 'type' line, so no content type uses this grammar",

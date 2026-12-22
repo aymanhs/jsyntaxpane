@@ -286,6 +286,26 @@ public class OutlineTest {
     }
 
     @Test
+    public void bracesOutlineUsesDelimitersRatherThanPairNumbers() throws Exception {
+        RuleLexer.Definition grammar = RuleLexer.read(new StringReader("""
+                outline braces:
+                  class keyword class
+                  member
+                state CODE:
+                  /[ \\t]+/ -> skip
+                  word "class" -> KEYWORD
+                  pairs OPERATOR:
+                    "[" "]"
+                    "{" "}"
+                    "(" ")"
+                  /[a-zA-Z]+/ -> IDENTIFIER
+                  otherwise -> OPERATOR
+                """));
+        assertEquals("class C\n  method run\n  class Inner\n    method work",
+                render(doc(grammar, "class C { void run() { call(); } class Inner { void work() {} } }").getOutline()));
+    }
+
+    @Test
     public void headerAndRuleErrors() {
         String tail = "initial CODE\nstate CODE:\n  otherwise -> skip\n";
         assertError("Unknown outline strategy", "outline tree:\n  class keyword class\n" + tail);

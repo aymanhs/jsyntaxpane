@@ -163,6 +163,7 @@ public final class RuleLexer extends LineLexer {
             this(stack, null, (short) 0);
         }
     }
+    private record Pair(String open, String close) {}
 
     /** A validated, shareable lexer definition. */
     public static final class Definition {
@@ -172,10 +173,11 @@ public final class RuleLexer extends LineLexer {
         private final Map<String, Short> kinds;
         private final int ruleCount;
         private final boolean tracksPrev;
+        private final boolean patternLibrary;
         private final IdChars ids;
 
         private Definition(String initial, Map<String, Dispatch> states, Map<String, Short> kinds, int ruleCount,
-                boolean tracksPrev, IdChars ids, Header header) {
+                boolean tracksPrev, boolean patternLibrary, IdChars ids, Header header) {
             this.header = header;
             this.ids = ids;
             this.initial = initial;
@@ -183,6 +185,7 @@ public final class RuleLexer extends LineLexer {
             this.kinds = kinds;
             this.ruleCount = ruleCount;
             this.tracksPrev = tracksPrev;
+            this.patternLibrary = patternLibrary;
         }
 
         public RuleLexer newLexer() {
@@ -192,6 +195,11 @@ public final class RuleLexer extends LineLexer {
         /** The language facts declared in the grammar's header; never null. */
         public Header header() {
             return header;
+        }
+
+        /** Whether this definition only supplies reusable patterns and has no initial state. */
+        public boolean isPatternLibrary() {
+            return patternLibrary;
         }
 
         /** Returns the numeric subtype assigned to a name in this definition. */
@@ -211,6 +219,11 @@ public final class RuleLexer extends LineLexer {
         private final Map<String, Short> kinds = new LinkedHashMap<>();
         private IdChars ids = IdChars.DEFAULT;
         private Header header = Header.EMPTY;
+        private boolean patternLibrary;
+
+        void patternLibrary() {
+            patternLibrary = true;
+        }
 
         /** Sets the language facts of the definition (see {@link Header}). */
         public Builder header(Header header) {
@@ -255,6 +268,32 @@ public final class RuleLexer extends LineLexer {
             if (!states.containsKey(initial)) {
                 throw new IllegalArgumentException("Unknown initial state: " + initial);
             }
+            BitSet usedPairs = new BitSet(128);
+            for (List<RuleBuilder> rules : states.values()) {
+                for (RuleBuilder rule : rules) {
+                    if (rule.automaticPair == null && rule.pair != 0) {
+                        usedPairs.set(Math.abs((int) rule.pair));
+                    }
+                }
+            }
+            Map<Pair, Byte> pairs = new LinkedHashMap<>();
+            for (List<RuleBuilder> rules : states.values()) {
+                for (RuleBuilder rule : rules) {
+                    if (rule.automaticPair != null) {
+                        Byte id = pairs.get(rule.automaticPair);
+                        if (id == null) {
+                            int next = usedPairs.nextClearBit(1);
+                            if (next > Byte.MAX_VALUE) {
+                                throw new IllegalArgumentException("Too many distinct pairs");
+                            }
+                            id = (byte) next;
+                            usedPairs.set(next);
+                            pairs.put(rule.automaticPair, id);
+                        }
+                        rule.pair = rule.pairOpen ? id : (byte) -id;
+                    }
+                }
+            }
             Map<String, Dispatch> compiled = new LinkedHashMap<>();
             Map<RuleBuilder, Rule> built = new IdentityHashMap<>();
             int index = 0;
@@ -283,7 +322,8 @@ public final class RuleLexer extends LineLexer {
                 }
                 compiled.put(entry.getKey(), dispatch(rules, eolRules));
             }
-            return new Definition(initial, Map.copyOf(compiled), Map.copyOf(kinds), index, tracksPrev, ids, header);
+            return new Definition(initial, Map.copyOf(compiled), Map.copyOf(kinds), index, tracksPrev,
+                    patternLibrary, ids, header);
         }
 
         /** The rules of a state with each {@code include} replaced, in place, by the included state's rules. */
@@ -360,6 +400,20 @@ public final class RuleLexer extends LineLexer {
                 return rule;
             }
             return literalRule(literal, false, type);
+        }
+
+        void pair(String open, String close, TokenType type) {
+            if (open.isEmpty() || close.isEmpty() || open.equals(close)
+                    || open.indexOf('\n') >= 0 || open.indexOf('\r') >= 0
+                    || close.indexOf('\n') >= 0 || close.indexOf('\r') >= 0
+                    || hasArgs(open) || hasArgs(close)) {
+                throw new IllegalArgumentException("Pair delimiters must be distinct, nonempty single-line literals");
+            }
+            Pair pair = new Pair(open, close);
+            RuleBuilder opening = literal(open, type);
+            opening.automaticPair = pair;
+            opening.pairOpen = true;
+            literal(close, type).automaticPair = pair;
         }
 
         /** Consumes matching text without emitting a token, leaving a gap like JFlex whitespace. */
@@ -475,6 +529,8 @@ public final class RuleLexer extends LineLexer {
         private short kind;
         private byte flags;
         private byte pair;
+        private Pair automaticPair;
+        private boolean pairOpen;
         private Action action = Action.NONE;
         private String target;
 

@@ -14,19 +14,26 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import jsyntaxpane.Token;
 import jsyntaxpane.TokenType;
 
 /** Parser for the resource form of {@link RuleLexer}. */
 final class RuleLexerParser {
-    private record Line(int number, String text) {}
+    private record Line(int number, String text, int indent) {}
+    private record PatternDefinition(Line source, String regex, boolean ignoreCase) {}
     /** A parsed file: its lines after the header, kinds, initial state and imports (alias to grammar name). */
     private record Grammar(String initial, Map<String, Short> kinds, List<Line> lines, Map<String, String> imports,
-            String identChars, Header header) {}
+            Map<String, PatternDefinition> patterns, String identChars, Header header) {}
 
     static RuleLexer.Definition read(Reader reader, RuleLexer.Imports imports) throws IOException {
         Grammar main = parse(reader);
-        RuleLexer.Builder builder = RuleLexer.builder(main.initial());
+        boolean library = main.initial() == null;
+        RuleLexer.Builder builder = RuleLexer.builder(library ? "PATTERN_LIBRARY" : main.initial());
+        if (library) {
+            builder.state("PATTERN_LIBRARY");
+            builder.patternLibrary();
+        }
         builder.identChars(main.identChars());
         builder.header(main.header());
         emit(main, "", builder, imports, new ArrayList<>());
@@ -40,10 +47,13 @@ final class RuleLexerParser {
         List<Line> lines = new ArrayList<>();
         Map<String, Short> kinds = new LinkedHashMap<>();
         Map<String, String> imports = new LinkedHashMap<>();
+        Map<String, PatternDefinition> patterns = new LinkedHashMap<>();
         String identChars = "";
         HeaderBuilder header = new HeaderBuilder();
         String initial = null;
         String firstState = null;
+        Line patternsHeader = null;
+        boolean inPatterns = false;
         String line;
         int number = 0;
         while ((line = input.readLine()) != null) {
@@ -53,17 +63,20 @@ final class RuleLexerParser {
                 try {
                     header.multilineLine(line);
                 } catch (IllegalArgumentException ex) {
-                    throw error(new Line(number, text), ex);
+                    throw error(new Line(number, text, 0), ex);
                 }
                 continue;
             }
             if (text.isEmpty() || text.startsWith("#")) {
                 continue;
             }
-            Line source = new Line(number, text);
             int indent = 0;
             while (Character.isWhitespace(line.charAt(indent))) {
                 indent++;
+            }
+            Line source = new Line(number, text, indent);
+            if (inPatterns && indent <= patternsHeader.indent() && patterns.isEmpty()) {
+                throw error(patternsHeader, new IllegalArgumentException("A patterns section needs at least one pattern"));
             }
             try {
                 if (header.inBlock()) {
@@ -74,6 +87,17 @@ final class RuleLexerParser {
                     header.endBlock();
                 }
                 Cursor c = new Cursor(text);
+                if (inPatterns && indent > patternsHeader.indent()) {
+                    String name = c.identifier();
+                    String regex = c.regex();
+                    boolean ignoreCase = c.regexIgnoreCase();
+                    c.end();
+                    if (patterns.putIfAbsent(name, new PatternDefinition(source, regex, ignoreCase)) != null) {
+                        throw new IllegalArgumentException("Duplicate pattern: " + name);
+                    }
+                    continue;
+                }
+                inPatterns = false;
                 if (c.take("initial")) {
                     if (initial != null) {
                         throw new IllegalArgumentException("Duplicate initial state");
@@ -99,6 +123,14 @@ final class RuleLexerParser {
                     if (imports.putIfAbsent(alias, grammar) != null) {
                         throw new IllegalArgumentException("Duplicate import alias: " + alias);
                     }
+                } else if (indent == 0 && c.take("patterns")) {
+                    if (firstState != null || patternsHeader != null) {
+                        throw new IllegalArgumentException("Duplicate patterns section or patterns after a state");
+                    }
+                    c.require(":");
+                    c.end();
+                    patternsHeader = source;
+                    inPatterns = true;
                 } else if (indent == 0 && header.directive(c, firstState != null)) {
                     // a header directive, handled by the builder
                 } else {
@@ -122,13 +154,20 @@ final class RuleLexerParser {
         if (header.inBlock()) {
             header.endBlock();
         }
+        if (inPatterns && patterns.isEmpty()) {
+            throw error(patternsHeader, new IllegalArgumentException("A patterns section needs at least one pattern"));
+        }
         if (initial == null) {
             initial = firstState;
         }
-        if (initial == null) {
+        if (initial == null && patterns.isEmpty()) {
             throw new IllegalArgumentException("Lexer definition has no initial state");
         }
-        return new Grammar(initial, kinds, lines, imports, identChars, header.build());
+        Header parsedHeader = header.build();
+        if (initial == null && !parsedHeader.types().isEmpty()) {
+            throw new IllegalArgumentException("A pattern library cannot declare a content type without a state");
+        }
+        return new Grammar(initial, kinds, lines, imports, patterns, identChars, parsedHeader);
     }
 
     /**
@@ -136,9 +175,10 @@ final class RuleLexerParser {
      * added first under {@code prefix + alias + "."}, and may be referred to as {@code alias.STATE}
      * (or just {@code alias} for their initial state).
      */
-    private static void emit(Grammar grammar, String prefix, RuleLexer.Builder builder, RuleLexer.Imports imports,
+    private static Map<String, String> emit(Grammar grammar, String prefix, RuleLexer.Builder builder, RuleLexer.Imports imports,
             List<String> loading) throws IOException {
         Map<String, String> aliasInitial = new LinkedHashMap<>();
+        Map<String, String> importedPatterns = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : grammar.imports().entrySet()) {
             String name = entry.getValue();
             if (loading.contains(name)) {
@@ -154,27 +194,113 @@ final class RuleLexerParser {
             builder.identChars(imported.identChars());
             String importedPrefix = prefix + entry.getKey() + ".";
             loading.add(name);
-            emit(imported, importedPrefix, builder, imports, loading);
+            Map<String, String> exports = emit(imported, importedPrefix, builder, imports, loading);
             loading.remove(loading.size() - 1);
-            aliasInitial.put(entry.getKey(), importedPrefix + imported.initial());
+            aliasInitial.put(entry.getKey(), imported.initial() == null ? null : importedPrefix + imported.initial());
+            exports.forEach((pattern, value) -> importedPatterns.put(entry.getKey() + "." + pattern, value));
         }
         Map<String, Short> kinds = grammar.kinds();
         kinds.forEach((name, value) -> builder.kind(prefix + name, value));
+        PatternExpander patterns = new PatternExpander(grammar.patterns(), importedPatterns);
+        patterns.validate();
         RuleLexer.StateBuilder state = null;
+        TokenType pairType = null;
+        int pairIndent = -1;
+        Line pairHeader = null;
+        boolean pairEntries = false;
+        Line exitHeader = null;
+        boolean inExits = false;
+        boolean exitEntries = false;
+        boolean exitDeclared = false;
+        boolean stateHasRules = false;
+        Line retryExit = null;
         for (Line source : grammar.lines()) {
+            if (pairType != null && source.indent() <= pairIndent && !pairEntries) {
+                throw error(pairHeader, new IllegalArgumentException("A pairs section needs at least one pair"));
+            }
+            if (inExits && source.indent() <= exitHeader.indent()) {
+                if (!exitEntries) {
+                    throw error(exitHeader, new IllegalArgumentException("An exits section needs at least one exit"));
+                }
+                inExits = false;
+            }
             try {
                 Cursor c = new Cursor(source.text());
+                if (pairType != null && source.indent() > pairIndent) {
+                    String open = c.quoted();
+                    String close = c.quoted();
+                    c.end();
+                    state.pair(open, close, pairType);
+                    pairEntries = true;
+                    continue;
+                }
+                pairType = null;
                 if (c.take("state")) {
+                    if (inExits) {
+                        throw new IllegalArgumentException("A state cannot be declared inside an exits section");
+                    }
+                    if (retryExit != null) {
+                        state.popRetry();
+                        retryExit = null;
+                    }
                     state = builder.state(prefix + c.identifier());
                     c.require(":");
                     c.end();
+                    stateHasRules = false;
+                    exitDeclared = false;
                     continue;
                 }
                 if (state == null) {
                     throw new IllegalArgumentException("Rule before first state");
                 }
+                boolean exitRule = inExits;
+                if (!exitRule && c.take("exits")) {
+                    if (exitDeclared || stateHasRules) {
+                        throw new IllegalArgumentException("An exits section must be first and occur only once in a state");
+                    }
+                    c.require(":");
+                    c.end();
+                    exitHeader = source;
+                    inExits = true;
+                    exitEntries = false;
+                    exitDeclared = true;
+                    continue;
+                }
+                if (exitRule) {
+                    exitEntries = true;
+                    if (c.take("unmatched")) {
+                        if (retryExit != null) {
+                            throw new IllegalArgumentException("Duplicate unmatched exit");
+                        }
+                        c.require("->");
+                        c.require("retry");
+                        c.end();
+                        retryExit = source;
+                        continue;
+                    }
+                } else {
+                    stateHasRules = true;
+                    if (retryExit != null && c.ahead("otherwise")) {
+                        throw new IllegalArgumentException("An unmatched exit cannot follow an otherwise rule");
+                    }
+                }
+                if (c.take("pairs")) {
+                    if (exitRule) {
+                        throw new IllegalArgumentException("A pairs section is not an exit rule");
+                    }
+                    pairType = TokenType.valueOf(c.identifier());
+                    c.require(":");
+                    c.end();
+                    pairIndent = source.indent();
+                    pairHeader = source;
+                    pairEntries = false;
+                    continue;
+                }
                 boolean eol = c.take("eol");
                 if (!eol && c.take("include")) {
+                    if (exitRule) {
+                        throw new IllegalArgumentException("An include is not an exit rule");
+                    }
                     state.include(qualify(c.qualified(), prefix, aliasInitial));
                     c.end();
                     continue;
@@ -185,6 +311,9 @@ final class RuleLexerParser {
                 if (eol) {
                     form = "eol";
                 } else if (c.take("otherwise")) {
+                    if (exitRule) {
+                        throw new IllegalArgumentException("Use unmatched -> retry for an unmatched exit");
+                    }
                     form = "otherwise";
                 } else if (c.take("words")) {
                     form = "words";
@@ -198,10 +327,12 @@ final class RuleLexerParser {
                     expression = c.quoted();
                 } else {
                     form = "regex";
-                    expression = c.regex();
+                    expression = patterns.expand(c.regex());
                     ignoreCase = c.regexIgnoreCase();
                 }
-                c.require("->");
+                if (!exitRule || !eol) {
+                    c.require("->");
+                }
                 if (form.equals("otherwise") && c.take("pop")) {
                     c.require(",");
                     c.require("retry");
@@ -222,7 +353,7 @@ final class RuleLexerParser {
                     case "literal" -> skip ? state.literalSkip(expression) : state.literal(expression, type);
                     default -> skip ? state.regexSkip(expression, ignoreCase) : state.regex(expression, type, ignoreCase);
                 };
-                boolean first = eol; // an eol rule starts with its transition, not a token type
+                boolean first = eol && !exitRule; // ordinary eol rules start with their transition
                 while (first || c.take(",")) {
                     first = false;
                     String action = c.identifier();
@@ -313,10 +444,23 @@ final class RuleLexerParser {
                     }
                 }
                 c.end();
+                if (exitRule) {
+                    rule.pop();
+                }
             } catch (IllegalArgumentException | IllegalStateException ex) {
                 throw error(source, ex);
             }
         }
+        if (pairType != null && !pairEntries) {
+            throw error(pairHeader, new IllegalArgumentException("A pairs section needs at least one pair"));
+        }
+        if (inExits && !exitEntries) {
+            throw error(exitHeader, new IllegalArgumentException("An exits section needs at least one exit"));
+        }
+        if (retryExit != null) {
+            state.popRetry();
+        }
+        return patterns.exports();
     }
 
     private static String qualify(String reference, String prefix, Map<String, String> aliasInitial) {
@@ -327,8 +471,146 @@ final class RuleLexerParser {
             }
             return prefix + reference;
         }
-        String initial = aliasInitial.get(reference);
-        return initial != null ? initial : prefix + reference;
+        if (aliasInitial.containsKey(reference)) {
+            String initial = aliasInitial.get(reference);
+            if (initial == null) {
+                throw new IllegalArgumentException("Import has no states: " + reference);
+            }
+            return initial;
+        }
+        return prefix + reference;
+    }
+
+    private static final class PatternExpander {
+        private static final Pattern STATE_ARGUMENT = Pattern.compile("\\$\\{[1-9]}");
+        private final Map<String, PatternDefinition> definitions;
+        private final Map<String, String> imported;
+        private final Map<String, String> resolved = new LinkedHashMap<>();
+
+        PatternExpander(Map<String, PatternDefinition> definitions, Map<String, String> imported) {
+            this.definitions = definitions;
+            this.imported = imported;
+        }
+
+        void validate() {
+            for (Map.Entry<String, PatternDefinition> entry : definitions.entrySet()) {
+                try {
+                    resolve(entry.getKey(), new ArrayList<>());
+                } catch (IllegalArgumentException ex) {
+                    throw error(entry.getValue().source(), ex);
+                }
+            }
+        }
+
+        Map<String, String> exports() {
+            return Map.copyOf(resolved);
+        }
+
+        String expand(String regex) {
+            return expand(regex, new ArrayList<>(), false);
+        }
+
+        private String resolve(String name, List<String> path) {
+            String value = resolved.get(name);
+            if (value != null) {
+                return value;
+            }
+            if (name.indexOf('.') >= 0) {
+                value = imported.get(name);
+                if (value == null) {
+                    throw new IllegalArgumentException("Unknown pattern: " + name);
+                }
+                return value;
+            }
+            PatternDefinition definition = definitions.get(name);
+            if (definition == null) {
+                throw new IllegalArgumentException("Unknown pattern: " + name);
+            }
+            if (path.contains(name)) {
+                throw new IllegalArgumentException("Circular pattern: " + String.join(" -> ", path) + " -> " + name);
+            }
+            if (STATE_ARGUMENT.matcher(definition.regex()).find()) {
+                throw new IllegalArgumentException("State arguments cannot appear in a pattern: " + name);
+            }
+            path.add(name);
+            String body = expand(definition.regex(), path, true);
+            path.remove(path.size() - 1);
+            if (Pattern.compile(body).matcher("").groupCount() != 0) {
+                throw new IllegalArgumentException("Pattern cannot contain capturing groups: " + name);
+            }
+            value = (definition.ignoreCase() ? "(?iu:" : "(?:") + body + ")";
+            resolved.put(name, value);
+            return value;
+        }
+
+        private String expand(String regex, List<String> path, boolean fragment) {
+            StringBuilder result = new StringBuilder();
+            List<Integer> classes = new ArrayList<>();
+            boolean quoted = false;
+            for (int i = 0; i < regex.length(); i++) {
+                char ch = regex.charAt(i);
+                if (ch == '\\' && i + 1 < regex.length()) {
+                    char next = regex.charAt(++i);
+                    if (!quoted && classes.isEmpty() && fragment
+                            && (next >= '1' && next <= '9' || next == 'k')) {
+                        throw new IllegalArgumentException("Pattern cannot contain backreferences");
+                    }
+                    if (!quoted && next == 'Q') {
+                        quoted = true;
+                    } else if (quoted && next == 'E') {
+                        quoted = false;
+                    }
+                    result.append(ch).append(next);
+                } else if (!quoted && ch == '[') {
+                    classes.add(i);
+                    result.append(ch);
+                } else if (!quoted && ch == ']' && !classes.isEmpty()) {
+                    int start = classes.getLast();
+                    if (i != start + 1 && !(i == start + 2 && regex.charAt(start + 1) == '^')) {
+                        classes.removeLast();
+                    }
+                    result.append(ch);
+                } else if (!quoted && classes.isEmpty() && regex.startsWith("{{", i)) {
+                    int end = regex.indexOf("}}", i + 2);
+                    if (end < 0) {
+                        throw new IllegalArgumentException("Unterminated pattern reference");
+                    }
+                    String name = regex.substring(i + 2, end);
+                    if (!patternName(name)) {
+                        throw new IllegalArgumentException("Invalid pattern reference: " + name);
+                    }
+                    String replacement = resolve(name, path);
+                    String body = replacement.startsWith("(?:")
+                            ? replacement.substring(3, replacement.length() - 1) : null;
+                    int next = end + 2;
+                    boolean quantified = next < regex.length() && "*+?{".indexOf(regex.charAt(next)) >= 0;
+                    if (body != null && RunMatcher.of(body) != null
+                            && (!quantified || RunMatcher.atomEnd(body, 0) == body.length())) {
+                        result.append(body);
+                    } else {
+                        result.append(replacement);
+                    }
+                    i = end + 1;
+                } else {
+                    result.append(ch);
+                }
+            }
+            return result.toString();
+        }
+
+        private static boolean patternName(String name) {
+            for (String part : name.split("\\.", -1)) {
+                if (part.isEmpty() || !Character.isJavaIdentifierStart(part.charAt(0))) {
+                    return false;
+                }
+                for (int i = 1; i < part.length(); i++) {
+                    if (!Character.isJavaIdentifierPart(part.charAt(i))) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
     }
 
     private static IllegalArgumentException error(Line line, RuntimeException cause) {

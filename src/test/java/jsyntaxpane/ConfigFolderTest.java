@@ -127,6 +127,22 @@ class ConfigFolderTest {
 	}
 
 	@Test
+	void patternLibrariesCanBeImportedWithoutRegistrationWarnings() throws Exception {
+		grammar("sharedpatterns", "patterns:\n  name /[a-z]+/\n");
+		grammar("usespatterns", """
+				type text/x-usespatterns
+				import "sharedpatterns" as shared
+				state CODE:
+				  /{{shared.name}}/ -> IDENTIFIER
+				""");
+		List<Problem> problems = DefaultSyntaxKit.initKit(dir);
+		assertEquals(List.of(), problems, Problem.format(problems));
+		SyntaxDocument doc = new SyntaxDocument(jsyntaxpane.lexers.RuleLexer.bundled("usespatterns").newLexer());
+		doc.insertString(0, "hello", null);
+		assertEquals(TokenType.IDENTIFIER, doc.getTokenAt(0).type());
+	}
+
+	@Test
 	void badGrammarIsAProblemWithLine() throws Exception {
 		Path f = grammar("broken", "language \"B\"\ntype text/x-broken\nstate CODE:\n  bogus rule here\n");
 		List<Problem> problems = DefaultSyntaxKit.initKit(dir);

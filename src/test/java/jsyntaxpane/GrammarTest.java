@@ -148,6 +148,12 @@ public class GrammarTest {
                 "KEYWORD:words", "KEYWORD:ignorecase", "STRING:\"a b\"", "OPERATOR:->", "KEYWORD2:KEYWORD", "KEYWORD:kind",
                 "COMMENT:# t", "REGEX:/re+\\/x/i", "KEYWORD2:STRING", "KEYWORD:push", "TYPE:OTHER", "NUMBER:1", "NUMBER:^2",
                 "KEYWORD:balanced", "KEYWORD:include", "TYPE:BASE", "KEYWORD:eol", "KEYWORD:pop", "KEYWORD:unless");
+        check("syntax", "state CODE:\n  pairs OPERATOR:\n    \"(\" \")\"",
+                "KEYWORD:state", "TYPE:CODE", "KEYWORD:pairs", "KEYWORD2:OPERATOR", "STRING:\"(\"", "STRING:\")\"");
+        check("syntax", "patterns:\n  name /[a-z]+/\nstate CODE:\n  /{{name}}/ -> IDENTIFIER",
+                "KEYWORD:patterns", "IDENTIFIER:name", "REGEX:/[a-z]+/", "REGEX:/{{name}}/");
+        check("syntax", "state NAME:\n  exits:\n    /[a-z]+/ -> TYPE\n    unmatched -> retry\n    eol",
+                "KEYWORD:exits", "REGEX:/[a-z]+/", "KEYWORD:unmatched", "KEYWORD:retry", "KEYWORD:eol");
     }
 
     @Test

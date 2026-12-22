@@ -161,6 +161,7 @@ public class GrammarHeaderTest {
             }
         }
         files.remove("java-like"); // tester example, not a content type
+        files.removeIf(name -> RuleLexer.bundled(name).isPatternLibrary());
         assertEquals(files, indexed);
         for (String name : indexed) {
             assertTrue(!RuleLexer.bundled(name).header().types().isEmpty(), name + " declares no type");

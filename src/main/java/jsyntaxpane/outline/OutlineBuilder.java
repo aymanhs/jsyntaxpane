@@ -20,10 +20,6 @@ import jsyntaxpane.TokenType;
  * docs/OUTLINE.md for the rules of each {@link OutlineStrategy}.
  */
 public final class OutlineBuilder {
-    /** The pair value of {@code {} (its closer is the negative): the same in every bundled grammar. */
-    public static final byte BRACE_PAIR = 3;
-    /** The pair value of {@code (}: names inside parentheses (arguments, parameters) are never entries. */
-    public static final byte PAREN_PAIR = 1;
     private static final int TAB_STOP = 8;
     private static final int LOOKAHEAD = 300;
     private static final int BODY_SCAN = 400;
@@ -128,6 +124,11 @@ public final class OutlineBuilder {
         private String textOf(Token token) {
             int end = Math.min(token.end(), length);
             return text.subSequence(Math.min(token.start(), end), end).toString();
+        }
+
+        private boolean pair(Token token, char delimiter) {
+            return token.pairValue() != 0 && token.length() == 1 && token.start() < length
+                    && text.charAt(token.start()) == delimiter;
         }
 
         private boolean skipped(int i) {
@@ -257,11 +258,11 @@ public final class OutlineBuilder {
         private Found keyword(OutlineKind kind, int i) {
             int j = angles(next(i));
             boolean receiver = false;
-            if (kind.function() && j < tokens.size() && tokens.get(j).pairValue() == PAREN_PAIR) {
+            if (kind.function() && j < tokens.size() && pair(tokens.get(j), '(')) {
                 int depth = 0;
                 for (; j < tokens.size(); j++) {
-                    byte pair = tokens.get(j).pairValue();
-                    depth += pair == PAREN_PAIR ? 1 : pair == -PAREN_PAIR ? -1 : 0;
+                    Token token = tokens.get(j);
+                    depth += pair(token, '(') ? 1 : pair(token, ')') ? -1 : 0;
                     if (depth == 0) {
                         break;
                     }
@@ -287,7 +288,7 @@ public final class OutlineBuilder {
             Token name = tokens.get(j);
             if (receiver) {
                 int k = next(j);
-                if (k >= tokens.size() || tokens.get(k).pairValue() != PAREN_PAIR && tokens.get(k).pairValue() != 2
+                if (k >= tokens.size() || !pair(tokens.get(k), '(') && !pair(tokens.get(k), '[')
                         && !startsWith(tokens.get(k), '<')) {
                     return null;
                 }
@@ -437,15 +438,14 @@ public final class OutlineBuilder {
                     resetStatement(i + 1);
                     continue;
                 }
-                byte pair = token.pairValue();
-                if (pair == PAREN_PAIR) {
+                if (pair(token, '(')) {
                     if (parens == 0) {
                         memberFunction(i);
                     }
                     parens++;
-                } else if (pair == -PAREN_PAIR) {
+                } else if (pair(token, ')')) {
                     parens = Math.max(0, parens - 1);
-                } else if (pair == BRACE_PAIR) {
+                } else if (pair(token, '{')) {
                     Frame frame = new Frame();
                     if (pending != null) {
                         frame.entry = pending;
@@ -455,7 +455,7 @@ public final class OutlineBuilder {
                     }
                     stack.push(frame);
                     resetStatement(i + 1);
-                } else if (pair == -BRACE_PAIR) {
+                } else if (pair(token, '}')) {
                     pending = null;
                     if (!stack.isEmpty()) {
                         Frame frame = stack.pop();
@@ -615,18 +615,18 @@ public final class OutlineBuilder {
             int depth = 0;
             int j = open;
             for (; j < tokens.size(); j++) {
-                byte pair = tokens.get(j).pairValue();
-                depth += pair == PAREN_PAIR ? 1 : pair == -PAREN_PAIR ? -1 : 0;
+                Token token = tokens.get(j);
+                depth += pair(token, '(') ? 1 : pair(token, ')') ? -1 : 0;
                 if (depth == 0) {
                     break;
                 }
             }
             for (int k = j + 1; k < tokens.size() && k < j + BODY_SCAN; k++) {
                 Token token = tokens.get(k);
-                if (token.pairValue() == BRACE_PAIR) {
+                if (pair(token, '{')) {
                     return true;
                 }
-                if (token.pairValue() == -BRACE_PAIR || isStatementEnd(token)) {
+                if (pair(token, '}') || isStatementEnd(token)) {
                     return false;
                 }
             }

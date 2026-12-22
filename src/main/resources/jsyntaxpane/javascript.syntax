@@ -95,6 +95,7 @@ popup:
   -
   @edit-tools
 identchars "$"
+import "common" as common
 outline braces:
   class       keyword class
   function    keyword function
@@ -109,9 +110,9 @@ kind "cont" = 1
 
 state CODE:
   /[ \t\f]+/ -> skip
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*:/ -> TYPE
+  /{{common.javaIdentifier}}:/ -> TYPE
   words "break await case catch continue class const do else export extends finally for default delete new goto if import let switch return super while this try var function with yield in true false null" -> KEYWORD
-  /async(?=[ \t]+function|[ \t]+[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*[ \t]*=>)/ -> KEYWORD
+  /async(?=[ \t]+function|[ \t]+{{common.javaIdentifier}}[ \t]*=>)/ -> KEYWORD
   words "Infinity NaN undefined decodeURI encodeURIComponent escape eval isFinite isNaN parseFloat parseInt unescape" -> KEYWORD2
   words "Array Boolean Date Math Number Object RegExp String" -> TYPE
   "(" -> OPERATOR, pair 1
@@ -127,9 +128,9 @@ state CODE:
   /\/\/.*/ -> COMMENT
   "/*" -> COMMENT, push BLOCK_COMMENT
   />>>=|===|!==|\*\*=|&&=|\|\|=|\?\?=|\.\.\.|<<=|>>=|>>>|=>|\?\.|\?\?|\*\*|==|<=|>=|!=|&&|\|\||\+\+|--|[+\-*\/&|^%]=|<<|>>|[;,.=><!~?:+\-*\/&|^%]/ -> OPERATOR
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*(?=[ \t]*\()/ -> FUNCTION
-  /[A-Z][A-Z0-9_]+(?![\p{javaJavaIdentifierPart}])(?![ \t]+\p{L})/ -> CONSTANT
-  /[\p{javaJavaIdentifierStart}][\p{javaJavaIdentifierPart}]*/ -> IDENTIFIER
+  /{{common.javaIdentifier}}(?=[ \t]*\()/ -> FUNCTION
+  /[A-Z][A-Z0-9_]+(?!{{common.javaIdentifierPart}})(?![ \t]+\p{L})/ -> CONSTANT
+  /{{common.javaIdentifier}}/ -> IDENTIFIER
   otherwise -> skip
 
 state STRING:

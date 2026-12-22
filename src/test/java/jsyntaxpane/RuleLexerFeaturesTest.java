@@ -26,6 +26,384 @@ public class RuleLexerFeaturesTest {
     }
 
     @Test
+    public void pairSectionsShareIdentitiesAcrossStatesAndRespectExistingPairs() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  pairs OPERATOR:
+                    "(" ")"
+                    "{" "}"
+                  "<" -> OPERATOR, pair 1
+                  ">" -> OPERATOR, pair -1
+                  "@" -> DEFAULT, push INNER
+                  "\\"" -> STRING, push STRING
+                  otherwise -> skip
+                state INNER:
+                  "!" -> DEFAULT, pop
+                  pairs OPERATOR:
+                    "{" "}"
+                  otherwise -> skip
+                state STRING:
+                  "\\"" -> STRING, pop
+                  otherwise -> STRING
+                """);
+        String text = "{ @ { } ! \"}\" } <>";
+        SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
+        doc.insertString(0, text, null);
+        Token outer = doc.getTokenAt(0);
+        Token inner = doc.getTokenAt(text.indexOf('{', 1));
+        Token innerClose = doc.getTokenAt(text.indexOf('}'));
+        Token outerClose = doc.getTokenAt(text.lastIndexOf('}'));
+        assertEquals(inner.pairValue(), outer.pairValue());
+        assertEquals(innerClose, doc.getPairFor(inner));
+        assertEquals(outerClose, doc.getPairFor(outer));
+        assertEquals(TokenType.STRING, doc.getTokenAt(text.indexOf("\"}\"") + 1).type());
+        assertNotEquals(Math.abs(outer.pairValue()), Math.abs(doc.getTokenAt(text.indexOf('<')).pairValue()));
+        assertEquals(doc.getTokenAt(text.indexOf('>')), doc.getPairFor(doc.getTokenAt(text.indexOf('<'))));
+
+        doc.insertString(text.indexOf('!'), "{ } ", null);
+        assertEquals(doc.getTokenAt(doc.getText(0, doc.getLength()).lastIndexOf('}')), doc.getPairFor(doc.getTokenAt(0)));
+    }
+
+    @Test
+    public void pairSectionsPreserveRuleOrderAndShareAcrossImports() throws Exception {
+        var imports = grammars(java.util.Map.of("inner", """
+                state CODE:
+                  pairs OPERATOR:
+                    "{" "}"
+                """));
+        RuleLexer.Definition definition = RuleLexer.read(new StringReader("""
+                import "inner" as inner
+                state CODE:
+                  "{{" -> KEYWORD
+                  pairs OPERATOR:
+                    "(" ")"
+                    "{" "}"
+                  "@" -> DEFAULT, push INNER
+                  otherwise -> skip
+                state INNER:
+                  "!" -> DEFAULT, pop
+                  include inner
+                  otherwise -> skip
+                """), imports);
+        String text = "{{ { @ { } ! }";
+        SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
+        doc.insertString(0, text, null);
+        assertEquals(TokenType.KEYWORD, doc.getTokenAt(0).type());
+        Token outer = doc.getTokenAt(text.indexOf('{', 2));
+        Token inner = doc.getTokenAt(text.indexOf('{', outer.end()));
+        assertEquals(outer.pairValue(), inner.pairValue());
+        assertEquals(doc.getTokenAt(text.lastIndexOf('}')), doc.getPairFor(outer));
+    }
+
+    @Test
+    public void pairSectionsRejectInvalidDeclarationsAndExhaustion() {
+        for (String section : List.of(
+                "  pairs OPERATOR:\n",
+                "  pairs OPERATOR:\n    \"\" \"}\"\n",
+                "  pairs OPERATOR:\n    \"x\" \"x\"\n",
+                "  pairs OPERATOR:\n    \"x\"\n",
+                "  pairs OPERATOR:\n    \"x\" \"y\" extra\n")) {
+            IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                    () -> read("state CODE:\n" + section));
+            assertTrue(error.getMessage().contains("Line "), error.getMessage());
+        }
+        StringBuilder grammar = new StringBuilder("state CODE:\n  pairs OPERATOR:\n");
+        for (int i = 0; i < 128; i++) {
+            grammar.append("    \"open").append(i).append("\" \"close").append(i).append("\"\n");
+        }
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> read(grammar.toString()))
+                .getMessage().contains("Too many distinct pairs"));
+    }
+
+    @Test
+    public void namedPatternsComposeWithoutChangingCapturesOrStateArguments() throws Exception {
+        RuleLexer.Definition definition = read("""
+                patterns:
+                  word /{{letter}}+/
+                  letter /a|b/i
+                state CODE:
+                  /({{word}})(#*)"/ -> STRING, push RAW(2)
+                  otherwise -> skip
+                state RAW:
+                  "\\"${1}" -> STRING, pop
+                  otherwise -> STRING
+                """);
+        assertEquals(List.of("STRING:aB#\"x\"#"), lex(definition, "aB#\"x\"#"));
+        assertEquals(List.of("STRING:b\"x\""), lex(definition, "b\"x\""));
+        assertTrue(lex(definition, "A#\"x\"#").contains("STRING:A#\"x\"#"));
+        RuleLexer.Definition dynamic = read("""
+                patterns:
+                  body /[a-z]+/
+                state CODE:
+                  /r(#*)"/ -> STRING, push RAW(1)
+                state RAW:
+                  /{{body}}"${1}/ -> STRING, pop
+                  otherwise -> STRING
+                """);
+        assertEquals(List.of("STRING:r#\"word\"#"), lex(dynamic, "r#\"word\"#"));
+    }
+
+    @Test
+    public void namedPatternsRespectQuotedRegexTextAndCharacterClasses() throws Exception {
+        RuleLexer.Definition definition = read("""
+                patterns:
+                  name /x/
+                state CODE:
+                  /\\Q{{missing}}\\E/ -> KEYWORD
+                  /[{{missing}}]+/ -> TYPE
+                  /{{name}}/ -> IDENTIFIER
+                  otherwise -> skip
+                """);
+        assertEquals(List.of("KEYWORD:{{missing}}", "TYPE:{missing}", "IDENTIFIER:x"),
+                lex(definition, "{{missing}} {missing} x"));
+    }
+
+    @Test
+    public void namedPatternsKeepAlternationQuantifiersAndFlagsScoped() throws Exception {
+        RuleLexer.Definition definition = read("""
+                patterns:
+                  choice /a|b/
+                  letters /[ab]+/
+                  insensitive /x/i
+                state CODE:
+                  /{{choice}}+/ -> KEYWORD
+                  /{{letters}}+/ -> TYPE
+                  /{{insensitive}}Y/ -> STRING
+                  otherwise -> skip
+                """);
+        assertEquals(List.of("KEYWORD:abba", "STRING:xY", "STRING:XY"), lex(definition, "abba xY XY Xy"));
+
+        RuleLexer.Definition repeated = read("""
+                patterns:
+                  letters /[ab]+/
+                state CODE:
+                  /{{letters}}+/ -> IDENTIFIER
+                """);
+        assertEquals(List.of("IDENTIFIER:abba"), lex(repeated, "abba"));
+    }
+
+    @Test
+    public void importsSharePatternsFromPatternOnlyFiles() throws Exception {
+        var imports = grammars(java.util.Map.of(
+                "base", "patterns:\n  letter /[a-z]/\n",
+                "shared", "import \"base\" as b\npatterns:\n  name /{{b.letter}}+/\n"));
+        RuleLexer.Definition definition = RuleLexer.read(new StringReader("""
+                import "shared" as common
+                patterns:
+                  tag /@{{common.name}}/
+                state CODE:
+                  /{{tag}}/ -> ANNOTATION
+                  /{{common.name}}/ -> IDENTIFIER
+                  otherwise -> skip
+                """), imports);
+        assertEquals(List.of("ANNOTATION:@hello", "IDENTIFIER:world"), lex(definition, "@hello world"));
+        assertTrue(read("patterns:\n  word /[a-z]+/\n").isPatternLibrary());
+        assertThrows(IllegalArgumentException.class,
+                () -> read("type text/x-no-state\npatterns:\n  word /[a-z]+/\n"));
+        IllegalArgumentException noStates = assertThrows(IllegalArgumentException.class,
+                () -> RuleLexer.read(new StringReader("import \"base\" as b\nstate CODE:\n  include b\n"), imports));
+        assertTrue(noStates.getMessage().contains("Import has no states"), noStates.getMessage());
+    }
+
+    @Test
+    public void invalidNamedPatternsReportErrors() {
+        for (String grammar : List.of(
+                "patterns:\nstate CODE:\n",
+                "patterns:\n  a /x/\n  a /y/\nstate CODE:\n",
+                "patterns:\n  a /{{missing}}/\nstate CODE:\n",
+                "patterns:\n  a /{{b}}/\n  b /{{a}}/\nstate CODE:\n",
+                "patterns:\n  a /([a-z])/\nstate CODE:\n",
+                "patterns:\n  a /\\1/\nstate CODE:\n",
+                "patterns:\n  a /${1}/\nstate CODE:\n",
+                "state CODE:\n  /{{missing}}/ -> IDENTIFIER\n")) {
+            IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> read(grammar));
+            assertTrue(error.getMessage().startsWith("Line "), error.getMessage());
+        }
+    }
+
+    @Test
+    public void sharedIdentifierPatternsPreserveBundledLexerOutput() throws Exception {
+        String text = """
+                @pkg.Éclair class Café {
+                  String $value = "hello";
+                  void méthode() { item.call(1); }
+                }
+                async foo => foo.bar()
+                const A_2 = 42; // comment
+                """;
+        for (String name : List.of("java", "javascript")) {
+            String source;
+            try (var input = RuleLexer.class.getResourceAsStream("/jsyntaxpane/" + name + ".syntax")) {
+                assertNotNull(input);
+                source = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+            String expanded = source.replace("import \"common\" as common\n", "")
+                    .replace("{{common.javaIdentifier}}",
+                            "[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*")
+                    .replace("{{common.javaIdentifierStart}}", "[\\p{javaJavaIdentifierStart}]")
+                    .replace("{{common.javaIdentifierPart}}", "[\\p{javaJavaIdentifierPart}]");
+            assertEquals(lex(read(expanded), text), lex(read(source), text), name);
+        }
+    }
+
+    @Test
+    public void exitSectionsHandleStringsCommentsAndEdits() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  /[a-z]+/ -> IDENTIFIER
+                  "\\"" -> STRING, push STRING
+                  "/*" -> COMMENT, push COMMENT
+                  otherwise -> skip
+                state STRING:
+                  exits:
+                    "\\"" -> STRING
+                    eol
+                  /\\\\./ -> STRING
+                  otherwise -> STRING
+                state COMMENT:
+                  exits:
+                    "*/" -> COMMENT
+                  otherwise -> COMMENT
+                """);
+        String text = "a \"one \\\"still\\\" two\" b /* line\n note */ c";
+        assertEquals(List.of("IDENTIFIER:a", "STRING:\"one \\\"still\\\" two\"", "IDENTIFIER:b",
+                "COMMENT:/* line", "COMMENT: note */", "IDENTIFIER:c"), lex(definition, text));
+        SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
+        doc.insertString(0, text, null);
+        int closer = text.indexOf("*/");
+        doc.remove(closer, 2);
+        assertEquals(TokenType.COMMENT, doc.getTokenAt(doc.getLength() - 1).type());
+        doc.insertString(closer, "*/", null);
+        assertEquals(TokenType.IDENTIFIER, doc.getTokenAt(doc.getLength() - 1).type());
+    }
+
+    @Test
+    public void exitSectionsMatchExistingExplicitTransitions() throws Exception {
+        String code = """
+                state CODE:
+                  /[a-z]+/ -> IDENTIFIER
+                  "\\"" -> STRING, push STRING
+                  "/**" -> COMMENT, push DOC
+                  "/*" -> COMMENT, push COMMENT
+                  otherwise -> skip
+                """;
+        RuleLexer.Definition explicit = read(code + """
+                state STRING:
+                  /\\\\./ -> STRING
+                  "\\"" -> STRING, pop
+                  otherwise -> STRING
+                  eol -> pop
+                state DOC:
+                  "*/" -> COMMENT, pop
+                  /@[a-z]+/ -> COMMENT2
+                  otherwise -> COMMENT
+                state COMMENT:
+                  "*/" -> COMMENT, pop
+                  otherwise -> COMMENT
+                """);
+        RuleLexer.Definition exits = read(code + """
+                state STRING:
+                  exits:
+                    "\\"" -> STRING
+                    eol
+                  /\\\\./ -> STRING
+                  otherwise -> STRING
+                state DOC:
+                  exits:
+                    "*/" -> COMMENT
+                  /@[a-z]+/ -> COMMENT2
+                  otherwise -> COMMENT
+                state COMMENT:
+                  exits:
+                    "*/" -> COMMENT
+                  otherwise -> COMMENT
+                """);
+        for (String text : List.of("abc \"hi\" tail", "a \"h\\\"i\" b", "a \"unclosed\nnext",
+                "a /* text\nmore */ b", "a /** @tag */ b", "a /* unfinished\nmore")) {
+            assertEquals(lex(explicit, text), lex(exits, text), text);
+        }
+    }
+
+    @Test
+    public void exitSectionsSupportConditionalEndOfLine() throws Exception {
+        RuleLexer.Definition definition = read("""
+                kind "cont" = 1
+                state CODE:
+                  "\\"" -> STRING, push STRING
+                  /[a-z]+/ -> IDENTIFIER
+                  otherwise -> skip
+                state STRING:
+                  exits:
+                    "\\"" -> STRING
+                    eol, unless after kind "cont"
+                  /\\\\$/ -> STRING, kind "cont"
+                  /\\\\./ -> STRING
+                  otherwise -> STRING
+                """);
+        String text = "\"hello\\\nworld\" word\n\"bad\nnext";
+        SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
+        doc.insertString(0, text, null);
+        assertEquals(TokenType.STRING, doc.getTokenAt(text.indexOf("world")).type());
+        assertEquals(TokenType.IDENTIFIER, doc.getTokenAt(text.indexOf("word\n")).type());
+        assertEquals(TokenType.IDENTIFIER, doc.getTokenAt(text.indexOf("next")).type());
+    }
+
+    @Test
+    public void unmatchedExitRetriesAfterOrdinaryRules() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  "@" -> OPERATOR, push NAME
+                  /[a-z]+/ -> IDENTIFIER
+                  otherwise -> OPERATOR
+                state NAME:
+                  exits:
+                    word "done" -> TYPE
+                    unmatched -> retry
+                  /[ \\t]+/ -> skip
+                  "!" -> COMMENT
+                """);
+        assertEquals(List.of("OPERATOR:@", "COMMENT:!", "TYPE:done", "OPERATOR:? @", "OPERATOR:? ",
+                "IDENTIFIER:tail"), lex(definition, "@ ! done? @ ? tail"));
+    }
+
+    @Test
+    public void exitRulesSupportMetadataAndCaseInsensitivePatterns() throws Exception {
+        RuleLexer.Definition definition = read("""
+                kind "end" = 1
+                state CODE:
+                  "@" -> OPERATOR, push NAME
+                state NAME:
+                  exits:
+                    /end/i -> TYPE, kind "end", symbol DEFINITION CLASS, pair -4
+                  otherwise -> skip
+                """);
+        SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
+        doc.insertString(0, "@END", null);
+        Token token = doc.getTokenAt(1);
+        assertEquals(TokenType.TYPE, token.type());
+        assertEquals(definition.kind("end"), token.kind());
+        assertEquals(Token.SYMBOL_DEFINITION | Token.SYMBOL_CLASS, token.symbolFlags());
+        assertEquals(-4, token.pairValue());
+    }
+
+    @Test
+    public void invalidExitSectionsReportErrors() {
+        for (String grammar : List.of(
+                "state A:\n  exits:\n",
+                "state A:\n  exits:\nstate B:\n",
+                "state A:\n  \"x\" -> TYPE\n  exits:\n    \"y\" -> TYPE\n",
+                "state A:\n  exits:\n    \"x\" -> TYPE\n  exits:\n    \"y\" -> TYPE\n",
+                "state A:\n  exits:\n    unmatched -> retry\n    unmatched -> retry\n",
+                "state A:\n  exits:\n    unmatched -> retry\n  otherwise -> skip\n",
+                "state A:\n  exits:\n    \"x\" -> TYPE, pop\n",
+                "state A:\n  exits:\n    eol -> pop\n",
+                "state A:\n  exits:\n    state B:\n")) {
+            IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> read(grammar));
+            assertTrue(error.getMessage().startsWith("Line "), error.getMessage());
+        }
+    }
+
+    @Test
     public void includeSharesRulesInPlace() throws Exception {
         RuleLexer.Definition definition = read("""
                 state CODE:

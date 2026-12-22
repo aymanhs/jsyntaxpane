@@ -249,8 +249,8 @@ action tag-close:
 
 ## Part 2: the lexer
 
-Everything below comes after the header. Order inside the lexer part: `initial`, `kind`, `identchars`, `import`
-lines first, then the states. `#` starts a line comment outside quoted literals and regexes.
+Everything below comes after the header. Put `initial`, `kind`, `identchars`, `import` and the optional
+`patterns` section before the states. `#` starts a line comment outside quoted literals and regexes.
 
 ```text
 language "Example"
@@ -291,6 +291,39 @@ use Java `Pattern` syntax between `/` delimiters; escape a delimiter as `\/`.
 
 ### Rules and matching
 
+**Named patterns.** Define reusable regex fragments before the states and refer to them inside regex rules
+with `{{name}}`:
+
+```text
+patterns:
+  letter /[a-z]/i
+  name /{{letter}}[a-z0-9_]*/i
+
+state CODE:
+  /{{name}}(?=[ \t]*\()/ -> FUNCTION
+  /{{name}}/ -> IDENTIFIER
+```
+
+Fragments may refer to other fragments, including ones declared later. Each is scoped as a noncapturing
+group, so alternation and repetition compose without changing a rule's capture numbers. Fragments must be
+complete regexes without capturing groups, backreferences or `${1}` state arguments; those remain available
+in the surrounding rule. `/i` on a fragment applies only to that fragment. References are not expanded in
+character classes, escaped text or `\Q...\E` quoted text. Unknown names, duplicate names, invalid regexes
+and circular references are errors.
+
+An imported `.syntax` file can provide patterns as well as states. Use its import alias:
+
+```text
+import "common" as common
+state CODE:
+  /{{common.javaIdentifier}}/ -> IDENTIFIER
+```
+
+The bundled [common.syntax](../src/main/resources/jsyntaxpane/common.syntax) provides shared patterns.
+A file containing just `patterns:` (and optional imports) is a pattern library; it need not define a
+state or a content type. Each file exports its own patterns; imported patterns are accessed through their
+alias. Expansion happens when the grammar is loaded, not while lexing.
+
 Rules are tried in order **at the current position**; the first match wins.
 `word` requires identifier boundaries (see `identchars`). `words "if else for"` matches any of the
 listed whole words with one identifier scan and a hash lookup; prefer it to a regex
@@ -310,6 +343,51 @@ explicitly marked `balanceOpen` and `balanceClose`: the close at depth zero
 pops the balanced state. Strings and comments pushed inside it keep their own
 state, so their braces don't alter its depth. Mark paired delimiters separately
 with `pair` for the editor's matching-bracket actions.
+
+**State exits.** Put an `exits:` section first in a state to collect the rules that return to its
+parent:
+
+```text
+state STRING:
+  exits:
+    "\"" -> STRING
+    eol, unless after kind "cont"
+  /\\$/ -> STRING, kind "cont"
+  /\\./ -> STRING
+  otherwise -> STRING
+
+state NAME:
+  exits:
+    /[A-Za-z_]\w*/ -> IDENTIFIER
+    unmatched -> retry
+  /[ \t]+/ -> skip
+```
+
+Literal, `word`, `words` and regex exits consume and emit their match (or `skip` it), then pop.
+They are tried in section order before the state's ordinary rules and accept the same metadata and
+conditions, but not another transition. Ensure ordinary rules do not consume past a closing delimiter.
+`eol` pops at the end of the line and can have `after` or `unless after` conditions.
+`unmatched -> retry` pops without consuming when none of the ordinary rules matches, so the parent can
+retry that character; it cannot be combined with an `otherwise` rule in the same state. The section
+compiles to ordinary rules and transitions; explicit `pop` and `otherwise -> pop, retry` remain available.
+
+**Pairs.** Declare ordinary literal pairs together at the point where their rules should be tried:
+
+```text
+state CODE:
+  pairs OPERATOR:
+    "(" ")"
+    "[" "]"
+    "{" "}"
+  otherwise -> skip
+```
+
+The compiler makes an opening and closing rule for each line and assigns their matching identities.
+The same pair declared in multiple states or imported grammars shares an identity. Explicit numeric
+`pair` rules use separate identities and remain available for special cases such as regex delimiters
+or rules with different actions; use one form consistently for delimiters that must match each other. A pair's
+delimiters must be distinct, nonempty, single-line literals. Pair declarations do not change state
+or enable brace balancing; use the existing balanced-state actions when needed.
 
 **Kits and file names.** A custom kit class that calls the no-argument `super()` of `DefaultSyntaxKit`
 gets its lexer from the bundled grammar named after the class (`PythonSyntaxKit` reads

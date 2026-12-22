@@ -45,16 +45,18 @@ final class GrammarPlayground extends JFrame {
               words "if else while return function" -> KEYWORD
               /[A-Za-z_]\\w*/ -> IDENTIFIER
               /[0-9]+(?:\\.[0-9]+)?/ -> NUMBER
-              "{" -> OPERATOR, pair 1
-              "}" -> OPERATOR, pair -1
+              pairs OPERATOR:
+                "{" "}"
               otherwise -> OPERATOR
 
             state LINE_COMMENT:
+              exits:
+                eol
               otherwise -> COMMENT
-              eol -> pop
 
             state STRING:
-              "\\"" -> STRING, pop
+              exits:
+                "\\"" -> STRING
               /\\\\./ -> STRING2
               otherwise -> STRING
             """;

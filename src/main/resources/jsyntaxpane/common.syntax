@@ -1,0 +1,5 @@
+# Reusable regex patterns. These names describe Java's character properties, not a language grammar.
+patterns:
+  javaIdentifierStart /[\p{javaJavaIdentifierStart}]/
+  javaIdentifierPart /[\p{javaJavaIdentifierPart}]/
+  javaIdentifier /{{javaIdentifierStart}}{{javaIdentifierPart}}*/
