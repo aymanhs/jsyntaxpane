@@ -1,5 +1,16 @@
 # Upgrading
 
+## From 3.4 to 3.5
+
+- In custom `.syntax` grammars, replace `push STATE` with `enter STATE`, including
+  balanced states and captured arguments. Explicit `pop` remains available.
+- Replace outline `when /regex/` conditions with `followed by`. The old expression
+  matched after the token; the new condition matches after the entry's name, so
+  adjust the expression rather than simply renaming the keyword. See
+  [OUTLINE.md](OUTLINE.md).
+- The experimental `generics` lookahead used in development builds was removed.
+  Use a language-specific regex or named pattern instead.
+
 ## From 1.x to 3.x
 
 - Java 21 or later is required.

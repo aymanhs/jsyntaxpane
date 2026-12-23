@@ -24,6 +24,7 @@ state CODE:
   "->" -> OPERATOR, enter ACTIONS
   "\"\"\"" -> STRING, enter ABB_TEMPLATE
   /"(?:[^"\\\r\n]|\\.)*"?/ -> STRING
+  /\/[^\s"]*(?=[ \t]+")/ -> IDENTIFIER
   /\/(?:[^\/\\\r\n\[]|\\.|\[(?:[^\]\\\r\n]|\\.)*\]?)+\/?i?/ -> REGEX
   /-?[0-9]+/ -> NUMBER
   "=" -> OPERATOR

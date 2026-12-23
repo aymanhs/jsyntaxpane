@@ -1,5 +1,13 @@
+Version 3.5.0
+    * Custom grammar syntax gains reusable named patterns and pattern libraries, identifier and whitespace helpers, followed-by conditions, symbol lists, line-ending matches, grouped pairs and explicit state exits (docs/SYNTAX.md).
+    * Breaking for custom grammars: use enter instead of push, and replace outline when conditions with followed by. The experimental generics lookahead was removed; use a language-specific regex or named pattern (docs/UPGRADING.md).
+    * Outline entries can be declared on lexer rules, keeping their highlighting and declaration conditions together. Improve outline and syntax highlighting across bundled languages, including generic type parameters.
+    * Trace rule matches, skips and state transitions for a whole document or selection with RuleLexer.Definition.trace; selection traces retain the preceding lexer context.
+    * Fix an exception when replacing text while folds are collapsed after the editor view is reinstalled.
+    * Tester grammar editor supports user files and live validation; a resizable inspector shows tokens and rule traces.
+    * Definition and usage lists open near the selected name without flashing an empty window.
+
 Version 3.4.0
-    * Remove the .syntax generics lookahead; custom grammars should use a language-specific regex or named pattern (docs/UPGRADING.md).
     * Reuse recently derived fonts during syntax painting to reduce repaint allocations.
     * Avoid copying the whole document for ordinary incremental edits with the bundled grammar lexer.
     * Reduce minimap rendering allocations by writing directly into the image buffer.

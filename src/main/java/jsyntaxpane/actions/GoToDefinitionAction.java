@@ -48,11 +48,11 @@ public class GoToDefinitionAction extends DefaultSyntaxAction {
         SymbolSource source = SymbolSource.of(editor);
         if (found.isEmpty()) {
             if (at.onDeclaration()) {
-                return showUsages(editor, sdoc, at, source);
+                return showUsages(editor, sdoc, at, source, offset);
             }
             List<SymbolSource.Place> elsewhere = source == null ? List.of() : source.definitions(editor, at);
             if (!elsewhere.isEmpty()) {
-                showPlaces(editor, at.name(), elsewhere);
+                showPlaces(editor, at.name(), elsewhere, offset);
                 return true;
             }
             Toolkit.getDefaultToolkit().beep();
@@ -73,18 +73,19 @@ public class GoToDefinitionAction extends DefaultSyntaxAction {
                 // the entry is outside the document: skip it
             }
         }
-        LocationPopup.show(editor, "Definitions of " + at.name(), places);
+        LocationPopup.show(editor, "Definitions of " + at.name(), places, offset);
         return true;
     }
 
-    private static boolean showUsages(JEditorPane editor, SyntaxDocument sdoc, Symbols.Target at, SymbolSource source) {
+    private static boolean showUsages(JEditorPane editor, SyntaxDocument sdoc, Symbols.Target at, SymbolSource source,
+            int offset) {
         if (source != null && source.findUsages(editor, at)) {
             return true;
         }
-        return FindUsagesAction.show(editor, sdoc, at);
+        return FindUsagesAction.show(editor, sdoc, at, offset);
     }
 
-    private static void showPlaces(JEditorPane editor, String name, List<SymbolSource.Place> places) {
+    private static void showPlaces(JEditorPane editor, String name, List<SymbolSource.Place> places, int offset) {
         if (places.size() == 1) {
             places.get(0).open().run();
             return;
@@ -93,6 +94,6 @@ public class GoToDefinitionAction extends DefaultSyntaxAction {
         for (SymbolSource.Place place : places) {
             locations.add(new LocationPopup.Location(0, 0, place.label(), place.kind(), place.open()));
         }
-        LocationPopup.show(editor, "Definitions of " + name, locations);
+        LocationPopup.show(editor, "Definitions of " + name, locations, offset);
     }
 }

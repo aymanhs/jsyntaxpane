@@ -9,6 +9,8 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -16,13 +18,17 @@ import java.awt.event.MouseEvent;
 import java.util.List;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
-import javax.swing.JDialog;
 import javax.swing.JEditorPane;
 import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
 import javax.swing.JList;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
+import javax.swing.text.BadLocationException;
 import jsyntaxpane.SyntaxStyles;
 import jsyntaxpane.outline.OutlineKind;
 
@@ -50,6 +56,10 @@ public final class LocationPopup {
     private LocationPopup() {}
 
     public static void show(JEditorPane editor, String title, List<Location> places) {
+        show(editor, title, places, editor.getCaretPosition());
+    }
+
+    public static void show(JEditorPane editor, String title, List<Location> places, int offset) {
         DefaultListModel<Location> model = new DefaultListModel<>();
         places.forEach(model::addElement);
         JList<Location> list = new JList<>(model);
@@ -87,11 +97,13 @@ public final class LocationPopup {
         panel.add(header, BorderLayout.NORTH);
         panel.add(scroll, BorderLayout.CENTER);
         int height = Math.min(360, 40 + places.size() * (list.getFontMetrics(list.getFont()).getHeight() + 4));
-        JDialog[] popup = new JDialog[1];
+        JPopupMenu popup = new JPopupMenu();
+        popup.setName("locationPopup");
+        popup.add(panel);
         Runnable go = () -> {
             Location chosen = list.getSelectedValue();
             if (chosen != null) {
-                popup[0].dispose();
+                popup.setVisible(false);
                 if (chosen.open() != null) {
                     chosen.open().run();
                 } else {
@@ -104,6 +116,11 @@ public final class LocationPopup {
             public void keyPressed(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) {
                     go.run();
+                    e.consume();
+                } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+                    popup.setVisible(false);
+                    editor.requestFocusInWindow();
+                    e.consume();
                 }
             }
         });
@@ -115,7 +132,34 @@ public final class LocationPopup {
                 }
             }
         });
-        popup[0] = Popups.open(editor, panel, new Dimension(560, height), null);
-        list.requestFocusInWindow();
+        Rectangle visible = editor.getVisibleRect();
+        Rectangle anchor;
+        try {
+            var position = editor.modelToView2D(offset);
+            anchor = position == null ? new Rectangle(visible.x, visible.y, 0, 0) : position.getBounds();
+        } catch (BadLocationException ex) {
+            throw new IllegalArgumentException("Invalid popup offset: " + offset, ex);
+        }
+        Point at = new Point(anchor.x, anchor.y + anchor.height);
+        Dimension size = new Dimension(560, height);
+        JRootPane root = SwingUtilities.getRootPane(editor);
+        if (root != null) {
+            JLayeredPane layer = root.getLayeredPane();
+            Point inLayer = SwingUtilities.convertPoint(editor, at, layer);
+            size.width = Math.min(size.width, layer.getWidth());
+            size.height = Math.min(size.height, layer.getHeight());
+            inLayer.x = Math.max(0, Math.min(inLayer.x, layer.getWidth() - size.width));
+            if (inLayer.y + size.height > layer.getHeight()) {
+                int above = inLayer.y - anchor.height - size.height;
+                if (above >= 0) inLayer.y = above;
+            }
+            inLayer.y = Math.max(0, Math.min(inLayer.y, layer.getHeight() - size.height));
+            at = SwingUtilities.convertPoint(layer, inLayer, editor);
+        }
+        popup.setPopupSize(size);
+        popup.show(editor, at.x, at.y);
+        SwingUtilities.invokeLater(() -> {
+            if (popup.isShowing()) list.requestFocusInWindow();
+        });
     }
 }

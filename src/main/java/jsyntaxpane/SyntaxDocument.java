@@ -348,12 +348,14 @@ public class SyntaxDocument extends PlainDocument {
 	@Override
 	protected void fireInsertUpdate(DocumentEvent e) {
 		reparse(e.getOffset(), 0, e.getLength());
+		jsyntaxpane.fold.FoldModel.documentChanged(this, e);
 		super.fireInsertUpdate(e);
 	}
 
 	@Override
 	protected void fireRemoveUpdate(DocumentEvent e) {
 		reparse(e.getOffset(), e.getLength(), 0);
+		jsyntaxpane.fold.FoldModel.documentChanged(this, e);
 		super.fireRemoveUpdate(e);
 	}
 

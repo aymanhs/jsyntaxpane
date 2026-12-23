@@ -216,6 +216,50 @@ public class FoldViewTest {
     }
 
     @Test
+    public void replacingDocumentWithCollapsedFolds() throws Exception {
+        run(() -> {
+            JEditorPane editor = editor();
+            editor.setText("import a.A;\n".repeat(30) + "class K {}\n");
+            FoldModel model = FoldingSyntaxView.modelOf(editor);
+            assertTrue(model.isHidden(1));
+            SwingUtilities.updateComponentTreeUI(editor);
+            BufferedImage image = new BufferedImage(600, 400, BufferedImage.TYPE_INT_RGB);
+            var graphics = image.createGraphics();
+            try {
+                editor.paint(graphics);
+            } finally {
+                graphics.dispose();
+            }
+            editor.selectAll();
+            editor.replaceSelection("class Replacement {}\n");
+            assertEquals("class Replacement {}\n", editor.getText());
+            assertFalse(model.hasHidden());
+        });
+    }
+
+    @Test
+    public void removingLinesBeforeFoldKeepsTheMovedFold() throws Exception {
+        run(() -> {
+            try {
+                JEditorPane editor = editor();
+                String prefix = "// before\n".repeat(50);
+                editor.setText(prefix + "import a.A;\n".repeat(30) + "class K {}\n");
+                FoldModel model = FoldingSyntaxView.modelOf(editor);
+                assertTrue(model.isCollapsed(50));
+                SwingUtilities.updateComponentTreeUI(editor);
+                editor.getDocument().remove(0, prefix.length());
+                assertTrue(model.isCollapsed(0));
+                assertTrue(model.isHidden(1));
+                assertFalse(model.isHidden(30));
+                double lineHeight = editor.getFontMetrics(editor.getFont()).getHeight();
+                assertEquals(lineHeight, y(editor, 30) - y(editor, 0), 0.5);
+            } catch (Exception ex) {
+                throw new AssertionError(ex);
+            }
+        });
+    }
+
+    @Test
     public void wrapDisablesFolding() throws Exception {
         run(() -> {
             JEditorPane editor = editor();

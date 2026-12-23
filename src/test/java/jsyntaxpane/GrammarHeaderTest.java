@@ -95,6 +95,30 @@ public class GrammarHeaderTest {
     }
 
     @Test
+    public void syntaxHighlightingHandlesSlashAbbreviationsAndRegexRules() throws Exception {
+        String text = "abbreviations:\n"
+                + "  / \"slash\"\n"
+                + "  /* \"/* #{p:} */\"\n"
+                + "  /** \"\"\"\n"
+                + "    /**\n"
+                + "     * #{p:}\n"
+                + "     */\n"
+                + "  \"\"\"\n"
+                + "dedent\nsemicolon\n"
+                + "state CODE:\n  /[a-z]+/ -> IDENTIFIER\n";
+        SyntaxDocument doc = new SyntaxDocument(RuleLexer.bundled("syntax").newLexer());
+        doc.insertString(0, text, null);
+        assertEquals(TokenType.IDENTIFIER, doc.getTokenAt(text.indexOf("/ \"slash\"")).type());
+        assertEquals(TokenType.IDENTIFIER, doc.getTokenAt(text.indexOf("/*")).type());
+        assertEquals(TokenType.IDENTIFIER, doc.getTokenAt(text.indexOf("/**")).type());
+        assertEquals(TokenType.STRING, doc.getTokenAt(text.lastIndexOf("#{p:}")).type());
+        assertEquals(TokenType.STRING, doc.getTokenAt(text.lastIndexOf("\"\"\"")).type());
+        assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("dedent")).type());
+        assertEquals(TokenType.KEYWORD, doc.getTokenAt(text.indexOf("semicolon")).type());
+        assertEquals(TokenType.REGEX, doc.getTokenAt(text.indexOf("/[a-z]+/")).type());
+    }
+
+    @Test
     public void fileNamesAndInlineCompletionItemsAreRead() throws IOException {
         Header h = header("type text/mine\nfiles abc .mine Makefile\n"
                 + "completions:\n  alpha beta \"#include\" \"two words\"\n");

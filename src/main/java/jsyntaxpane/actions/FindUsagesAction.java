@@ -38,12 +38,12 @@ public class FindUsagesAction extends DefaultSyntaxAction {
         }
         jsyntaxpane.outline.SymbolSource source = jsyntaxpane.outline.SymbolSource.of(editor);
         if (source == null || !source.findUsages(editor, at)) {
-            show(editor, sdoc, at);
+            show(editor, sdoc, at, dot);
         }
     }
 
     /** Shows the usages of the target's name; false (with a beep) if it is used nowhere else. */
-    static boolean show(JEditorPane editor, SyntaxDocument sdoc, Symbols.Target at) {
+    static boolean show(JEditorPane editor, SyntaxDocument sdoc, Symbols.Target at, int offset) {
         List<Integer> offsets = Symbols.usages(sdoc, at.name());
         if (offsets.size() < 2 && !offsets.contains(at.token().start()) || offsets.isEmpty()) {
             Toolkit.getDefaultToolkit().beep();
@@ -62,7 +62,7 @@ public class FindUsagesAction extends DefaultSyntaxAction {
                 // the line is gone: skip it
             }
         }
-        LocationPopup.show(editor, "Usages of " + at.name(), places);
+        LocationPopup.show(editor, "Usages of " + at.name(), places, offset);
         return true;
     }
 }

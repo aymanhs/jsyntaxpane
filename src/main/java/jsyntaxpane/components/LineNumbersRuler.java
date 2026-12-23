@@ -137,14 +137,7 @@ public class LineNumbersRuler extends JPanel
 		}
 
 		setFont(editor.getFont());
-		if (SyntaxStyles.isDark(editor.getBackground())) {
-			// derive the colors from the editor unless configured
-			Color bg = editor.getBackground();
-			Color fg = editor.getForeground();
-			setBackground(config.getColor(PROPERTY_DARK_BACKGROUND, SyntaxStyles.blend(bg, fg, 0.08f)));
-			setForeground(config.getColor(PROPERTY_DARK_FOREGROUND, SyntaxStyles.blend(fg, bg, 0.45f)));
-			currentLineColor = config.getColor(PROPERTY_DARK_CURRENT_BACK, SyntaxStyles.blend(bg, fg, 0.16f));
-		}
+		updateColors();
 
 		// setMinimumDisplayDigits(3);
         Insets ein = editor.getInsets();
@@ -183,6 +176,22 @@ public class LineNumbersRuler extends JPanel
 		addMouseListener(mouseListener);
         setPreferredWidth(false);    // required for toggle-lines to correctly repaint
 		status = Status.INSTALLING;
+	}
+
+	private void updateColors() {
+		if (SyntaxStyles.isDark(editor.getBackground())) {
+			Color bg = editor.getBackground();
+			Color fg = editor.getForeground();
+			setBackground(config.getColor(PROPERTY_DARK_BACKGROUND, SyntaxStyles.blend(bg, fg, 0.08f)));
+			setForeground(config.getColor(PROPERTY_DARK_FOREGROUND, SyntaxStyles.blend(fg, bg, 0.45f)));
+			currentLineColor = config.getColor(PROPERTY_DARK_CURRENT_BACK, SyntaxStyles.blend(bg, fg, 0.16f));
+		} else {
+			Color back = config.getColor(PROPERTY_BACKGROUND, Color.WHITE);
+			setBackground(back);
+			setForeground(config.getColor(PROPERTY_FOREGROUND, Color.BLACK));
+			currentLineColor = config.getColor(PROPERTY_CURRENT_BACK, back);
+		}
+		repaint();
 	}
 
 	@Override
@@ -468,6 +477,8 @@ public class LineNumbersRuler extends JPanel
 				setPreferredWidth(true);
 				repaint();
 			}
+		} else if (prop.equals("background") || prop.equals("foreground")) {
+			updateColors();
 		} else if (prop.equals("font") && evt.getNewValue() instanceof Font font) {
             setFont(font);
 			setPreferredWidth(true);

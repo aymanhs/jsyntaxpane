@@ -26,6 +26,182 @@ public class RuleLexerFeaturesTest {
     }
 
     @Test
+    public void traceShowsRealRulesStatesAndTokens() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  /[ ]+/ -> skip
+                  "\\"" -> STRING, enter STRING
+                  pairs OPERATOR:
+                    "(" ")"
+                  name -> IDENTIFIER
+                  otherwise -> skip
+                state STRING:
+                  exits:
+                    "\\"" -> STRING
+                    eol
+                  otherwise -> STRING
+                """);
+        String text = "x ( \"hi\"\n\"open\nz";
+        RuleLexer.TraceResult trace = definition.trace(text);
+        SyntaxDocument doc = new SyntaxDocument(definition.newLexer());
+        doc.insertString(0, text, null);
+        assertEquals(doc.tokens, trace.tokens());
+        assertEquals(doc.tokens.get(1).pairValue(), trace.tokens().get(1).pairValue());
+        assertTrue(trace.steps().stream().anyMatch(step -> step.rule().contains("-> skip")
+                && text.substring(step.start(), step.start() + step.length()).equals(" ")));
+        assertTrue(trace.steps().stream().anyMatch(step -> step.rule().contains("enter STRING")
+                && step.before().equals("CODE") && step.after().equals("CODE > STRING") && step.line() == 3));
+        assertTrue(trace.steps().stream().anyMatch(step -> step.rule().equals("eol")
+                && step.length() == 0 && step.before().equals("CODE > STRING") && step.after().equals("CODE")
+                && step.beforeState().equals("STRING") && step.afterState().equals("CODE")));
+        assertFalse(trace.truncated());
+    }
+
+    @Test
+    public void traceActiveStatesAreIndependentOfCapturedStackArguments() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  /<([^:]+):/ -> STRING, enter RAW(1)
+                  otherwise -> skip
+                state RAW:
+                  "!" -> STRING, pop
+                  otherwise -> STRING
+                """);
+        RuleLexer.TraceResult trace = definition.trace("<x > WRONG:body!");
+        RuleLexer.TraceStep opening = trace.steps().get(0);
+        RuleLexer.TraceStep closing = trace.steps().get(trace.steps().size() - 1);
+        assertEquals("CODE", opening.beforeState());
+        assertEquals("RAW", opening.afterState());
+        assertTrue(closing.before().contains("x > WRONG"));
+        assertEquals("RAW", closing.beforeState());
+        assertEquals("CODE", closing.afterState());
+    }
+
+    @Test
+    public void traceShowsRetryAndImportedRuleOrigins() throws Exception {
+        RuleLexer.Definition definition = RuleLexer.read(new StringReader("""
+                import "inner" as shared
+                state CODE:
+                  "@" -> DEFAULT, enter TEMP
+                  include shared
+                  otherwise -> skip
+                state TEMP:
+                  exits:
+                    unmatched -> retry
+                  "x" -> IDENTIFIER
+                """), grammars(java.util.Map.of("inner", """
+                state CODE:
+                  word "done" -> KEYWORD
+                """)));
+        RuleLexer.TraceResult trace = definition.trace("@done");
+        assertTrue(trace.steps().stream().anyMatch(step -> step.rule().equals("unmatched -> retry")
+                && step.length() == 0 && step.before().equals("CODE > TEMP") && step.after().equals("CODE")));
+        assertTrue(trace.steps().stream().anyMatch(step -> step.grammar().equals("shared.")
+                && step.line() == 2 && step.rule().equals("word \"done\" -> KEYWORD")));
+    }
+
+    @Test
+    public void traceLimitsStepsWithoutLosingTokens() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  "x" -> IDENTIFIER
+                  otherwise -> skip
+                """);
+        RuleLexer.TraceResult trace = definition.trace("x ".repeat(26000));
+        assertTrue(trace.truncated());
+        assertEquals(50000, trace.steps().size());
+        assertEquals(26000, trace.tokens().size());
+    }
+
+    @Test
+    public void selectionTraceKeepsContextAndWholeIntersectingMatches() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  "\\"" -> STRING, enter STRING
+                  /[a-z]+/ -> IDENTIFIER
+                  otherwise -> skip
+                state STRING:
+                  exits:
+                    "\\"" -> STRING
+                  /[a-z]+/ -> STRING
+                  otherwise -> STRING
+                """);
+        String text = "prefix\n\"hello world\"\nsuffix";
+        int from = text.indexOf("hello") + 1;
+        int to = from + 3;
+        RuleLexer.TraceResult selected = definition.trace(text, from, to);
+        RuleLexer.TraceResult whole = definition.trace(text);
+        assertEquals(whole.steps().stream()
+                .filter(step -> step.start() < to && step.start() + step.length() > from).toList(),
+                selected.steps());
+        assertEquals(whole.tokens().stream().filter(token -> token.start() < to && token.end() > from).toList(),
+                selected.tokens());
+        assertEquals("hello", text.substring(selected.steps().get(0).start(),
+                selected.steps().get(0).start() + selected.steps().get(0).length()));
+        assertEquals("CODE > STRING", selected.steps().get(0).before());
+        assertTrue(definition.trace(text, from, from).steps().isEmpty());
+        assertThrows(IndexOutOfBoundsException.class, () -> definition.trace(text, -1, to));
+    }
+
+    @Test
+    public void selectionTraceLimitsOnlySelectedStepsAndKeepsBoundaryEvents() throws Exception {
+        RuleLexer.Definition definition = read("""
+                state CODE:
+                  "\\"" -> STRING, enter STRING
+                  "x" -> IDENTIFIER
+                  otherwise -> skip
+                state STRING:
+                  exits:
+                    eol
+                  /[a-z]+/ -> STRING
+                  otherwise -> STRING
+                """);
+        String text = "x ".repeat(26000) + "\"hello\nx";
+        int start = text.indexOf("hello");
+        int end = start + "hello".length();
+        assertTrue(definition.trace(text).truncated());
+        RuleLexer.TraceResult selected = definition.trace(text, start, end);
+        assertFalse(selected.truncated());
+        assertEquals(1, selected.steps().size());
+        assertEquals("CODE > STRING", selected.steps().get(0).before());
+        assertEquals(start, selected.steps().get(0).start());
+        assertFalse(selected.steps().stream().anyMatch(step -> step.rule().equals("eol")));
+        assertTrue(definition.trace(text, start, end + 1).steps().stream()
+                .anyMatch(step -> step.rule().equals("eol") && step.start() == end));
+
+        String atEnd = "\"hello";
+        assertTrue(definition.trace(atEnd, 1, atEnd.length()).steps().stream()
+                .anyMatch(step -> step.rule().equals("eol") && step.start() == atEnd.length()));
+    }
+
+    @Test
+    public void builderValidationReportsGrammarLines() {
+        IllegalArgumentException initial = assertThrows(IllegalArgumentException.class,
+                () -> read("initial MISSING\nstate CODE:\n  otherwise -> skip\n"));
+        assertTrue(initial.getMessage().contains("Line 1: Unknown initial state: MISSING"));
+        IllegalArgumentException unknownState = assertThrows(IllegalArgumentException.class,
+                () -> read("state CODE:\n  \"x\" -> STRING, enter MISSING\n"));
+        assertTrue(unknownState.getMessage().contains("Line 2: Unknown state: MISSING"));
+        IllegalArgumentException empty = assertThrows(IllegalArgumentException.class,
+                () -> read("state CODE:\n  /a*/ -> STRING\n"));
+        assertTrue(empty.getMessage().contains("Line 2: Rule can match empty text"));
+        IllegalArgumentException token = assertThrows(IllegalArgumentException.class,
+                () -> read("state CODE:\n  \"x\" -> DOES_NOT_EXIST\n"));
+        assertTrue(token.getMessage().contains("Line 2: Unknown token type: DOES_NOT_EXIST"));
+        IllegalArgumentException circular = assertThrows(IllegalArgumentException.class, () -> read("""
+                state CODE:
+                  include OTHER
+                state OTHER:
+                  include CODE
+                """));
+        assertTrue(circular.getMessage().contains("Line 4: Circular include: CODE -> OTHER -> CODE"));
+        IllegalArgumentException imported = assertThrows(IllegalArgumentException.class, () -> RuleLexer.read(
+                new StringReader("import \"inner\" as shared\nstate CODE:\n  otherwise -> skip\n"),
+                grammars(java.util.Map.of("inner", "state CODE:\n  \"x\" -> NO_SUCH_TYPE\n"))));
+        assertTrue(imported.getMessage().contains("Import inner: Line 2: Unknown token type: NO_SUCH_TYPE"));
+    }
+
+    @Test
     public void pairSectionsShareIdentitiesAcrossStatesAndRespectExistingPairs() throws Exception {
         RuleLexer.Definition definition = read("""
                 state CODE:

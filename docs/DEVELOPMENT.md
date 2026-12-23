@@ -8,7 +8,7 @@ With Maven and JDK 21 installed, choose **Tasks: Run Task** in VS Code and
 select **Test** or **Build JAR**. The build also runs the tests.
 
 From a terminal, run `./test` or `./build` instead. The JAR is written to
-`target/jsyntaxpane-3.4.0.jar` (the version follows the project version).
+`target/jsyntaxpane-3.5.0.jar` (the version follows the project version).
 
 The regression tests cover tokenization, editing, search, undo/redo, and
 rendering. Tests that initialize an editor kit or require a display are skipped
@@ -79,11 +79,32 @@ These are known limitations to revisit, not a request to change the lexer during
 
 ## The tester
 
-To try the tester, run `java -jar target/jsyntaxpane-3.4.0.jar` on a graphical
+To try the tester, run `java -jar target/jsyntaxpane-3.5.0.jar` on a graphical
 desktop. Keep `target/lib/` beside the JAR: it contains FlatLaf, used only by
 the tester. Applications embedding JSyntaxPane keep their own look and feel.
 Press **Grammar** to edit the grammar of the current language, or a template
 for a new one, and see the editor re-highlight as you type.
+The grammar editor supports Open, Save and Save As for user grammars; bundled grammars open as
+copies. It shows line numbers and follows the tester's editor colors. It reports the first validation
+or sample-lexing error, with a clickable line when available.
+The last valid grammar remains in the preview when a draft is invalid. The language selector is
+disabled until the editor closes, restoring the original grammar.
+
+Toggle the **Inspector** icon to show a resizable panel in the tester. Tokens lists the document's emitted
+tokens; Trace shows matched rules, skips, retries,
+and end-of-line transitions. Its Before and After columns show the active states only when they
+change. Select a row to navigate to the sample and, for rules
+in the edited grammar, bring its source line into view when the draft matches the preview. The
+traced line is tinted and marked in the gutter until the grammar is edited or another source rule is selected.
+Hover over a trace cell to see its full displayed value. Imported rules show their alias but do not navigate.
+The Tokens table follows the caret; un-tokenized text and the end of the document have no selected
+token. The inspector follows the editor's light or dark colors. Trace selection scrolls the sample
+match into view and keeps it highlighted when the editor loses focus. Trace snapshots become stale
+after edits: click the play icon (**Run trace**) in the **Trace**
+tab to refresh them. With a selection, tracing shows matches intersecting that range, retaining the
+preceding document's lexer context; matches crossing a selection boundary are shown whole. Without a
+selection, it traces the whole document. Traces are limited to 50,000 steps. Adjacent rule matches
+can merge into one emitted token.
 
 In the tester, the marker lane is the narrow strip to the left of the line
 numbers. Left-click there to toggle a blue circle, or right-click to toggle an
