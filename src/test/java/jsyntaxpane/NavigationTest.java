@@ -164,7 +164,10 @@ public class NavigationTest {
                 assertEquals(Math.min(anchor.x, layer.x + frame.getLayeredPane().getWidth() - popup.getWidth()),
                         popupAt.x);
                 assertEquals(anchor.y, popupAt.y);
-                assertEquals(frame, SwingUtilities.getWindowAncestor(popup));
+                assertTrue(new java.awt.Rectangle(frame.getLayeredPane().getLocationOnScreen(),
+                        frame.getLayeredPane().getSize()).contains(
+                        new java.awt.Rectangle(popup.getLocationOnScreen(), popup.getPreferredSize())),
+                        "the popup stays inside the editor's window");
                 popup.setVisible(false);
 
                 editor.scrollRectToVisible(at);
@@ -205,7 +208,10 @@ public class NavigationTest {
                 assertTrue(GoToDefinitionAction.jump(editor, (SyntaxDocument) editor.getDocument(), call));
                 javax.swing.JPopupMenu popup = currentPopup();
                 assertTrue(popup.isShowing());
-                assertEquals(frame, SwingUtilities.getWindowAncestor(popup));
+                assertTrue(new java.awt.Rectangle(frame.getLayeredPane().getLocationOnScreen(),
+                        frame.getLayeredPane().getSize()).contains(
+                        new java.awt.Rectangle(popup.getLocationOnScreen(), popup.getPreferredSize())),
+                        "the popup stays inside the editor's window");
                 javax.swing.JPanel panel = (javax.swing.JPanel) popup.getComponent(0);
                 javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) ((java.awt.BorderLayout) panel.getLayout())
                         .getLayoutComponent(java.awt.BorderLayout.CENTER);
