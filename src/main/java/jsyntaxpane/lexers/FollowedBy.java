@@ -12,21 +12,19 @@ import jsyntaxpane.lexers.RuleLexerParser.Cursor;
 
 /**
  * The text after {@code followed by}: alternatives separated by {@code or}, each a sequence of
- * {@code "literal"}, {@code word "x"}, {@code words "x y"}, {@code name}, {@code generics}, {@code end} and
+ * {@code "literal"}, {@code word "x"}, {@code words "x y"}, {@code name}, {@code end} and
  * {@code /regex/}. Blanks are allowed between the parts of a sequence. It is shared by the rules of a state
  * and by the rules of the {@code outline} block, and compiles to a regex fragment.
  */
 final class FollowedBy {
-    /** An optional {@code <...>} or {@code [...]} group, such as the type parameters of a declaration. */
-    private static final String GENERICS = "(?:<[^\\r\\n]*>[ \\t]*|\\[[^\\]\\r\\n]*\\][ \\t]*|)";
     private static final String END = "(?:[\\r\\n]|$)";
 
     private FollowedBy() {}
 
     /** True if the cursor is at something {@link #parse} reads. */
     static boolean ahead(Cursor c, boolean allowName) {
-        return c.peek('"') || c.peek('/') || c.ahead("word") || c.ahead("words") || c.ahead("generics")
-                || c.ahead("end") || allowName && c.ahead("name");
+        return c.peek('"') || c.peek('/') || c.ahead("word") || c.ahead("words") || c.ahead("end")
+                || allowName && c.ahead("name");
     }
 
     /** One part of a sequence: its regex and whether it is the predefined {@code name}. */
@@ -46,7 +44,7 @@ final class FollowedBy {
                 sequence.add(atom(c, ids, regexes));
             }
             if (sequence.isEmpty()) {
-                throw new IllegalArgumentException("followed by needs a literal, word, words, name, generics, end or regex");
+                throw new IllegalArgumentException("followed by needs a literal, word, words, name, end or regex");
             }
             alternatives.add(sequence);
         } while (c.take("or"));
@@ -71,8 +69,6 @@ final class FollowedBy {
         String part = ids.partClass();
         if (c.take("name")) {
             return new Atom(regexes.apply("{{name}}"), true);
-        } else if (c.take("generics")) {
-            return new Atom(GENERICS, false);
         } else if (c.take("end")) {
             return new Atom(END, false);
         } else if (c.take("words")) {

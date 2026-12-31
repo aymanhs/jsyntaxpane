@@ -22,6 +22,8 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.swing.text.Segment;
+import jsyntaxpane.IncrementalLexer;
 import jsyntaxpane.LineLexer;
 import jsyntaxpane.Token;
 import jsyntaxpane.TokenType;
@@ -51,10 +53,22 @@ public final class RuleLexer extends LineLexer {
     // The last token emitted on the current line, for `eol` conditions.
     private TokenType lineType;
     private short lineKind;
+    private List<TraceStep> trace;
+    private boolean traceTruncated;
+    private boolean traceRange;
+    private int traceFrom;
+    private int traceTo;
+    private int traceDocumentLength;
+    private static final int TRACE_LIMIT = 50000;
 
     private RuleLexer(Definition definition) {
         this.definition = definition;
         this.slots = new Slot[definition.ruleCount];
+    }
+
+    /** The immutable grammar used by this lexer. */
+    public Definition definition() {
+        return definition;
     }
 
     /** A matcher and when it was last pointed at a line. */
@@ -135,7 +149,31 @@ public final class RuleLexer extends LineLexer {
     private record Rule(int index, Pattern pattern, String literal, WordSet words, boolean word, boolean otherwise,
             TokenType type, boolean skip, short kind, byte flags, byte pair, Action action, String target,
             BitSet first, RunMatcher run, LookaheadGuard guard,
-            Template template, int[] captures, Cond cond) {}
+            Template template, int[] captures, Cond cond, Source source) {}
+    private record Source(String grammar, int line, String text) {}
+
+    private static String sourcePrefix(Source source) {
+        if (source == null) {
+            return "";
+        }
+        return source.grammar().isEmpty() ? "Line " + source.line() + ": "
+                : "Import " + source.grammar() + ", line " + source.line() + ": ";
+    }
+
+    /**
+     * One matched rule (or unmatched input); offsets are UTF-16. Before and after describe the full
+     * stacks, while beforeState and afterState name their active states.
+     */
+    public record TraceStep(int start, int length, String grammar, int line, String rule,
+            String before, String after, String beforeState, String afterState) {
+        /** Constructs a step without separate active-state information. */
+        public TraceStep(int start, int length, String grammar, int line, String rule, String before, String after) {
+            this(start, length, grammar, line, rule, before, after, null, null);
+        }
+    }
+
+    /** Tokens and rule matches from a diagnostic run; adjacent matches can form one token. */
+    public record TraceResult(List<Token> tokens, List<TraceStep> steps, boolean truncated) {}
     /** A literal or regex with ${n} placeholders, filled from the arguments of the current state. */
     private record Template(String text, boolean regex, int flags) {}
     /** Condition on the previous significant token: a type or a kind must (or, if unless, must not) match. */
@@ -192,6 +230,54 @@ public final class RuleLexer extends LineLexer {
             return new RuleLexer(this);
         }
 
+        /** Runs an independent diagnostic scan without changing any editor's lexer. */
+        public TraceResult trace(String text) {
+            return trace(text, 0, text.length(), false);
+        }
+
+        /**
+         * Traces matches intersecting {@code [from, to)}, retaining preceding document context.
+         * Matches and tokens crossing a boundary are returned whole, with document-relative offsets.
+         */
+        public TraceResult trace(String text, int from, int to) {
+            Objects.checkFromToIndex(from, to, text.length());
+            return trace(text, from, to, true);
+        }
+
+        private TraceResult trace(String text, int from, int to, boolean range) {
+            if (range && from == to) {
+                return new TraceResult(List.of(), List.of(), false);
+            }
+            RuleLexer lexer = newLexer();
+            lexer.trace = new ArrayList<>();
+            lexer.traceRange = range;
+            lexer.traceFrom = from;
+            lexer.traceTo = to;
+            lexer.traceDocumentLength = text.length();
+            List<Token> tokens = new ArrayList<>();
+            int scanEnd = text.length();
+            if (range) {
+                scanEnd = to;
+                while (scanEnd < text.length() && text.charAt(scanEnd) != '\n' && text.charAt(scanEnd) != '\r') {
+                    scanEnd++;
+                }
+                if (scanEnd < text.length()) {
+                    scanEnd += text.charAt(scanEnd) == '\r' && scanEnd + 1 < text.length()
+                            && text.charAt(scanEnd + 1) == '\n' ? 2 : 1;
+                }
+            }
+            char[] chars = new char[scanEnd];
+            text.getChars(0, scanEnd, chars, 0);
+            lexer.lex(new Segment(chars, 0, chars.length), 0, lexer.initialState(), new IncrementalLexer.LexSink() {
+                @Override public boolean token(Token token) {
+                    if (!range || lexer.traceIncludes(token.start(), token.length())) tokens.add(token);
+                    return true;
+                }
+                @Override public void safePoint(int offset, Object state) { }
+            });
+            return new TraceResult(List.copyOf(tokens), List.copyOf(lexer.trace), lexer.traceTruncated);
+        }
+
         /** The language facts declared in the grammar's header; never null. */
         public Header header() {
             return header;
@@ -215,6 +301,7 @@ public final class RuleLexer extends LineLexer {
     /** Mutable definition builder; build before using it from a document. */
     public static final class Builder {
         private final String initial;
+        private Source initialSource;
         private final Map<String, List<RuleBuilder>> states = new LinkedHashMap<>();
         private final Map<String, Short> kinds = new LinkedHashMap<>();
         private IdChars ids = IdChars.DEFAULT;
@@ -223,6 +310,10 @@ public final class RuleLexer extends LineLexer {
 
         void patternLibrary() {
             patternLibrary = true;
+        }
+
+        void initialSource(int line, String text) {
+            initialSource = new Source("", line, text);
         }
 
         /** Sets the language facts of the definition (see {@link Header}). */
@@ -266,7 +357,8 @@ public final class RuleLexer extends LineLexer {
 
         public Definition build() {
             if (!states.containsKey(initial)) {
-                throw new IllegalArgumentException("Unknown initial state: " + initial);
+                String location = initialSource == null ? "" : "Line " + initialSource.line() + ": ";
+                throw new IllegalArgumentException(location + "Unknown initial state: " + initial);
             }
             BitSet usedPairs = new BitSet(128);
             for (List<RuleBuilder> rules : states.values()) {
@@ -304,17 +396,21 @@ public final class RuleLexer extends LineLexer {
                 boolean seenOtherwise = false;
                 for (RuleBuilder builder : expand(entry.getKey(), new ArrayList<>())) {
                     if (seenOtherwise && !builder.eol) {
-                        throw new IllegalArgumentException("Rule after otherwise in state " + entry.getKey());
+                        throw builder.error("Rule after otherwise in state " + entry.getKey(), null);
                     }
                     seenOtherwise |= builder.otherwise;
                     if ((builder.action == Action.PUSH || builder.action == Action.PUSH_BALANCED
                             || builder.action == Action.SWITCH)
                             && !states.containsKey(builder.target)) {
-                        throw new IllegalArgumentException("Unknown state: " + builder.target);
+                        throw builder.error("Unknown state: " + builder.target, null);
                     }
                     Rule rule = built.get(builder);
                     if (rule == null) {
-                        rule = builder.build(index++, ids);
+                        try {
+                            rule = builder.build(index++, ids);
+                        } catch (IllegalArgumentException ex) {
+                            throw builder.error(ex.getMessage(), ex);
+                        }
                         built.put(builder, rule);
                     }
                     tracksPrev |= rule.cond() != null;
@@ -337,9 +433,16 @@ public final class RuleLexer extends LineLexer {
                 if (builder.include == null) {
                     result.add(builder);
                 } else if (!states.containsKey(builder.include)) {
-                    throw new IllegalArgumentException("Unknown state: " + builder.include);
+                    throw builder.error("Unknown state: " + builder.include, null);
                 } else {
-                    result.addAll(expand(builder.include, path));
+                    try {
+                        result.addAll(expand(builder.include, path));
+                    } catch (IllegalArgumentException ex) {
+                        if (ex.getMessage().startsWith("Circular include:")) {
+                            throw builder.error(ex.getMessage(), ex);
+                        }
+                        throw ex;
+                    }
                 }
             }
             path.remove(path.size() - 1);
@@ -414,6 +517,13 @@ public final class RuleLexer extends LineLexer {
             opening.automaticPair = pair;
             opening.pairOpen = true;
             literal(close, type).automaticPair = pair;
+        }
+
+        void sourceLast(int count, String grammar, int line, String text) {
+            Source source = new Source(grammar, line, text);
+            for (int i = rules.size() - count; i < rules.size(); i++) {
+                rules.get(i).source = source;
+            }
         }
 
         /** Consumes matching text without emitting a token, leaving a gap like JFlex whitespace. */
@@ -533,6 +643,7 @@ public final class RuleLexer extends LineLexer {
         private boolean pairOpen;
         private Action action = Action.NONE;
         private String target;
+        private Source source;
 
         private RuleBuilder(Pattern pattern, String literal, boolean word, boolean otherwise, TokenType type) {
             this.pattern = pattern;
@@ -540,6 +651,10 @@ public final class RuleLexer extends LineLexer {
             this.word = word;
             this.otherwise = otherwise;
             this.type = type;
+        }
+
+        private IllegalArgumentException error(String message, Throwable cause) {
+            return new IllegalArgumentException(sourcePrefix(source) + message, cause);
         }
 
         /** Marks the rule as emitting no token; used by the {@code skip} forms. */
@@ -626,7 +741,7 @@ public final class RuleLexer extends LineLexer {
             String source = pattern == null ? null : pattern.pattern();
             return new Rule(index, pattern, literal, words, word, otherwise, type, skip, kind, flags, pair, action,
                     target, firstChars(), source == null ? null : RunMatcher.of(source, regexFlags),
-                    source == null ? null : LookaheadGuard.of(source, regexFlags), template, captures, cond);
+                    source == null ? null : LookaheadGuard.of(source, regexFlags), template, captures, cond, this.source);
         }
 
         private BitSet firstChars() {
@@ -845,7 +960,7 @@ public final class RuleLexer extends LineLexer {
                 if (matcher.lookingAt() && (!rule.word() || wordBoundary(line, pos, matcher.end()))) {
                     matchLength = matcher.end() - pos;
                     if (matchLength == 0) {
-                        throw new IllegalArgumentException("Rule matched empty text in state "
+                        throw new IllegalArgumentException(sourcePrefix(rule.source()) + "Rule matched empty text in state "
                                 + stack.getLast().state() + ": " + rule.pattern());
                     }
                     matched = rule;
@@ -856,6 +971,7 @@ public final class RuleLexer extends LineLexer {
             if (matched != null && matched.otherwise() && matched.action() == Action.NONE) {
                 if (fallbackRule != matched) {
                     if (fallbackRule != null) {
+                        trace(fallbackRule, start + fallbackStart, pos - fallbackStart, stack, null, null);
                         emit(out, fallbackRule, start + fallbackStart, pos - fallbackStart, tracksPrev);
                     }
                     fallbackStart = pos;
@@ -865,18 +981,25 @@ public final class RuleLexer extends LineLexer {
                 continue;
             }
             if (fallbackRule != null) {
+                trace(fallbackRule, start + fallbackStart, pos - fallbackStart, stack, null, null);
                 emit(out, fallbackRule, start + fallbackStart, pos - fallbackStart, tracksPrev);
                 fallbackRule = null;
             }
             if (matched == null) {
+                trace(null, start + pos, 1, stack, null, null);
                 pos++;
                 continue;
             }
+            int matchStart = pos;
+            String before = trace != null && traceIncludes(start + matchStart, matchLength)
+                    ? stackDescription(stack) : null;
+            String beforeState = before == null ? null : stack.getLast().state();
             if (matchLength > 0) {
                 emit(out, matched, start + pos, matchLength, tracksPrev);
                 pos += matchLength;
             }
             if (matched.action() == Action.NONE) {
+                trace(matched, start + matchStart, matchLength, stack, before, beforeState);
                 continue;
             }
             if (!copied) {
@@ -884,9 +1007,11 @@ public final class RuleLexer extends LineLexer {
                 copied = true;
             }
             apply(matched, stack, groups);
+            trace(matched, start + matchStart, matchLength, stack, before, beforeState);
             dispatch = definition.states.get(stack.getLast().state());
         }
         if (fallbackRule != null) {
+            trace(fallbackRule, start + fallbackStart, pos - fallbackStart, stack, null, null);
             emit(out, fallbackRule, start + fallbackStart, pos - fallbackStart, tracksPrev);
         }
         flush(out);
@@ -906,7 +1031,10 @@ public final class RuleLexer extends LineLexer {
                 stack = new ArrayList<>(stack);
                 copied = true;
             }
+            String before = trace != null && traceIncludes(start + length, 0) ? stackDescription(stack) : null;
+            String beforeState = before == null ? null : stack.getLast().state();
             apply(fired, stack, null);
+            trace(fired, start + length, 0, stack, before, beforeState);
             dispatch = definition.states.get(stack.getLast().state());
         }
         boolean samePrev = prevType == original.prevType() && prevKind == original.prevKind();
@@ -915,6 +1043,52 @@ public final class RuleLexer extends LineLexer {
         }
         State result = new State(copied ? List.copyOf(stack) : stack, prevType, prevKind);
         return result.equals(original) ? original : result;
+    }
+
+    private void trace(Rule rule, int start, int length, List<Frame> stack, String before, String beforeState) {
+        if (trace == null || !traceIncludes(start, length)) {
+            return;
+        }
+        if (trace.size() >= TRACE_LIMIT) {
+            traceTruncated = true;
+            return;
+        }
+        String after = stackDescription(stack);
+        Source source = rule == null ? null : rule.source();
+        String description = rule == null ? "(unmatched)" : source != null ? source.text()
+                : rule.pattern() != null ? "/" + rule.pattern() + "/"
+                : rule.literal() != null ? "\"" + rule.literal() + "\""
+                : rule.otherwise() ? "otherwise" : rule.words() != null ? "words" : "eol";
+        String afterState = stack.getLast().state();
+        trace.add(new TraceStep(start, length, source == null ? "" : source.grammar(),
+                source == null ? 0 : source.line(), description, before == null ? after : before, after,
+                beforeState == null ? afterState : beforeState, afterState));
+    }
+
+    private boolean traceIncludes(int start, int length) {
+        if (!traceRange) return true;
+        if (traceFrom == traceTo) return false;
+        if (length == 0) {
+            return start >= traceFrom && (start < traceTo || start == traceTo && traceTo == traceDocumentLength);
+        }
+        return start < traceTo && start + length > traceFrom;
+    }
+
+    private static String stackDescription(List<Frame> stack) {
+        StringBuilder text = new StringBuilder();
+        for (Frame frame : stack) {
+            if (!text.isEmpty()) {
+                text.append(" > ");
+            }
+            text.append(frame.state());
+            if (frame.balance() >= 0) {
+                text.append(" [depth ").append(frame.balance()).append(']');
+            }
+            if (!frame.args().isEmpty()) {
+                text.append(frame.args());
+            }
+        }
+        return text.toString();
     }
 
     /** Performs the state transition of a matched rule on a stack the lexer owns. */
@@ -927,7 +1101,7 @@ public final class RuleLexer extends LineLexer {
                 stack.set(stack.size() - 1, new Frame(rule.target(), -1, args));
             }
             case PUSH_BALANCED -> stack.add(new Frame(rule.target(), 0, arguments(rule, groups, frame.args())));
-            case POP, POP_RETRY -> pop(stack);
+            case POP, POP_RETRY -> pop(stack, rule);
             case BALANCE_OPEN -> {
                 if (frame.balance() >= 0) {
                     stack.set(stack.size() - 1, new Frame(frame.state(), frame.balance() + 1, frame.args()));
@@ -935,7 +1109,7 @@ public final class RuleLexer extends LineLexer {
             }
             case BALANCE_CLOSE -> {
                 if (frame.balance() == 0) {
-                    pop(stack);
+                    pop(stack, rule);
                 } else if (frame.balance() > 0) {
                     stack.set(stack.size() - 1, new Frame(frame.state(), frame.balance() - 1, frame.args()));
                 }
@@ -1038,9 +1212,9 @@ public final class RuleLexer extends LineLexer {
         return true;
     }
 
-    private static void pop(List<Frame> stack) {
+    private static void pop(List<Frame> stack, Rule rule) {
         if (stack.size() == 1) {
-            throw new IllegalStateException("Cannot pop the initial lexer state");
+            throw new IllegalStateException(sourcePrefix(rule.source()) + "Cannot pop the initial lexer state");
         }
         stack.removeLast();
     }

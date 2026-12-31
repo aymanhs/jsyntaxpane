@@ -100,6 +100,73 @@ public class OutlineTest {
     }
 
     @Test
+    public void javaFieldNamesStartingWithSealedAreNotSplit() throws Exception {
+        assertEquals("class Example\n  field sealedclass", java("class Example { int sealedclass; }"));
+    }
+
+    @Test
+    public void javaClassNamesCanFollowCommentsAndNewlines() throws Exception {
+        assertEquals("class Commented\nclass Multiline\nclass LineComment", java("""
+                class /* blah */ Commented {}
+                class
+                Multiline {}
+                class // note
+                LineComment {}
+                """));
+    }
+
+    @Test
+    public void javaInterfaceAndEnumNamesCanFollowCommentsAndNewlines() throws Exception {
+        assertEquals("""
+                interface CommentedInterface
+                interface MultilineInterface
+                enum CommentedEnum
+                enum MultilineEnum""", java("""
+                interface /* note */ CommentedInterface {}
+                interface
+                MultilineInterface {}
+                enum /* note */ CommentedEnum {}
+                enum
+                MultilineEnum {}
+                """));
+    }
+
+    @Test
+    public void javaRecordNamesCanFollowCommentsAndNewlines() throws Exception {
+        assertEquals("""
+                record Plain
+                record Commented
+                record Multiline
+                class Holder
+                  field record
+                  method record""", java("""
+                record Plain(int x) {}
+                record /* note */ Commented(int x) {}
+                record
+                Multiline(int x) {}
+                class Holder {
+                    int record;
+                    void record() {}
+                }
+                """));
+    }
+
+    @Test
+    public void javaAnnotationNamesCanFollowCommentsAndNewlines() throws Exception {
+        assertEquals("""
+                annotation Plain
+                annotation Commented
+                annotation Multiline
+                class C""", java("""
+                @interface Plain {}
+                @interface /* note */ Commented {}
+                @interface
+                Multiline {}
+                @interfaceFoo class C {}
+                """));
+    }
+
+    @Test
     public void bodiesSwallowWhatIsInsideThem() throws Exception {
         assertEquals("""
                 class A
@@ -341,6 +408,7 @@ public class OutlineTest {
                 function main
                 struct Stack
                 interface Reader
+                interface Stream
                 alias ID
                 struct Set
                 method Push
@@ -367,6 +435,8 @@ public class OutlineTest {
                 type Reader interface {
                     Read(p []byte) (n int, err error)
                 }
+
+                type Stream[T any] interface { Next() T }
 
                 type ID int
 
@@ -406,11 +476,12 @@ public class OutlineTest {
 
     @Test
     public void typeScriptAndJavaScript() throws Exception {
-        assertEquals("interface Foo\nalias Id\nenum Color\nmodule NS\n  function inner\nclass Svc\n  constructor constructor\n"
+        assertEquals("interface Foo\nalias Id\nalias Box\nenum Color\nmodule NS\n  function inner\nclass Svc\n  constructor constructor\n"
                 + "  method run\nfunction top", outline("typescript", """
                 import type { A } from "a";
                 export interface Foo { bar(x: number): void; }
                 type Id = string;
+                type Box<T> = T;
                 export enum Color { Red, Green }
                 namespace NS { export function inner() {} }
                 export abstract class Svc<T> {
@@ -634,7 +705,7 @@ public class OutlineTest {
         RuleLexer.Definition definition = RuleLexer.read(new StringReader("""
                 outline braces:
                   struct keyword struct  followed by "{" or ":" or word "final" or end
-                  alias keyword type  followed by generics "="
+                  alias keyword type  followed by /(?:<[^\\r\\n]*>)?/ "="
                   function token IDENTIFIER  followed by "(" ")"
                 initial CODE
                 state CODE:

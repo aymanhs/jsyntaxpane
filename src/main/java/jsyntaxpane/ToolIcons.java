@@ -140,6 +140,26 @@ public final class ToolIcons {
         });
     }
 
+    static Icon inspector() {
+        return of(g -> {
+            g.drawRect(2, 2, 14, 14);
+            g.drawLine(2, 8, 16, 8);
+            g.drawLine(5, 11, 13, 11);
+            g.drawLine(5, 14, 10, 14);
+        });
+    }
+
+    static Icon run() {
+        return of(g -> {
+            Path2D p = new Path2D.Float();
+            p.moveTo(5, 3);
+            p.lineTo(15, 9);
+            p.lineTo(5, 15);
+            p.closePath();
+            g.fill(p);
+        });
+    }
+
     public static Icon outline() {
         return of(g -> {
             g.drawLine(3, 3, 3, 14);

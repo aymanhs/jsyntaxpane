@@ -45,7 +45,6 @@ public final class FoldModel implements DocumentListener {
 
     private FoldModel(SyntaxDocument doc) {
         this.doc = doc;
-        doc.addDocumentListener(this);
     }
 
     /** The model of the document, created when first asked. */
@@ -68,6 +67,14 @@ public final class FoldModel implements DocumentListener {
             model.initialDone = false;
             model.ranges = null;
             model.fire();
+        }
+    }
+
+    /** Updates an existing model before document listeners observe an edit. */
+    public static void documentChanged(SyntaxDocument doc, DocumentEvent event) {
+        FoldModel model = (FoldModel) doc.getProperty(PROPERTY);
+        if (model != null) {
+            model.changed(event);
         }
     }
 

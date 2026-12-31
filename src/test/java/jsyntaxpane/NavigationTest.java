@@ -15,6 +15,7 @@ import java.awt.event.ActionEvent;
 import java.util.List;
 import javax.swing.JEditorPane;
 import javax.swing.SwingUtilities;
+import jsyntaxpane.actions.GoToDefinitionAction;
 import jsyntaxpane.lexers.RuleLexer;
 import jsyntaxpane.outline.OutlineNode;
 import jsyntaxpane.outline.Symbols;
@@ -121,6 +122,154 @@ public class NavigationTest {
                 frame.dispose();
             }
         });
+    }
+
+    @Test
+    public void definitionPopupStaysAtVisibleEditorWhenScrolled() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        DefaultSyntaxKit.initKit();
+        SwingUtilities.invokeAndWait(() -> {
+            javax.swing.JFrame frame = new javax.swing.JFrame();
+            JEditorPane editor = new JEditorPane();
+            editor.setContentType("text/java");
+            String text = "class A { void helper() {} void helper(int n) {}\n"
+                    + "\n".repeat(150) + " ".repeat(120) + "void run() { helper(); }\n}" + "\n".repeat(150);
+            editor.setText(text);
+            frame.add(new javax.swing.JScrollPane(editor));
+            frame.setBounds(100, 100, 800, 300);
+            frame.setVisible(true);
+            try {
+                int call = text.indexOf("helper();") + 2;
+                java.awt.Rectangle at = editor.modelToView2D(call).getBounds();
+                editor.scrollRectToVisible(at);
+                assertTrue(editor.getVisibleRect().y > 100);
+                assertTrue(editor.getVisibleRect().x > 100);
+                var viewport = (javax.swing.JViewport) editor.getParent();
+                viewport.setViewPosition(new java.awt.Point(editor.getVisibleRect().x, at.y - 120));
+                java.awt.Point point = new java.awt.Point((int) at.getCenterX(), (int) at.getCenterY());
+                java.awt.event.MouseEvent click = new java.awt.event.MouseEvent(editor,
+                        java.awt.event.MouseEvent.MOUSE_CLICKED, 0, java.awt.event.InputEvent.CTRL_DOWN_MASK,
+                        point.x, point.y, 1, false, java.awt.event.MouseEvent.BUTTON1);
+                for (java.awt.event.MouseListener listener : editor.getMouseListeners()) {
+                    listener.mouseClicked(click);
+                }
+                javax.swing.JPopupMenu popup = (javax.swing.JPopupMenu) java.util.Arrays.stream(
+                        javax.swing.MenuSelectionManager.defaultManager().getSelectedPath())
+                        .filter(javax.swing.JPopupMenu.class::isInstance).findFirst().orElseThrow();
+                java.awt.Rectangle clicked = editor.modelToView2D(editor.viewToModel2D(point)).getBounds();
+                java.awt.Point anchor = new java.awt.Point(clicked.x, clicked.y + clicked.height);
+                SwingUtilities.convertPointToScreen(anchor, editor);
+                java.awt.Point layer = frame.getLayeredPane().getLocationOnScreen();
+                java.awt.Point popupAt = popup.getLocationOnScreen();
+                assertEquals(Math.min(anchor.x, layer.x + frame.getLayeredPane().getWidth() - popup.getWidth()),
+                        popupAt.x);
+                assertEquals(anchor.y, popupAt.y);
+                assertEquals(frame, SwingUtilities.getWindowAncestor(popup));
+                popup.setVisible(false);
+
+                editor.scrollRectToVisible(at);
+                viewport.setViewPosition(new java.awt.Point(editor.getVisibleRect().x,
+                        at.y - editor.getVisibleRect().height + at.height));
+                for (java.awt.event.MouseListener listener : editor.getMouseListeners()) {
+                    listener.mouseClicked(click);
+                }
+                popup = currentPopup();
+                popupAt = popup.getLocationOnScreen();
+                anchor = new java.awt.Point(clicked.x, clicked.y);
+                SwingUtilities.convertPointToScreen(anchor, editor);
+                assertEquals(anchor.y - popup.getHeight(), popupAt.y);
+                popup.setVisible(false);
+            } catch (javax.swing.text.BadLocationException ex) {
+                throw new AssertionError(ex);
+            } finally {
+                frame.dispose();
+            }
+        });
+    }
+
+    @Test
+    public void definitionPopupSupportsKeyboardNavigationAndDismissal() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        DefaultSyntaxKit.initKit();
+        SwingUtilities.invokeAndWait(() -> {
+            javax.swing.JFrame frame = new javax.swing.JFrame();
+            JEditorPane editor = new JEditorPane();
+            String text = "class A { void helper() {} void helper(int n) {} void run() { helper(); } }";
+            int call = text.indexOf("helper();") + 2;
+            editor.setContentType("text/java");
+            editor.setText(text);
+            frame.add(new javax.swing.JScrollPane(editor));
+            frame.setSize(800, 300);
+            frame.setVisible(true);
+            try {
+                assertTrue(GoToDefinitionAction.jump(editor, (SyntaxDocument) editor.getDocument(), call));
+                javax.swing.JPopupMenu popup = currentPopup();
+                assertTrue(popup.isShowing());
+                assertEquals(frame, SwingUtilities.getWindowAncestor(popup));
+                javax.swing.JPanel panel = (javax.swing.JPanel) popup.getComponent(0);
+                javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) ((java.awt.BorderLayout) panel.getLayout())
+                        .getLayoutComponent(java.awt.BorderLayout.CENTER);
+                javax.swing.JList<?> list = (javax.swing.JList<?>) scroll.getViewport().getView();
+                assertEquals(2, list.getModel().getSize());
+                list.setSelectedIndex(1);
+                press(list, java.awt.event.KeyEvent.VK_ENTER);
+                assertEquals(text.indexOf("helper(int n)"), editor.getSelectionStart());
+                assertEquals("helper", editor.getSelectedText());
+                assertTrue(GoToDefinitionAction.jump(editor, (SyntaxDocument) editor.getDocument(), call));
+                popup = currentPopup();
+                panel = (javax.swing.JPanel) popup.getComponent(0);
+                scroll = (javax.swing.JScrollPane) ((java.awt.BorderLayout) panel.getLayout())
+                        .getLayoutComponent(java.awt.BorderLayout.CENTER);
+                list = (javax.swing.JList<?>) scroll.getViewport().getView();
+                press(list, java.awt.event.KeyEvent.VK_ESCAPE);
+                assertEquals(0, javax.swing.MenuSelectionManager.defaultManager().getSelectedPath().length);
+            } finally {
+                javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
+                frame.dispose();
+            }
+        });
+    }
+
+    @Test
+    public void usagesPopupOpensBelowCaret() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        DefaultSyntaxKit.initKit();
+        SwingUtilities.invokeAndWait(() -> {
+            javax.swing.JFrame frame = new javax.swing.JFrame();
+            JEditorPane editor = new JEditorPane();
+            editor.setContentType("text/java");
+            editor.setText(TEXT);
+            frame.add(new javax.swing.JScrollPane(editor));
+            frame.setBounds(100, 100, 800, 300);
+            frame.setVisible(true);
+            try {
+                int at = TEXT.indexOf("helper() {}") + 2;
+                editor.setCaretPosition(at);
+                fire(editor, "find-usages");
+                javax.swing.JPopupMenu popup = currentPopup();
+                java.awt.Rectangle caret = editor.modelToView2D(at).getBounds();
+                java.awt.Point below = new java.awt.Point(caret.x, caret.y + caret.height);
+                SwingUtilities.convertPointToScreen(below, editor);
+                assertEquals(below, popup.getLocationOnScreen());
+            } catch (javax.swing.text.BadLocationException ex) {
+                throw new AssertionError(ex);
+            } finally {
+                javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
+                frame.dispose();
+            }
+        });
+    }
+
+    private static void press(javax.swing.JList<?> list, int key) {
+        var event = new java.awt.event.KeyEvent(list, java.awt.event.KeyEvent.KEY_PRESSED, 0, 0, key,
+                java.awt.event.KeyEvent.CHAR_UNDEFINED);
+        for (var listener : list.getKeyListeners()) listener.keyPressed(event);
+    }
+
+    private static javax.swing.JPopupMenu currentPopup() {
+        return (javax.swing.JPopupMenu) java.util.Arrays.stream(
+                javax.swing.MenuSelectionManager.defaultManager().getSelectedPath())
+                .filter(javax.swing.JPopupMenu.class::isInstance).findFirst().orElseThrow();
     }
 
     private static void fire(JEditorPane editor, String action) {

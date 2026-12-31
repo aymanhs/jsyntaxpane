@@ -25,7 +25,7 @@ Maven Central publishing is pending namespace verification. Until then, use the 
 <dependency>
   <groupId>io.github.aymanhs</groupId>
   <artifactId>jsyntaxpane</artifactId>
-  <version>3.4.0</version>
+  <version>3.5.0</version>
 </dependency>
 ```
 

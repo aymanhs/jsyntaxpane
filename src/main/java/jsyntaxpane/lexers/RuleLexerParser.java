@@ -25,13 +25,16 @@ final class RuleLexerParser {
     private record Line(int number, String text, int indent) {}
     private record PatternDefinition(Line source, String regex, boolean ignoreCase) {}
     /** A parsed file: its lines after the header, kinds, initial state and imports (alias to grammar name). */
-    private record Grammar(String initial, Map<String, Short> kinds, List<Line> lines, Map<String, String> imports,
+    private record Grammar(String initial, Line initialSource, Map<String, Short> kinds, List<Line> lines, Map<String, String> imports,
             Map<String, PatternDefinition> patterns, String identChars, Header header) {}
 
     static RuleLexer.Definition read(Reader reader, RuleLexer.Imports imports) throws IOException {
         Grammar main = parse(reader);
         boolean library = main.initial() == null;
         RuleLexer.Builder builder = RuleLexer.builder(library ? "PATTERN_LIBRARY" : main.initial());
+        if (main.initialSource() != null) {
+            builder.initialSource(main.initialSource().number(), main.initialSource().text());
+        }
         if (library) {
             builder.state("PATTERN_LIBRARY");
             builder.patternLibrary();
@@ -57,6 +60,7 @@ final class RuleLexerParser {
         String identChars = "";
         HeaderBuilder header = new HeaderBuilder();
         String initial = null;
+        Line initialSource = null;
         String firstState = null;
         Line patternsHeader = null;
         boolean inPatterns = false;
@@ -110,6 +114,7 @@ final class RuleLexerParser {
                     }
                     initial = c.identifier();
                     c.end();
+                    initialSource = source;
                 } else if (c.take("kind")) {
                     String name = c.quoted();
                     c.require("=");
@@ -173,7 +178,7 @@ final class RuleLexerParser {
         if (initial == null && !parsedHeader.types().isEmpty()) {
             throw new IllegalArgumentException("A pattern library cannot declare a content type without a state");
         }
-        return new Grammar(initial, kinds, lines, imports, patterns, identChars, parsedHeader);
+        return new Grammar(initial, initialSource, kinds, lines, imports, patterns, identChars, parsedHeader);
     }
 
     /**
@@ -196,11 +201,18 @@ final class RuleLexerParser {
                     throw new IllegalArgumentException("Unknown import: " + name);
                 }
                 imported = parse(source);
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("Import " + name + ": " + ex.getMessage(), ex);
             }
             builder.identChars(imported.identChars());
             String importedPrefix = prefix + entry.getKey() + ".";
             loading.add(name);
-            Map<String, String> exports = emit(imported, importedPrefix, builder, imports, loading, outlineRules);
+            Map<String, String> exports;
+            try {
+                exports = emit(imported, importedPrefix, builder, imports, loading, outlineRules);
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("Import " + name + ": " + ex.getMessage(), ex);
+            }
             loading.remove(loading.size() - 1);
             aliasInitial.put(entry.getKey(), imported.initial() == null ? null : importedPrefix + imported.initial());
             exports.forEach((pattern, value) -> importedPatterns.put(entry.getKey() + "." + pattern, value));
@@ -238,6 +250,7 @@ final class RuleLexerParser {
                     String close = c.quoted();
                     c.end();
                     state.pair(open, close, pairType);
+                    state.sourceLast(2, prefix, source.number(), source.text());
                     pairEntries = true;
                     continue;
                 }
@@ -248,6 +261,7 @@ final class RuleLexerParser {
                     }
                     if (retryExit != null) {
                         state.popRetry();
+                        state.sourceLast(1, prefix, retryExit.number(), retryExit.text());
                         retryExit = null;
                     }
                     state = builder.state(prefix + c.identifier());
@@ -295,7 +309,7 @@ final class RuleLexerParser {
                     if (exitRule) {
                         throw new IllegalArgumentException("A pairs section is not an exit rule");
                     }
-                    pairType = TokenType.valueOf(c.identifier());
+                    pairType = tokenType(c.identifier());
                     c.require(":");
                     c.end();
                     pairIndent = source.indent();
@@ -309,6 +323,7 @@ final class RuleLexerParser {
                         throw new IllegalArgumentException("An include is not an exit rule");
                     }
                     state.include(qualify(c.qualified(), prefix, aliasInitial));
+                    state.sourceLast(1, prefix, source.number(), source.text());
                     c.end();
                     continue;
                 }
@@ -382,13 +397,14 @@ final class RuleLexerParser {
                     c.require("retry");
                     c.end();
                     state.popRetry();
+                    state.sourceLast(1, prefix, source.number(), source.text());
                     continue;
                 }
                 boolean skip = !eol && c.take("skip");
                 if (skip && form.startsWith("word")) {
                     throw new IllegalArgumentException("skip is not supported for word rules");
                 }
-                TokenType type = skip || eol ? null : TokenType.valueOf(c.identifier());
+                TokenType type = skip || eol ? null : tokenType(c.identifier());
                 RuleLexer.RuleBuilder rule = switch (form) {
                     case "eol" -> state.eol();
                     case "otherwise" -> skip ? state.otherwiseSkip() : state.otherwise(type);
@@ -397,6 +413,7 @@ final class RuleLexerParser {
                     case "literal" -> skip ? state.literalSkip(expression) : state.literal(expression, type);
                     default -> skip ? state.regexSkip(expression, ignoreCase) : state.regex(expression, type, ignoreCase);
                 };
+                state.sourceLast(1, prefix, source.number(), source.text());
                 OutlineKind outlineKind = null;
                 boolean first = eol && !exitRule; // ordinary eol rules start with their transition
                 while (first || c.take(",")) {
@@ -473,7 +490,7 @@ final class RuleLexerParser {
                                     }
                                     kindIds.add(id);
                                 } else {
-                                    types.add(TokenType.valueOf(c.identifier()));
+                                    types.add(tokenType(c.identifier()));
                                 }
                             } while (!c.atEnd() && !c.peek(','));
                             if (unless) {
@@ -508,6 +525,7 @@ final class RuleLexerParser {
         }
         if (retryExit != null) {
             state.popRetry();
+            state.sourceLast(1, prefix, retryExit.number(), retryExit.text());
         }
         return patterns.exports();
     }
@@ -745,6 +763,14 @@ final class RuleLexerParser {
                 }
             }
             return true;
+        }
+    }
+
+    private static TokenType tokenType(String name) {
+        try {
+            return TokenType.valueOf(name);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Unknown token type: " + name, ex);
         }
     }
 

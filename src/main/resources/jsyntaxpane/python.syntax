@@ -1,4 +1,4 @@
-# Python. Rules are tried in order. Strings, with their r/u/b/f prefixes, end at the end of the
+# Python. Rules are tried in order. Strings, with their r/u/b/f/t prefixes, end at the end of the
 # line unless it is continued with a backslash, except triple-quoted ones.
 language "Python"
 type text/python
@@ -9,12 +9,14 @@ completions:
   else except finally for from global if
   import in is lambda nonlocal not or
   pass raise return try while with yield
-  self cls print len range enumerate zip
+  match case type lazy self cls print len range enumerate zip
   map filter sorted reversed sum min max
   abs any all isinstance issubclass hasattr getattr
   setattr open input int str float bool
-  list dict set tuple frozenset bytes type
+  list dict set tuple frozenset frozendict bytes sentinel
   super object property staticmethod classmethod iter next
+  Any Optional Union Literal Annotated Callable TypeVar TypedDict
+  Protocol Self Never
   repr format id hash dir vars callable
   Exception ValueError TypeError KeyError IndexError AttributeError RuntimeError
   StopIteration NotImplementedError ImportError OSError FileNotFoundError __init__ __name__
@@ -92,47 +94,212 @@ patterns:
   binary /0[bB]_?{{binDigits}}/
   decimal /(?:{{digits}}\.(?:{{digits}})?|\.{{digits}}|{{digits}})(?:[eE][+-]?{{digits}})?/
   number /(?:{{hex}}|{{octal}}|{{binary}}|{{decimal}})[jJlLfF]?/
+  annotationTarget /(?!(?:and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield|False|None|True)\b){{name}}(?=[ \t]*(?:\.[ \t]*{{name}}|\[[^\r\n]*\])*[ \t]*:(?!=))/
+  matchSubject /(?:[^#'"\r\n]|"(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*')+/
+  matchHeader /(?:match|case)(?=(?>[ \t\f]+)(?!(?:[+\-*\/%&|^]|<<|>>|\*\*|\/\/)?=){{matchSubject}}:)/
 initial CODE
 kind "cont" = 1
 
 state CODE:
+  eol -> enter CONTINUED_LINE, after kind "cont"
+  /\\$/ -> DEFAULT, kind "cont"
+  /^[ \t\f]+/ -> skip, enter LINE_START
+  /^@[ \t]*{{name}}(?:[ \t]*\.[ \t]*{{name}})*/ -> ANNOTATION
+  /^@/ -> ANNOTATION
+  /^{{matchHeader}}/ -> KEYWORD
+  /^{{annotationTarget}}/ -> IDENTIFIER, enter ANNOTATED_TARGET
+  ";" -> OPERATOR, enter LINE_START
+  include CLOSES
+  include COMMON
+  otherwise -> skip
+
+state LINE_START:
+  exits:
+    eol
+    unmatched -> retry
+  /{{ws}}/ -> skip
+  /@[ \t]*{{name}}(?:[ \t]*\.[ \t]*{{name}})*/ -> ANNOTATION, pop
+  "@" -> ANNOTATION, pop
+  /{{matchHeader}}/ -> KEYWORD, pop
+  /{{annotationTarget}}/ -> IDENTIFIER, switch ANNOTATED_TARGET
+
+state CONTINUED_LINE:
+  exits:
+    eol, unless after kind "cont"
+  /\\$/ -> DEFAULT, kind "cont"
+  include CLOSES
+  include COMMON
+  otherwise -> skip
+
+state COMMON:
   /{{ws}}/ -> skip
   "#" to eol -> COMMENT
-  # soft keywords: only when the rest of the line looks like a match/case/type statement
-  words "match case" followed by /{{ws}}[^\r\n:]+:/ -> KEYWORD
-  word "type" followed by name "=" -> KEYWORD
+  # soft keywords: type and lazy depend on the following tokens
+  word "type" followed by name "[" or name "=" -> KEYWORD, enter TYPE_ALIAS
+  word "lazy" followed by word "import" or word "from" -> KEYWORD
   word "class" followed by name -> KEYWORD, outline class
-  word "def" followed by name -> KEYWORD, outline function
-  words "and as assert async await break class continue def del elif else except exec finally for from" -> KEYWORD
-  words "global if import in is lambda not nonlocal or pass print self raise return try while with yield" -> KEYWORD
+  word "def" followed by name -> KEYWORD, outline function, enter FUNCTION_HEADER
+  words "and as assert async await break class continue def del elif else except finally for from" -> KEYWORD
+  words "global if import in is lambda not nonlocal or pass raise return try while with yield" -> KEYWORD
   words "yield Ellipsis False None NotImplemented True __import__ __name__ abs apply bool buffer callable" -> TYPE
   words "chr classmethod cmp coerce compile complex delattr dict dir divmod enumerate eval execfile file" -> TYPE
-  words "filter float frozenset getattr globals hasattr hash help hex id input int intern isinstance" -> TYPE
+  words "filter float frozendict frozenset getattr globals hasattr hash help hex id input int intern isinstance" -> TYPE
   words "issubclass iter len list locals long map max min object oct open ord pow property range raw_input" -> TYPE
-  words "reduce reload repr reversed round set setattr slice sorted staticmethod str sum super tuple type" -> TYPE
+  words "reduce reload repr reversed round sentinel set setattr slice sorted staticmethod str sum super tuple type" -> TYPE
   words "unichr unicode vars xrange zip" -> TYPE
   # numbers before operators: .5 is a number, not a dot and a 5
   /{{number}}/ -> NUMBER
-  pairs OPERATOR:
-    "(" ")"
-    "{" "}"
-    "[" "]"
+  "(" -> OPERATOR, pair 1, enter CODE_PARENS
+  "[" -> OPERATOR, pair 2, enter CODE_BRACKETS
+  "{" -> OPERATOR, pair 3, enter CODE_BRACES
   symbols "... **= //= >>= <<= := -> @= ** // << >> <= >= == != <> += -= *= /= %= &= |= ^= + - * / % & | ^ ~ < > @ , : . ` = ;" -> OPERATOR
-  # strings: the prefix is part of the opening quotes
-  # f-strings: the {expressions} inside are code
-  /(?:[fF][rR]?|[rR][fF])"""/ -> STRING, enter FML_STRING
-  /(?:[fF][rR]?|[rR][fF])"/ -> STRING, enter FSTRING
-  /(?:[fF][rR]?|[rR][fF])'''/ -> STRING, enter FSQML_STRING
-  /(?:[fF][rR]?|[rR][fF])'/ -> STRING, enter FSQSTRING
-  /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?"""/ -> STRING, enter ML_STRING
-  /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?"/ -> STRING, enter STRING
-  /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?'''/ -> STRING, enter SQML_STRING
-  /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?'/ -> STRING, enter SQSTRING
+  include STRING_STARTS
   /(?<!class ){{name}}/ followed by "(" -> FUNCTION
   /[A-Z][A-Z0-9_]+(?![\p{L}\p{Nd}_])(?![ \t]+\p{L})/ -> CONSTANT
   name -> IDENTIFIER
   /[$?]/ -> ERROR
+
+state CLOSES:
+  ")" -> OPERATOR, pair -1
+  "]" -> OPERATOR, pair -2
+  "}" -> OPERATOR, pair -3
+
+state STRING_STARTS:
+  # strings: the prefix is part of the opening quotes
+  # f-strings and t-strings: the {expressions} inside are code
+  /(?:[fFtT][rR]?|[rR][fFtT])"""/ -> STRING, enter FML_STRING
+  /(?:[fFtT][rR]?|[rR][fFtT])"/ -> STRING, enter FSTRING
+  /(?:[fFtT][rR]?|[rR][fFtT])'''/ -> STRING, enter FSQML_STRING
+  /(?:[fFtT][rR]?|[rR][fFtT])'/ -> STRING, enter FSQSTRING
+  /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?"""/ -> STRING, enter ML_STRING
+  /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?"/ -> STRING, enter STRING
+  /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?'''/ -> STRING, enter SQML_STRING
+  /(?:[rRuUbBfF]|[bB][rR]|[rR][bB]|[fF][rR]|[rR][fF])?'/ -> STRING, enter SQSTRING
+
+state CODE_PARENS:
+  exits:
+    ")" -> OPERATOR, pair -1
+  include CLOSES
+  include COMMON
   otherwise -> skip
+
+state CODE_BRACKETS:
+  exits:
+    "]" -> OPERATOR, pair -2
+  include CLOSES
+  include COMMON
+  otherwise -> skip
+
+state CODE_BRACES:
+  exits:
+    "}" -> OPERATOR, pair -3
+  include CLOSES
+  include COMMON
+  otherwise -> skip
+
+state ANNOTATED_TARGET:
+  exits:
+    unmatched -> retry
+  /{{ws}}/ -> skip
+  "." -> OPERATOR
+  "[" -> OPERATOR, pair 2, enter CODE_BRACKETS
+  name -> IDENTIFIER
+  ":" -> OPERATOR, switch VARIABLE_TYPE
+
+state VARIABLE_TYPE:
+  exits:
+    eol, unless after kind "cont"
+    unmatched -> retry
+  include TYPE_PARTS
+
+state TYPE_ALIAS:
+  exits:
+    eol, unless after kind "cont"
+  /\\$/ -> DEFAULT, kind "cont"
+  "[" -> OPERATOR, pair 2, enter TYPE_BRACKETS
+  "=" -> OPERATOR, switch VARIABLE_TYPE
+  include CLOSES
+  include COMMON
+  otherwise -> skip
+
+state FUNCTION_HEADER:
+  exits:
+    ":" -> OPERATOR
+    eol, unless after kind "cont"
+  /\\$/ -> DEFAULT, kind "cont"
+  "->" -> OPERATOR, enter RETURN_TYPE
+  "(" -> OPERATOR, pair 1, enter PARAMETERS
+  "[" -> OPERATOR, pair 2, enter TYPE_BRACKETS
+  include CLOSES
+  include COMMON
+  otherwise -> skip
+
+state PARAMETERS:
+  exits:
+    ")" -> OPERATOR, pair -1
+  /{{name}}(?=[ \t]*:(?!=))/ -> IDENTIFIER, enter PARAMETER_COLON
+  "=" -> OPERATOR, enter PARAMETER_DEFAULT
+  include CLOSES
+  include COMMON
+  otherwise -> skip
+
+state PARAMETER_COLON:
+  exits:
+    unmatched -> retry
+  /{{ws}}/ -> skip
+  ":" -> OPERATOR, switch PARAMETER_TYPE
+
+state PARAMETER_TYPE:
+  exits:
+    unmatched -> retry
+  include TYPE_PARTS
+
+state RETURN_TYPE:
+  exits:
+    unmatched -> retry
+  include TYPE_PARTS
+
+state PARAMETER_DEFAULT:
+  exits:
+    "," -> OPERATOR
+    unmatched -> retry
+  word "lambda" -> KEYWORD, enter LAMBDA_PARAMETERS
+  include COMMON
+  /[^),]/ -> skip
+
+state LAMBDA_PARAMETERS:
+  exits:
+    ":" -> OPERATOR
+  include COMMON
+  otherwise -> skip
+
+state TYPE_BRACKETS:
+  exits:
+    "]" -> OPERATOR, pair -2
+  symbols ", = :" -> OPERATOR
+  include TYPE_PARTS
+  otherwise -> skip
+
+state TYPE_PARENS:
+  exits:
+    ")" -> OPERATOR, pair -1
+  symbols ", = :" -> OPERATOR
+  include TYPE_PARTS
+  otherwise -> skip
+
+state TYPE_PARTS:
+  /{{ws}}/ -> skip
+  /\\$/ -> DEFAULT, kind "cont"
+  "#" to eol -> COMMENT
+  words "and as async await else for if in is lambda not or" -> KEYWORD
+  /{{number}}/ -> NUMBER
+  "[" -> OPERATOR, pair 2, enter TYPE_BRACKETS
+  "(" -> OPERATOR, pair 1, enter TYPE_PARENS
+  "{" -> OPERATOR, pair 3, enter CODE_BRACES
+  symbols "... ** // << >> <= >= == != + - * / % & | ^ ~ < > . @" -> OPERATOR
+  include STRING_STARTS
+  name followed by "(" -> FUNCTION
+  name -> TYPE
 
 state STRING:
   exits:
@@ -184,19 +351,18 @@ state FSQML_STRING:
   include SQML_STRING
 
 # An expression ends at its closing brace; braces of dict/set literals inside it have their own
-# states. One-line f-strings cannot outlive their line, triple-quoted ones can.
+# states. Expressions may span lines, even in a single-quoted f-string or t-string.
 state FEXPR:
-  exits:
-    eol
   "{" -> OPERATOR, pair 3, enter BRACES
   include FEXPR_END
 
 state BRACES:
   exits:
-    eol
     "}" -> OPERATOR, pair -3
   "{" -> OPERATOR, pair 3, enter BRACES
-  include CODE
+  include CLOSES
+  include COMMON
+  otherwise -> skip
 
 state FEXPR_ML:
   "{" -> OPERATOR, pair 3, enter BRACES_ML
@@ -206,9 +372,13 @@ state BRACES_ML:
   exits:
     "}" -> OPERATOR, pair -3
   "{" -> OPERATOR, pair 3, enter BRACES_ML
-  include CODE
+  include CLOSES
+  include COMMON
+  otherwise -> skip
 
 state FEXPR_END:
   exits:
     "}" -> STRING2
-  include CODE
+  include CLOSES
+  include COMMON
+  otherwise -> skip

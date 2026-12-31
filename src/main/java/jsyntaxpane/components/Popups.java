@@ -52,7 +52,11 @@ public final class Popups {
             }
         });
         dialog.setSize(size);
-        Point at = editor.isShowing() ? editor.getLocationOnScreen() : new Point(100, 100);
+        Point at = new Point(100, 100);
+        if (editor.isShowing()) {
+            at = editor.getVisibleRect().getLocation();
+            SwingUtilities.convertPointToScreen(at, editor);
+        }
         dialog.setLocation(at.x + 40, at.y + 20);
         dialog.setVisible(true);
         return dialog;
