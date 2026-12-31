@@ -75,6 +75,8 @@ abbreviations:
 comment "//"
 dedent
 outline braces:
+  local after var const
+  local before :=
 fold:
   braces
   comments

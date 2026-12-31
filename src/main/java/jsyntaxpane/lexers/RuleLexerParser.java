@@ -557,7 +557,7 @@ final class RuleLexerParser {
             throw new IllegalArgumentException("The outline has no rules");
         }
         return header.withOutline(new OutlineSpec(spec.strategy(), spec.ignoreCase(), rules, spec.member(),
-                spec.skipLines(), spec.ignoreNames(), spec.ignoreStatements()));
+                spec.skipLines(), spec.ignoreNames(), spec.ignoreStatements(), spec.locals()));
     }
 
     /** Compiles {@code <match> followed by <what>} to one regex: the match, then a lookahead for what follows. */

@@ -58,6 +58,7 @@ comment "//"
 dedent
 identchars "$"
 outline braces:
+  local after val var
 fold:
   braces
   comments

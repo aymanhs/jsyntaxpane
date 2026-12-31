@@ -22,7 +22,7 @@ import jsyntaxpane.TokenType;
  * @param ignoreStatements words that start a statement that declares no member ({@code package}, {@code typedef})
  */
 public record OutlineSpec(OutlineStrategy strategy, boolean ignoreCase, List<Rule> rules, Member member,
-        Pattern skipLines, Pattern ignoreNames, List<String> ignoreStatements) {
+        Pattern skipLines, Pattern ignoreNames, List<String> ignoreStatements, Locals locals) {
 
     /**
      * A declaration found from one token.
@@ -48,6 +48,18 @@ public record OutlineSpec(OutlineStrategy strategy, boolean ignoreCase, List<Rul
      * @param body a function counts only if a {@code {} follows its parameters (a call is not a declaration)
      */
     public record Member(boolean functions, boolean fields, boolean body) {}
+
+    /**
+     * How local names are declared, for {@link Scopes}: the name right after one of the {@code after} words
+     * ({@code var x}), the names before one of the {@code before} texts ({@code a, b := f()}), and with
+     * {@code typed} the name of {@code Type name} when a {@code = ; , ) :} follows.
+     */
+    public record Locals(List<String> after, List<String> before, boolean typed) {
+        public Locals {
+            after = List.copyOf(after);
+            before = List.copyOf(before);
+        }
+    }
 
     public OutlineSpec {
         rules = List.copyOf(rules);

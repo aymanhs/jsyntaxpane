@@ -78,7 +78,7 @@ public class GoToDefinitionAction extends DefaultSyntaxAction {
     }
 
     private static boolean showUsages(JEditorPane editor, SyntaxDocument sdoc, Symbols.Target at, SymbolSource source) {
-        if (source != null && source.findUsages(editor, at)) {
+        if (source != null && at.local() == null && source.findUsages(editor, at)) {
             return true;
         }
         return FindUsagesAction.show(editor, sdoc, at);

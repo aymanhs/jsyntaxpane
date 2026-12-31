@@ -27,9 +27,11 @@ public final class Symbols {
      * @param token the identifier token
      * @param name its text
      * @param definitions the entries of that name that are not this very token, the likeliest first
-     * @param onDeclaration true if the token is itself the name of an entry
+     * @param onDeclaration true if the token is itself the name of an entry or of a local
+     * @param local the local variable or parameter the name is, or null if it is not one (see {@link Scopes})
      */
-    public record Target(Token token, String name, List<OutlineNode> definitions, boolean onDeclaration) {}
+    public record Target(Token token, String name, List<OutlineNode> definitions, boolean onDeclaration,
+            Scopes.Local local) {}
 
     /** True for a token that can be a name: an identifier or a type. */
     public static boolean isNameLike(Token token) {
@@ -50,13 +52,21 @@ public final class Symbols {
             String name = doc.getText(token.start(), token.length());
             Outline outline = doc.getOutline();
             if (!outline.supported()) {
-                return new Target(token, name, List.of(), false);
+                return new Target(token, name, List.of(), false, null);
+            }
+            Scopes.Local local = afterAccess(doc, token.start()) ? null : doc.getScopes().at(token.start(), name);
+            if (local != null) {
+                int line = doc.getParagraphElement(local.nameStart()).getStartOffset();
+                OutlineNode node = new OutlineNode(OutlineKind.VARIABLE, name, line, local.nameStart(), local.nameEnd(),
+                        local.nameEnd(), List.of());
+                boolean here = local.nameStart() == token.start();
+                return new Target(token, name, here ? List.of() : List.of(node), here, local);
             }
             List<OutlineNode> all = new ArrayList<>();
             boolean onDeclaration = collect(outline.roots(), name, token.start(), all);
             List<OutlineNode> scope = outline.pathAt(token.start());
             all.sort(Comparator.comparingInt((OutlineNode n) -> -scopeScore(n, outline, scope)));
-            return new Target(token, name, List.copyOf(all), onDeclaration);
+            return new Target(token, name, List.copyOf(all), onDeclaration, null);
         } catch (BadLocationException ex) {
             return null;
         } finally {
@@ -104,6 +114,51 @@ public final class Symbols {
         } finally {
             doc.readUnlock();
         }
+    }
+
+    /** True if the character before the offset (blanks aside) is a member access: {@code .} or {@code ->}. */
+    private static boolean afterAccess(SyntaxDocument doc, int offset) {
+        try {
+            int i = offset - 1;
+            while (i >= 0 && doc.getText(i, 1).charAt(0) == ' ') {
+                i--;
+            }
+            if (i < 0) {
+                return false;
+            }
+            char c = doc.getText(i, 1).charAt(0);
+            return c == '.' || c == '>' && i > 0 && doc.getText(i - 1, 1).charAt(0) == '-';
+        } catch (BadLocationException ex) {
+            return false;
+        }
+    }
+
+    /**
+     * The offsets of the tokens that mean the target: those that resolve to the same local if it is one,
+     * otherwise all that spell its name.
+     */
+    public static List<Integer> usages(SyntaxDocument doc, Target target) {
+        Scopes.Local local = target.local();
+        if (local == null) {
+            return usages(doc, target.name());
+        }
+        List<Integer> found = new ArrayList<>();
+        doc.readLock();
+        try {
+            Scopes scopes = doc.getScopes();
+            Iterator<Token> tokens = doc.getTokens(local.nameStart(), Math.min(scopes.end(local), doc.getLength()));
+            while (tokens.hasNext()) {
+                Token token = tokens.next();
+                if (token.length() == local.name().length() && isNameLike(token)
+                        && local.name().contentEquals(token.getText(doc)) && !afterAccess(doc, token.start())
+                        && local.equals(scopes.at(token.start(), local.name()))) {
+                    found.add(token.start());
+                }
+            }
+        } finally {
+            doc.readUnlock();
+        }
+        return found;
     }
 
     /** The offsets of the tokens that read {@code name}, in document order. */

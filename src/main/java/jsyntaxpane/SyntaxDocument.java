@@ -53,6 +53,8 @@ public class SyntaxDocument extends PlainDocument {
 	private byte[] depths;
 	/** The outline built from the current tokens, or null if not built since the last token change. */
 	private jsyntaxpane.outline.Outline outline;
+	/** The local scopes built from the current tokens, or null if not built since the last token change. */
+	private jsyntaxpane.outline.Scopes scopes;
 	/** The folds built from the current tokens, or null if not built since the last token change. */
 	private java.util.List<jsyntaxpane.fold.Fold> folds;
 	CompoundUndoManager undo;
@@ -94,6 +96,7 @@ public class SyntaxDocument extends PlainDocument {
 			safePoints = null;
 			depths = null;
 			outline = null;
+			scopes = null;
 			folds = null;
 			return;
 		}
@@ -125,6 +128,7 @@ public class SyntaxDocument extends PlainDocument {
 			tokens = toks;
 			depths = null;
 			outline = null;
+			scopes = null;
 			folds = null;
 		}
 	}
@@ -199,6 +203,7 @@ public class SyntaxDocument extends PlainDocument {
 			}
 			depths = null;
 			outline = null;
+			scopes = null;
 			folds = null;
 			tokens.subList(firstToken, tailToken).clear();
 			tokens.addAll(firstToken, collector.tokens);
@@ -495,6 +500,33 @@ public class SyntaxDocument extends PlainDocument {
 					outline = jsyntaxpane.outline.OutlineBuilder.build(spec, tokens, text);
 				}
 				return outline;
+			}
+		} finally {
+			readUnlock();
+		}
+	}
+
+	/**
+	 * The local scopes of the document (see {@link jsyntaxpane.outline.Scopes}); built when asked and kept until
+	 * the next edit. Empty if the language declares no locals.
+	 */
+	public jsyntaxpane.outline.Scopes getScopes() {
+		readLock();
+		try {
+			synchronized (this) {
+				if (scopes == null) {
+					jsyntaxpane.outline.OutlineSpec spec = lexer == null ? null : lexer.outline();
+					Segment text = new Segment();
+					if (spec != null && spec.locals() != null) {
+						try {
+							getText(0, getLength(), text);
+						} catch (BadLocationException ex) {
+							throw new IllegalStateException(ex);
+						}
+					}
+					scopes = jsyntaxpane.outline.Scopes.build(spec, tokens, text, getOutline());
+				}
+				return scopes;
 			}
 		} finally {
 			readUnlock();

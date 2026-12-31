@@ -178,6 +178,8 @@ identchars "$"
 import "common" as common
 outline braces:
   member
+  local typed
+  local after var
   ignore statement package import
 fold:
   braces

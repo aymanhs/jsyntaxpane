@@ -109,6 +109,24 @@ linear in the number of tokens, only when asked, and a UI should debounce on doc
 4. UI: `jsyntaxpane.components.OutlinePanel` (a `JTree` that follows edits and the caret, navigates on click, has Fields/Constants/Variables toggles, hidden by default, and a name filter) and the `show-outline` action (Ctrl+F12, offered by every language with an outline) that shows it in a popup: type to filter, Up/Down, Enter or double click to go, Esc to close. Done. `OutlineComponent` docks the panel next to the editor in a split pane (`toggle-outline`, Ctrl+Shift+F12; `Outline.Side` left|right, `Outline.Width`); the tester's outline button toggles it. `BreadcrumbBar` / `BreadcrumbComponent` show the entries around the caret as one clickable line (`Class › method`) above or below the editor (`toggle-breadcrumbs`, Ctrl+Alt+B; `Breadcrumbs.Position` top|bottom).
 5. Navigation, built on the outline: `Symbols` resolves the name under the caret to the entries that declare it (nearest scope first) and lists its uses. `goto-definition` (F12, or Ctrl+click, which underlines the name while Ctrl is held) jumps, or lists several definitions in a popup; `find-usages` (Shift+F12) lists every use in the document; `navigate-back` (Alt+Left) returns. It is by name, not scope analysis. Done.
 
+### Local scopes (`local` lines, `braces` only)
+
+```
+outline braces:
+  local typed                  # `Type name` then one of = ; , ) :  (Java, C, C#); generics and arrays ok
+  local after var const        # the name right after one of these words
+  local before :=              # `a, b := f()`: the names before this text
+```
+
+Every `{ }` block that is not the body of a type is a scope; the names these rules find are declared in it.
+Parameters and the variables of `for (...)` / `catch (...)` belong to the block after the parentheses. A name
+resolves to the nearest earlier declaration in its own or an enclosing scope (`jsyntaxpane.outline.Scopes`,
+`SyntaxDocument.getScopes()`), so shadowing works, and `.x` / `->x` is never a local. `Symbols.resolve` fills
+`Target.local()`; for a local, go-to-definition jumps to its declaration and `find-usages` lists only the
+tokens that resolve to it (in this document, never the workspace). Members and anything outside a function stay
+with the outline, by name. Limits: no types (`typed` misses Go's `a, b int` parameters, so Go declares only `var`
+and `:=`); lambda parameters without a type are not found; an indent language (Python) has no scopes yet.
+
 ## 5. Limits
 
 It is a heuristic over tokens. Declarations the lexer cannot tell from statements at class level (for example

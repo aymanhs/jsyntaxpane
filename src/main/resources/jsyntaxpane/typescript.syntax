@@ -71,6 +71,7 @@ comment "//"
 dedent
 semicolon
 outline braces:
+  local after var let const
   member function body
 fold:
   braces

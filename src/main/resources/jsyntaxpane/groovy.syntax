@@ -108,6 +108,8 @@ identchars "$"
 kind "value" = 1
 kind "cont" = 2
 outline braces:
+  local after def var
+  local typed
 fold:
   braces
   comments

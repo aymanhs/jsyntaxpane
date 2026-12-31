@@ -37,14 +37,14 @@ public class FindUsagesAction extends DefaultSyntaxAction {
             return;
         }
         jsyntaxpane.outline.SymbolSource source = jsyntaxpane.outline.SymbolSource.of(editor);
-        if (source == null || !source.findUsages(editor, at)) {
+        if (source == null || at.local() != null || !source.findUsages(editor, at)) {
             show(editor, sdoc, at);
         }
     }
 
     /** Shows the usages of the target's name; false (with a beep) if it is used nowhere else. */
     static boolean show(JEditorPane editor, SyntaxDocument sdoc, Symbols.Target at) {
-        List<Integer> offsets = Symbols.usages(sdoc, at.name());
+        List<Integer> offsets = Symbols.usages(sdoc, at);
         if (offsets.size() < 2 && !offsets.contains(at.token().start()) || offsets.isEmpty()) {
             Toolkit.getDefaultToolkit().beep();
             return false;

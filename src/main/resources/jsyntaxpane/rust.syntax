@@ -89,6 +89,7 @@ autoclose "()" "[]" "\"\""
 dedent
 semicolon
 outline braces:
+  local after let mut
 fold:
   braces
   comments

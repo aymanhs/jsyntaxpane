@@ -71,6 +71,7 @@ dedent
 semicolon
 identchars "$"
 outline braces:
+  local typed
   member function
   skip /^[ \t]*#/
   ignore name /[A-Z][A-Z0-9_]*/

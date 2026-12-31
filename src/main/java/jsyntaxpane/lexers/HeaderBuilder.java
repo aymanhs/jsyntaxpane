@@ -388,6 +388,10 @@ final class HeaderBuilder {
         private java.util.regex.Pattern skipLines;
         private java.util.regex.Pattern ignoreNames;
         private final List<String> ignoreStatements = new ArrayList<>();
+        private final List<String> localAfter = new ArrayList<>();
+        private final List<String> localBefore = new ArrayList<>();
+        private boolean localTyped;
+        private boolean hasLocals;
 
         OutlineBlock(jsyntaxpane.outline.OutlineStrategy strategy, boolean ignoreCase) {
             this.strategy = strategy;
@@ -430,6 +434,24 @@ final class HeaderBuilder {
                     fields = true;
                 }
                 member = new jsyntaxpane.outline.OutlineSpec.Member(functions, fields, body);
+                return;
+            }
+            if (c.take("local")) {
+                hasLocals = true;
+                if (c.take("typed")) {
+                    localTyped = true;
+                } else if (c.take("after")) {
+                    do {
+                        localAfter.add(c.word());
+                    } while (!c.atEnd());
+                } else if (c.take("before")) {
+                    do {
+                        localBefore.add(c.word());
+                    } while (!c.atEnd());
+                } else {
+                    throw new IllegalArgumentException("Expected 'local typed', 'local after words' or 'local before words': " + raw);
+                }
+                c.end();
                 return;
             }
             if (c.take("skip")) {
@@ -518,7 +540,8 @@ final class HeaderBuilder {
         @Override
         public void end() {
             outline = new jsyntaxpane.outline.OutlineSpec(strategy, ignoreCase, rules, member, skipLines,
-                    ignoreNames, ignoreStatements);
+                    ignoreNames, ignoreStatements, !hasLocals ? null
+                            : new jsyntaxpane.outline.OutlineSpec.Locals(localAfter, localBefore, localTyped));
         }
     }
 
